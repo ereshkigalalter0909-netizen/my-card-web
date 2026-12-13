@@ -1,8 +1,9 @@
 import { render, wav } from './audio-synth.mjs'
 
-// 5 seconds of ink spreading, followed by 33 frames of clearing at 30 fps.
-export function inkAudio() {
-  return wav(render(6.1, .188, ({ stroke, tone }) => {
+// The original water transition clears at five seconds.
+export function inkAudio(revealAt = 5) {
+  const extra = revealAt - 5
+  return wav(render(revealAt + 1.1, .188, ({ stroke, tone }) => {
     function wind(at, duration, gain, from, to, width) {
       stroke(at, duration, gain, from, to, width, .09)
     }
@@ -36,16 +37,16 @@ export function inkAudio() {
     wind(.62, 1.96, 11.5, 80, 43, .27)
     wind(.63, 1.1, 1.4, 870, 380)
     wind(.74, 2.05, .84, 1840, 510)
-    wind(.7, 3.59, 5.6, 173, 52, .3)
-    wind(1.47, 3.08, .52, 1550, 310)
-    wind(2.24, 2.36, 1.85, 355, 85)
+    wind(.7, 3.59 + extra, 5.6, 173, 52, .3)
+    wind(1.47, 3.08 + extra, .52, 1550, 310)
+    wind(2.24, 2.36 + extra, 1.85, 355, 85)
 
     // The cut itself stays quiet. A shorter, softer wash opens the new scene.
-    wind(4.85, .59, .67, 290, 1850)
-    wind(5, .87, 1.7, 710, 142)
-    wind(5.04, .9, 4.84, 180, 59, .26)
-    tone(5.09, 98, .19, .166, .026, .23)
-    tone(5.11, 196, .067, .19, .048)
+    wind(4.85 + extra, .59, .67, 290, 1850)
+    wind(5 + extra, .87, 1.7, 710, 142)
+    wind(5.04 + extra, .9, 4.84, 180, 59, .26)
+    tone(5.09 + extra, 98, .19, .166, .026, .23)
+    tone(5.11 + extra, 196, .067, .19, .048)
   }))
 }
 

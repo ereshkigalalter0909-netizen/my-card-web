@@ -7,7 +7,8 @@ import './ink-transition.css'
 
 const style = new URLSearchParams(location.search).get('ink')
 const water = style === 'water'
-const matteUrl = water ? '/entry/water.mp4' : '/entry/paper.mp4?v=3'
+const matteUrl = water ? '/entry/water.mp4' : '/entry/paper.mp4?v=4'
+const blackout = water ? 4.7 : 8
 const tint = water ? '204, 222, 223' : '240, 229, 207'
 
 // This stays mounted across both the authentication boundary and the game menu.
@@ -59,10 +60,10 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
         // Establish the pool before the rebound, keeping text behind the wash.
         const wash = Math.min(1, t / (water ? .28 : .9))
         // Back the cut with pure black even if video compression lifts the blacks.
-        dialog.style.backgroundColor = t < 4.7
+        dialog.style.backgroundColor = t < blackout
           ? 'rgba(' + tint + ', ' + wash * wash * (3 - 2 * wash) + ')'
-          : t < 5 ? '#000' : 'transparent'
-        if (t >= 4.78) switchScene()
+          : t < blackout + .3 ? '#000' : 'transparent'
+        if (t >= blackout + .08) switchScene()
       }
       frame = requestAnimationFrame(tick)
     }
@@ -87,7 +88,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     let timeout: number
     function start(gesture: boolean) {
       unlock.hidden = true
-      timeout = window.setTimeout(fade, 9500)
+      timeout = window.setTimeout(fade, (blackout + 5) * 1000)
       void video.play().then(() => {
         if (!stopped && !fallback) frame = requestAnimationFrame(tick)
       }).catch(error => {

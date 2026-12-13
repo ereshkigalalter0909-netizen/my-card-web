@@ -7,7 +7,7 @@ import { inkAudio } from './ink-audio.mjs'
 
 const width = Number(process.argv[2] ?? 1600), height = width * 9 / 16
 const fps = 30
-const output = process.argv[3] ?? 'public/entry/paper.mp4'
+const output = process.argv[3] ?? 'paper-procedural.mp4'
 const video = spawn(process.env.FFMPEG || 'ffmpeg', [
   '-loglevel','error','-y','-f','rawvideo','-pix_fmt','gray','-s',width+'x'+height,
   '-r',String(fps),'-i','-','-f','wav','-i','pipe:3','-c:a','aac','-b:a','160k',
