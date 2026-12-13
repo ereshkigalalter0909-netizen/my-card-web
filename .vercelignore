@@ -1,4 +1,7 @@
 .env*
+.wrangler/
+.dev.vars*
+*.log
 .world-data/
 .planning/
 .playwright-mcp/
