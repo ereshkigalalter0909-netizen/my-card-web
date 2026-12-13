@@ -1,3 +1,4 @@
+import { panelIntent } from './artwork'
 import { useSillytavern } from './hooks/useSillytavern'
 import { waveBody } from './sillytavern/wave-body'
 import { cardCatalog } from './card/state'
@@ -355,7 +356,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     const quantities = new Map([...player.背包.丹药, ...player.背包.材料, ...player.背包.红尘杂物].map(item => [item.名称, item.数量]))
     return <>
       <nav className="tab-list" aria-label="修仙系统">
-        {panels.map(({ key, name, icon: Icon }, index) => <button key={key} id={`tab-${surface}-${key}`} className="ink-tab" aria-pressed={panel === index} onClick={() => openSystems(index)}><InkWashTab /><Icon size={15} /><span className="ink-title">{name}</span></button>)}
+        {panels.map(({ key, name, icon: Icon }, index) => <button key={key} id={`tab-${surface}-${key}`} className="ink-tab" {...panelIntent(key)} aria-pressed={panel === index} onClick={() => openSystems(index)}><InkWashTab /><Icon size={15} /><span className="ink-title">{name}</span></button>)}
       </nav>
       <section className="system-content" ref={ledgerContent} aria-label={active.name}>
         {active.key === 'hongchen' ? <HongchenLedger state={state} surface={surface} items={items} rows={visibleItems} sortControls={sortControls} onInspect={showDetail} /> : <>
@@ -406,9 +407,9 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
             <div className="chapter-copy"><span className="eyebrow"><Compass size={14} /> {title} <span className="thin-divider" /> {location.当前大域}</span><h2 className="chapter-title">{location.当前场景}</h2><p>{location.时间} · {location.场景类型}</p></div>
           </div>
           <nav className="hanging-systems" aria-label="修仙图录与系统">
-            {panels.map(({ key, name }, index) => <button key={key} id={`btn-hanging-${key}`} className="ink-tab" aria-current={systemPage === 'ledger' && panel === index ? 'true' : undefined} onClick={() => openSystems(index)}><InkWashTab /><small>0{index + 1}</small><span className="ink-title">{name}</span></button>)}
-            <button id="btn-open-systems" className="ink-tab" aria-current={systemPage === 'profile' ? 'true' : undefined} onClick={() => openSystemPage('profile')}><InkWashTab /><small>08</small><span className="ink-title">修仙系统</span></button>
-            {variables.cardData && <button id="btn-hanging-alchemy" className="ink-tab" disabled={busy}
+            {panels.map(({ key, name }, index) => <button key={key} id={`btn-hanging-${key}`} className="ink-tab" {...panelIntent(key)} aria-current={systemPage === 'ledger' && panel === index ? 'true' : undefined} onClick={() => openSystems(index)}><InkWashTab /><small>0{index + 1}</small><span className="ink-title">{name}</span></button>)}
+            <button id="btn-open-systems" {...panelIntent('profile')} className="ink-tab" aria-current={systemPage === 'profile' ? 'true' : undefined} onClick={() => openSystemPage('profile')}><InkWashTab /><small>08</small><span className="ink-title">修仙系统</span></button>
+            {variables.cardData && <button id="btn-hanging-alchemy" {...panelIntent('alchemy')} className="ink-tab" disabled={busy}
               aria-current={systemPage === 'alchemy' ? 'true' : undefined} onClick={() => openSystemPage('alchemy')}>
               <InkWashTab /><small>09</small><span className="ink-title">炼丹</span>
             </button>}
@@ -511,7 +512,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
           <div className="systems-page-heading">
             <button id="btn-return-to-narrative" data-sound="back" className="systems-back" onClick={() => setSystemsOpen(false)}><ArrowLeft size={17} /> 返回对话</button>
             <div><span className="eyebrow">{systemPage === 'profile' ? '修仙系统' : `${location.当前界域} · ${location.当前区域}`}</span><h2 id="systems-page-title" ref={systemsTitle} tabIndex={-1}>{systemPage === 'profile' ? shop.已激活系统 : systemPage === 'alchemy' ? '炼丹房' : '修仙图录'}</h2></div>
-            {systemPage === 'alchemy' && <button className="systems-back alchemy-bag" onClick={() => openSystems(1)}>储物栏 <ArrowRight size={15} /></button>}
+            {systemPage === 'alchemy' && <button className="systems-back alchemy-bag" {...panelIntent('xumi')} onClick={() => openSystems(1)}>储物栏 <ArrowRight size={15} /></button>}
           </div>
           <div className="systems-page-scroll" data-panel={systemPage === 'ledger' ? panels[panel].key : systemPage}>
             <CloudThunderFrame />

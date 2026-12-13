@@ -2,7 +2,8 @@ import { OpeningPage, type Start } from './OpeningPage'
 import { rememberChat } from './sillytavern/database'
 import { SavePicker } from './SavePicker'
 import type { ChatSession } from './sillytavern/chat'
-import { lazy, Suspense, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { startArtworkWarmup } from './artwork'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import App from './App'
 import { EntryFrame } from './EntryFrame'
@@ -27,6 +28,7 @@ export default function Entry({ account, admin }: { account: string; admin: bool
   const [name, setName] = useState(entryName)
   const [nameError, setNameError] = useState(false)
   const nameInput = useRef<HTMLInputElement>(null)
+  useEffect(startArtworkWarmup, [])
 
   if (admin && screen === 'author') return <Suspense fallback={<p>正在打开世界书…</p>}>
     <WorldEditor onBack={() => setScreen('menu')} />
