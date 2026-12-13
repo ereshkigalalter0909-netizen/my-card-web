@@ -57,6 +57,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       if (stopped) return
       const t = video.currentTime
       if (video.readyState >= 2) {
+        if (t >= blackout && video.playbackRate !== 1) video.playbackRate = 1
         video.style.opacity = String(Math.min(1, t * 6))
         // Establish the pool before the rebound, keeping text behind the wash.
         const wash = Math.min(1, t / (water ? .28 : .9))
@@ -90,6 +91,8 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     function start(gesture: boolean) {
       unlock.hidden = true
       timeout = window.setTimeout(fade, (blackout + 5) * 1000)
+      video.preservesPitch = true
+      video.playbackRate = water ? 1 : 1.2
       void video.play().then(() => {
         if (!stopped && !fallback) frame = requestAnimationFrame(tick)
       }).catch(error => {
