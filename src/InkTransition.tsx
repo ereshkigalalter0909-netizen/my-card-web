@@ -5,6 +5,10 @@ import { setInkPlaying } from './entryMusic'
 import { InkContext, type Change } from './useInkTransition'
 import './ink-transition.css'
 
+const water = new URLSearchParams(location.search).get('ink') === 'water'
+const matteUrl = water ? '/entry/water.mp4' : '/entry/ink.mp4?v=3'
+const tint = water ? '204, 222, 223' : '240, 229, 207'
+
 // This stays mounted across both the authentication boundary and the game menu.
 export function InkStage({ children }: { children: ReactNode }) {
   const [change, setChange] = useState<Change>()
@@ -53,7 +57,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
         video.style.opacity = String(Math.min(1, t * 6))
         // Hold the paper behind the ink until blackout so old text cannot bleed back through.
         const wash = Math.min(1, t / .9)
-        dialog.style.backgroundColor = t < 4.78 ? 'rgba(240, 229, 207, ' + wash * wash * (3 - 2 * wash) + ')' : 'transparent'
+        dialog.style.backgroundColor = t < 4.78 ? 'rgba(' + tint + ', ' + wash * wash * (3 - 2 * wash) + ')' : 'transparent'
         // Frames 141–150 are solid black. The separate reveal lasts 1.1s.
         if (t >= 4.78) switchScene()
       }
@@ -125,7 +129,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
         <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1 0 0 0 1"/>
       </filter>
     </svg>
-    <video ref={matte} src="/entry/ink.mp4?v=3" preload={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'}
+    <video ref={matte} src={matteUrl} preload={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'}
       playsInline disablePictureInPicture aria-hidden="true" />
     <button ref={prompt} type="button" className="ink-unlock" hidden>轻触入画</button>
   </dialog>
