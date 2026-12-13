@@ -10,6 +10,8 @@ const water = style === 'water'
 const matteUrl = water ? '/entry/water.mp4' : '/entry/ink.mp4?v=3'
 const blackout = 4.7
 const revealAt = 5
+// Save about one second on the paper spread and spend it on the title.
+const titleHoldMs = 1000
 const tint = water ? '204, 222, 223' : '240, 229, 207'
 
 // This stays mounted across both the authentication boundary and the game menu.
@@ -40,6 +42,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     let frame = 0
     let switched = false
     let stopped = false
+    let resumeTimer: number | undefined
     function switchScene() {
       if (switched) return
       switched = true
@@ -65,6 +68,18 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
         dialog.style.backgroundColor = t < blackout
           ? 'rgba(' + tint + ', ' + wash * wash * (3 - 2 * wash) + ')'
           : t < revealAt ? '#000' : 'transparent'
+        if (!water && t >= blackout && resumeTimer === undefined) {
+          video.pause()
+          dialog.style.backgroundColor = '#000'
+          dialog.classList.add('show-ink-curtain-title')
+          switchScene()
+          resumeTimer = window.setTimeout(() => {
+            void video.play().then(() => {
+              if (!stopped && !fallback) frame = requestAnimationFrame(tick)
+            }).catch(fade)
+          }, titleHoldMs)
+          return
+        }
         if (t >= blackout + .08) switchScene()
       }
       frame = requestAnimationFrame(tick)
@@ -73,6 +88,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     let fallback: Animation | undefined
     async function fade() {
       if (stopped || fallback) return
+      clearTimeout(resumeTimer)
       cancelAnimationFrame(frame)
       video.pause()
       fallback = dialog.animate({ backgroundColor: '#000' }, { duration: 250, fill: 'forwards' })
@@ -92,7 +108,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       unlock.hidden = true
       timeout = window.setTimeout(fade, (blackout + 5) * 1000)
       video.preservesPitch = true
-      video.playbackRate = water ? 1 : 1.2
+      video.playbackRate = water ? 1 : 1.6
       void video.play().then(() => {
         if (!stopped && !fallback) frame = requestAnimationFrame(tick)
       }).catch(error => {
@@ -119,6 +135,8 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       unlock.hidden = true
       cancelAnimationFrame(frame)
       clearTimeout(timeout)
+      clearTimeout(resumeTimer)
+      dialog.classList.remove('show-ink-curtain-title')
       for (const animation of dialog.getAnimations()) animation.cancel()
       video.onended = video.onerror = null
       video.pause()
@@ -139,6 +157,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     </svg>
     <video ref={matte} src={matteUrl} preload={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'}
       playsInline disablePictureInPicture aria-hidden="true" />
+    {!water && <span className="ink-curtain-title" aria-hidden="true">诸天</span>}
     <button ref={prompt} type="button" className="ink-unlock" hidden>轻触入画</button>
   </dialog>
 }

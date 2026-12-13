@@ -17,6 +17,27 @@
   cursor: pointer;
 }
 .ink-curtain::backdrop { background: transparent; }
+.ink-curtain-title {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 clamp(88px, min(19vw, 24vh), 240px)/1 "Zhi Mang Xing", "Ma Shan Zheng", KaiTi, serif;
+  color: #d52a1c;
+  letter-spacing: .06em;
+  text-indent: .06em;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.show-ink-curtain-title .ink-curtain-title {
+  animation: ink-curtain-title-rise 1.06s ease-in-out .1s both;
+}
+@keyframes ink-curtain-title-rise {
+  0% { opacity: 0; transform: translateY(.05em); }
+  34%, 74% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(0); }
+}
 .ink-unlock:not([hidden]) {
   position: absolute;
   inset: 0;
