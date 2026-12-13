@@ -28,8 +28,19 @@
   pointer-events: none;
   user-select: none;
 }
-.ink-curtain-title > :first-child { transform: translateX(.17em); }
-.ink-curtain-title > :last-child { transform: translateX(-.17em); }
+.ink-curtain-title > span {
+  filter: url(#dry-brush);
+  -webkit-text-stroke: .012em currentColor;
+}
+.ink-curtain-title > :first-child { transform: translateX(-.28em) rotate(-6deg) skewX(-9deg) scale(1.14); }
+.ink-curtain-title > :last-child { transform: translateX(.28em) rotate(-9deg) skewX(-12deg) scale(1.58, 1.26); }
+.ink-curtain-title > :last-child::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: currentColor;
+  clip-path: polygon(47% 58%, 70% 73%, 97% 84%, 84% 83%, 91% 86%, 73% 81%, 55% 69%, 43% 61%, 25% 77%, 2% 84%, 15% 78%, 7% 80%, 29% 70%);
+}
 .show-ink-curtain-title .ink-curtain-title {
   animation: ink-curtain-title-rise 1.06s ease-in-out .1s both;
 }
