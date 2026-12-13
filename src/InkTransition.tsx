@@ -7,7 +7,7 @@ import './ink-transition.css'
 
 const style = new URLSearchParams(location.search).get('ink')
 const water = style === 'water'
-const matteUrl = water ? '/entry/water.mp4' : style === 'paper' ? '/entry/paper.mp4' : '/entry/ink.mp4?v=3'
+const matteUrl = water ? '/entry/water.mp4' : '/entry/paper.mp4?v=2'
 const tint = water ? '204, 222, 223' : '240, 229, 207'
 
 // This stays mounted across both the authentication boundary and the game menu.

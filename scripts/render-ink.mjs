@@ -41,17 +41,43 @@ for(let i=0;i<size;i++) {
   fibre[i]=fbm(85*x,85*y)
 }
 const drops=[]
+// Direction, aspect, branching, fibre roughness and dilution. Each impact
+// has a fixed grain direction so growth never drags a tail across the sheet.
+const profiles=[
+  [-.57,1.14,.42,1.08,.86],
+  [.42,1.37,.22,.62,1.16],
+  [.34,1.06,.09,1.28,.69],
+  [.26,1.33,.47,.88,1.12],
+  [-.31,1.09,.27,1.36,.82],
+  [1.12,1.45,.26,.74,1.26],
+  [.68,1.21,.39,1.10,.78],
+]
 function drop(x,y,start,radius,strength=1) {
-  drops.push({x:x*width,y:y*height,start,radius:radius*height,strength,phase:rnd()*198})
+  const [angle,aspect,fork,grain,wash]=radius>.09 ? profiles[drops.length%profiles.length]
+    : [rnd()*Math.PI,1+rnd()**2*.52,rnd()*.24,.6+rnd(),.52+rnd()*.65]
+  drops.push({x:x*width,y:y*height,start,radius:radius*height,strength,phase:rnd()*198,
+    c:Math.cos(angle),s:Math.sin(angle),aspect,fork,grain,wash})
 }
 // Each impact has an opaque core, an irregular capillary fringe and a dilute wash.
-for(const d of impacts) drop(...d)
+// Leave breathing room around the first splashes, then join them with a
+// broad central wash. Keep the water variant's timing and radii independent.
+const paperRadii=[.286,.155,.222,.425,.19,.31,.255,.21,.312,.178,.245]
+for(const [i,[x,y,start,radius]] of impacts.entries()) drop(x,y,start,paperRadii[i] ?? radius)
 for(const [x,y,r] of satellites) {
   drop(x,y,.45+rnd()*.98,r,.69+.28*noise(x*39,y*54))
 }
-for(let i=0;i<155;i++) {
+for(let i=0;i<90;i++) {
   const x=rnd(),y=rnd(),spawn=(i%3===0?.31:.65)+rnd()*1.69
   drop(x,y,spawn,.002+.014*Math.pow(rnd(),3),.42+rnd()*.58)
+}
+// Satellites land in loose groups rather than an evenly scattered spray.
+for(const [x,y,r] of satellites) {
+  const start=.35+rnd()*1.34
+  for(let j=0;j<8;j++) {
+    const angle=rnd()*Math.PI*2, reach=r*(.85+rnd()*1.6)
+    drop(x+Math.cos(angle)*reach*height/width,y+Math.sin(angle)*reach,
+      start+rnd()*.1,.0016+.008*rnd()**2,.38+rnd()*.61)
+  }
 }
 function deposit(d,t) {
   const age=t-d.start, R=d.radius
@@ -63,21 +89,25 @@ function deposit(d,t) {
   const growth=large ? .48*(1-Math.exp(-age*8))+.45*Math.sqrt(age)
     : .69*(1-Math.exp(-age*23))+.38*Math.sqrt(1-Math.exp(-age*2.4))
   const soak=1-Math.exp(-age*3.6)
-  const r=R*growth, m=large ? 2.1 : 1.9
-  const x0=Math.max(0,Math.floor(d.x-r*m)), x1=Math.min(width,Math.ceil(d.x+r*m))
-  const y0=Math.max(0,Math.floor(d.y-r*m)), y1=Math.min(height,Math.ceil(d.y+r*m))
+  const r=R*growth, m=large ? 2.6 : 2.05
+  const rx=r*m*Math.hypot(d.c*d.aspect,d.s/d.aspect)
+  const ry=r*m*Math.hypot(d.s*d.aspect,d.c/d.aspect)
+  const x0=Math.max(0,Math.floor(d.x-rx)), x1=Math.min(width,Math.ceil(d.x+rx))
+  const y0=Math.max(0,Math.floor(d.y-ry)), y1=Math.min(height,Math.ceil(d.y+ry))
   const alpha=d.strength*ramp(age,0,.135)
   const phase=d.phase
   for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++) {
     const i=y*width+x
     if(ink[i]>.998) continue
-    const dx=x-d.x,dy=y-d.y, dist=Math.sqrt(dx*dx+dy*dy)
+    const px=x-d.x,py=y-d.y
+    const dx=(px*d.c+py*d.s)/d.aspect, dy=(py*d.c-px*d.s)*d.aspect
+    const dist=Math.sqrt(dx*dx+dy*dy)
     if(dist>r*m) continue
     if(!large) {
-      const grain=.085*fibre[i]+.065*warp[i]
-      const shape=dist/r-grain
+      const grain=(.085*fibre[i]+.065*warp[i])*d.grain
+      const shape=dist/r-grain-d.fork*noise(dx/R*3+phase,dy/R*3)
       const body=1-ramp(shape,.46,1.04)
-      const halo=(.35+.12*fibre[i])*(1-ramp(shape,.71,1.03+.56*soak))
+      const halo=d.wash*(.35+.12*fibre[i])*(1-ramp(shape,.71,1.03+.56*soak))
       const edge=.065*soak*ramp(shape,.85,1.08)*(1-ramp(shape,1.08,1.23))
       ink[i]=Math.max(ink[i],alpha*(body+(1-body)*(halo+edge)))
       continue
@@ -87,11 +117,14 @@ function deposit(d,t) {
     const a=(dx-bend*dy)/dist,b=(dy+bend*dx)/dist
     const rays=noise(a*16+phase,b*16)+.48*noise(a*52,b*52+phase)+.21*noise(a*125+phase,b*125)
     const flare=noise(a*6+phase,b*6)
-    const rough=warp[i]*.16+fibre[i]*.056
-    const shape=dist/r-.135*flare-.066*rays-rough
+    const rough=(warp[i]*.16+fibre[i]*.056)*d.grain
+    // Broad split lobes and narrow channels develop as the paper saturates.
+    const branch=d.fork*soak*(noise(a*2.1+phase,b*2.1)+.44*a+.28*flare)
+    const reach=dist/r-branch*ramp(dist/R,.04,.47)
+    const shape=reach-.135*flare-.066*rays-rough
     const core=1-ramp(shape,.64,.99)
-    const flow=dist/r-rough-.13*flare+.065*rays-.115*warp[i]-.04*fibre[i]
-    const plume=(1-ramp(flow,.75,1.28+.4*soak))*(.41+.08*rays+.17*warp[i])
+    const flow=reach-rough-.13*flare+.065*rays-.115*warp[i]-.04*fibre[i]
+    const plume=d.wash*(1-ramp(flow,.75,1.28+.4*soak))*(.41+.08*rays+.17*warp[i])
     const rim=.10*soak*ramp(flow,1.03,1.23)*(1-ramp(flow,1.23,1.39))
     const density=alpha*(core+(1-core)*(plume+rim))
     ink[i]=Math.max(ink[i],density)
