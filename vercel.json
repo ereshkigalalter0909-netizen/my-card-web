@@ -3,11 +3,7 @@
   "framework": "vite",
   "headers": [
     {
-      "source": "/assets/:path*",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
-    },
-    {
-      "source": "/:folder(ornaments|scenes|portraits|entry|audio|transitions|fonts)/:path*",
+      "source": "/:folder(entry|audio|fonts)/:path*",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=3600, stale-while-revalidate=86400" }]
     }
   ],

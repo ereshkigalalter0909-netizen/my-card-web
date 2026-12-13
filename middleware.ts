@@ -9,8 +9,13 @@ export const config = {
 
 export default function middleware(request: Request) {
   const path = new URL(request.url).pathname
-  if (/^\/assets\/index-[\w-]+\.(js|css)$/.test(path)) return next()
+  if (/^\/assets\/index-[\w-]+\.(js|css)$/.test(path)) {
+    return next({ headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } })
+  }
   const token = request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-zt_session=([^;]+)/)?.[1]
-  if (token && readSession(token, process.env.DISCORD_CLIENT_SECRET?.trim())) return next()
+  if (token && readSession(token, process.env.DISCORD_CLIENT_SECRET?.trim())) {
+    // Revalidate gated assets against the current session before reusing them.
+    return next({ headers: { 'Cache-Control': 'private, no-cache' } })
+  }
   return new Response(null, { status: 401, headers: { 'Cache-Control': 'private, no-store' } })
 }
