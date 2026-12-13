@@ -1,0 +1,105 @@
+import { useMemo, useState } from 'react'
+import { Pin, Plus, Trash2 } from 'lucide-react'
+import { newChatId, type ChatSession } from './sillytavern/chat'
+import { categories, interval, roundCount, memories, recall, reviseMemory, type Memory } from './sillytavern/memory'
+import './memory.css'
+
+type Props = {
+  chat: ChatSession
+  draft: string
+  busy: boolean
+  save: (next: ChatSession) => Promise<void>
+}
+
+export function MemoryPanel({ chat, draft, busy, save }: Props) {
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('')
+  const [selected, setSelected] = useState('')
+  const [edit, setEdit] = useState<Memory>()
+  const [notice, setNotice] = useState('')
+  const rows = useMemo(() => memories(chat), [chat])
+  const hits = useMemo(() => recall(chat, draft), [chat, draft])
+  const visible = (filter === '候选' ? hits : rows).filter(row =>
+    (!filter || filter === '候选' || filter === row.category) &&
+    [row.title, row.keywords, row.text, '第' + row.floor + '层'].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const active = visible.find(row => row.id === selected) ?? visible[0]
+  const remaining = interval - roundCount(chat) % interval
+  const enabled = chat.memoryEnabled !== false
+
+  async function persist(next: ChatSession, message: string) {
+    setNotice('')
+    try {
+      await save(next)
+      setNotice(message)
+      if (edit) {
+        setSelected(edit.id)
+        setQuery('')
+        setFilter('')
+        setEdit(undefined)
+      }
+    } catch { setNotice('保存失败，请检查浏览器存储空间后重试。') }
+  }
+  function begin(row?: Memory) {
+    setNotice('')
+    setEdit(row ?? { id: newChatId(), floor: chat.messages.length, category: '其他', title: '', text: '', keywords: '', enabled: true, pinned: false })
+  }
+
+  return <section className="memory-panel">
+    <div className="memory-bar">
+      <label><input type="checkbox" checked={enabled} disabled={busy || !!edit}
+        onChange={() => void persist({ ...chat, memoryEnabled: !enabled, updatedAt: Date.now() }, enabled ? '已暂停调用，纪要仍会保留。' : '已开启记忆调用。')}/>调用记忆</label>
+      <small>第 {chat.messages.length} 层 · 共 {rows.length} 条</small>
+      <button type="button" disabled={busy || !!edit} onClick={() => begin()}><Plus size={15}/>新增记忆</button>
+    </div>
+    <p className="memory-tip">每 {interval} 轮合记一条，距下次记录还差 {remaining} 轮。开启调用后，最多 8 条相关记忆会随下一轮发送给所选接口，置顶优先。</p>
+    {edit ? <form onSubmit={e => {
+      e.preventDefault()
+      if (busy || !edit.title.trim() || !edit.text.trim()) return
+      const value = { ...edit, title: edit.title.trim(), text: edit.text.trim(), keywords: edit.keywords.trim() }
+      void persist(reviseMemory(chat, { id: edit.id, value }), '已保存到当前存档，原对话保持不变。')
+    }}>
+      <div className="memory-fields">
+        <input aria-label="记忆标题" placeholder="记忆标题" required autoFocus value={edit.title} onChange={e => setEdit({ ...edit, title: e.target.value })}/>
+        <select aria-label="记忆分类" value={edit.category} onChange={e => setEdit({ ...edit, category: e.target.value as Memory['category'] })}>
+          {categories.map(c => <option key={c}>{c}</option>)}
+        </select>
+      </div>
+      <input aria-label="关联词" placeholder="关联词，如人名、地名，用逗号分隔" value={edit.keywords} onChange={e => setEdit({ ...edit, keywords: e.target.value })}/>
+      <textarea aria-label="记忆正文" placeholder="写下需要记住的事…" required value={edit.text} onChange={e => setEdit({ ...edit, text: e.target.value })}/>
+      <div className="memory-bar">
+        <label><input type="checkbox" checked={edit.enabled} onChange={e => setEdit({ ...edit, enabled: e.target.checked })}/>启用</label>
+        <label><input type="checkbox" checked={edit.pinned} onChange={e => setEdit({ ...edit, pinned: e.target.checked })}/>置顶</label>
+        <button type="button" disabled={busy} onClick={() => setEdit(undefined)}>取消</button>
+        <button className="primary" disabled={busy || !edit.title.trim() || !edit.text.trim()}>保存记忆</button>
+      </div>
+    </form> : <>
+      <div className="memory-fields">
+        <input type="search" aria-label="搜索记忆" placeholder="搜索标题、关联词、正文或楼层" value={query} onChange={e => setQuery(e.target.value)}/>
+        <select aria-label="筛选记忆" value={filter} onChange={e => setFilter(e.target.value)}>
+          <option value="">全部记忆</option><option value="候选">本轮候选</option>
+          {categories.map(c => <option key={c}>{c}</option>)}
+        </select>
+      </div>
+      {filter === '候选' && <small>按当前输入和近期剧情排序，实际发送内容受上下文长度限制。</small>}
+      {active ? <div className="memory-pages">
+        <div className="memory-list" key={query + ':' + filter}>
+          {visible.map(row => <button key={row.id} type="button" aria-current={active === row}
+            onClick={() => { setSelected(row.id); setNotice('') }}>
+            <small>{row.pinned && <Pin size={12}/>} 第 {row.floor} 层 · {row.category}{!row.enabled && ' · 已停用'}</small>
+            <span>{row.title}</span>
+          </button>)}
+        </div>
+        <article key={active.id}>
+          <header><button disabled={busy} onClick={() => begin(active)}>编辑</button>
+            <button disabled={busy} onClick={() => {
+              if (window.confirm('删除这条记忆？原对话将保留。')) void persist(reviseMemory(chat, { id: active.id, value: null }), '已删除记忆。')
+            }}><Trash2 size={14}/>删除</button></header>
+          <h3>{active.title}</h3>
+          {active.keywords && <small>关联词 · {active.keywords}</small>}
+          <p>{active.text}</p>
+        </article>
+      </div> : <p className="memory-empty">{filter === '候选' && !enabled ? '记忆调用已关闭。' : rows.length ? '暂无符合条件的记忆。' : '尚无记忆，可手动新增或等待下一次自动记录。'}</p>}
+    </>}
+    {notice && <p role="status">{notice}</p>}
+  </section>
+}

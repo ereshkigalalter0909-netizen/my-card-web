@@ -29,13 +29,15 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
       signal.throwIfAborted()
       const prompt = assembleChatPrompt(base, input, library, library.worldBook, api.secondary?.enabled, batch?.message)
       const router = createApiRouter(api, { sampling: prompt.sampling, parser: session.parser })
-      const reply = await router.generate(prompt.messages, signal, session.progress)
+      const reply = await router.generate(prompt.messages, signal, session.progress, prompt.summary)
       await session.finish(reply)
       signal.throwIfAborted()
       const before = base.variables.stats
       const promptInfo = prompt.presetName + ' · 世界书触发 ' + prompt.matchedEntries.length + ' 条 · 历史预算估算 ' + prompt.historyTokens + ' / ' + prompt.historyBudget
       const next = appendAssistantReply(base, Math.max(0, previous.id) + 1, reply.raw,
-        { title: input, action, dice: 0, before, promptInfo }, before, reply, batch)
+        { title: input, action, dice: 0, before, promptInfo }, before, { ...reply, sum: '' }, batch)
+      // Keep editable memory out of persistent world variables.
+      if (prompt.summary && reply.sum.trim()) next.messages[next.messages.length - 1].memorySummary = reply.sum.trim()
       const warnings = next.messages.at(-1)?.parsed.warnings ?? []
       setGenerating(false)
       const notice = batch ? `炼丹完成 · ${batch.recipe.丹药.名称} ×${batch.recipe.丹药.数量} 已入储物栏。` : ''

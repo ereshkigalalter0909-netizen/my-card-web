@@ -1,4 +1,5 @@
 import { panelIntent } from './artwork'
+import { MemoryPanel } from './MemoryPanel'
 import { useSillytavern } from './hooks/useSillytavern'
 import { waveBody } from './sillytavern/wave-body'
 import { cardCatalog } from './card/state'
@@ -30,7 +31,7 @@ import './scene-backdrop.css'
 import './tavern.css'
 import { BrushStrokeDivider, CangxuanBrandSeal, CloudThunderFrame, FlyingSwordAccent, ImperialSealBadge, TaiXuAstrolabe, InkWashTab, WaveMountainBackdrop } from './ImperialMotifs'
 
-type Overlay = 'archive' | 'presets' | 'shop' | 'detail' | 'confirm'
+type Overlay = 'archive' | 'presets' | 'shop' | 'detail' | 'confirm' | 'memory'
 const clamp = (n: number, min = 0, max = 100) => Math.min(max, Math.max(min, n))
 const drawPool = [
   { name: '回灵丹匣', description: '回灵丹 ×2', pills: 2, iron: 0, charms: 0 },
@@ -388,13 +389,14 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     setOverlay(overlay === 'confirm' ? confirm?.back ?? null : overlay === 'detail' ? detailSource : null)
   }
 
-  const overlayNames: Record<Overlay, string> = { archive: '存档与楼层分支', presets: '天机预设', shop: 'MudShooter的小卖部', detail: details[1] ?? '详情', confirm: '请确认' }
+  const overlayNames: Record<Overlay, string> = { memory: '记忆库', archive: '存档与楼层分支', presets: '天机预设', shop: 'MudShooter的小卖部', detail: details[1] ?? '详情', confirm: '请确认' }
 
   return <div className="game" data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
     <header className="topbar">
       <div className="brand"><CangxuanBrandSeal /><div><h1>诸天<span> · </span>苍玄界</h1><p><MapPin size={12} aria-hidden="true" />{location.当前界域}／{location.当前大域}／{location.当前区域}／{location.当前场景}</p></div></div>
       <div className="display-controls"><SoundToggle /><FullscreenToggle /></div>
       <nav className="global-nav" aria-label="全局操作">
+        <button id="btn-open-memory" className="ink-tab" disabled={busy || generating} onClick={() => setOverlay('memory')}><InkWashTab /><BookOpen size={14}/><span className="ink-title">记忆库</span></button>
         <button id="btn-open-archive" className="ink-tab" onClick={() => { setPreview(null); setOverlay('archive') }}><InkWashTab /><Archive size={14} /><span className="ink-title">存档分支</span></button>
         <button id="btn-open-presets" className="ink-tab" onClick={() => setOverlay('presets')}><InkWashTab /><Settings2 size={14} /><span className="ink-title">天机预设</span></button>
         <button id="btn-return-menu" className="ink-tab" data-sound="back" onClick={returnToMenu}
@@ -531,15 +533,19 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     <dialog ref={dialog} className={overlay === 'detail' ? 'overlay modal item-detail-dialog' : overlay && ['archive', 'shop'].includes(overlay) ? 'overlay drawer' : 'overlay modal'} aria-labelledby="overlay-title" data-overlay={overlay}
       onCancel={e => {
         e.preventDefault()
-        if (overlay !== 'presets') closeOverlay()
+        if (overlay !== 'presets' && overlay !== 'memory') closeOverlay()
       }}
       onClick={e => {
-        if (overlay !== 'presets' && e.target === e.currentTarget) closeOverlay()
+        if (overlay !== 'presets' && overlay !== 'memory' && e.target === e.currentTarget) closeOverlay()
       }}>
       {overlay && <div className="overlay-body"><CloudThunderFrame />
         <div className="overlay-head"><div><span className="eyebrow">{overlay === 'archive' || overlay === 'presets' ? (api ? '已配置接口' : '尚未配置接口') : '苍玄界'}</span><h2 id="overlay-title" tabIndex={-1}>{overlayNames[overlay]}</h2></div><button id="btn-close-overlay" data-sound="back" aria-label="关闭" onClick={closeOverlay}><X size={21} /></button></div>
 
 
+        {overlay === 'memory' && <MemoryPanel chat={chat} draft={draft} busy={busy} save={async next => {
+          setWriting(true)
+          try { await saveChat(next); setChat(next) } finally { setWriting(false) }
+        }}/>}
         {overlay === 'archive' && <button type="button" id="btn-choose-opening" className="resource-link" disabled={busy} onClick={onChooseOpening}>保留当前会话，重新选卷<ArrowRight size={15} /></button>}
         {overlay === 'archive' && <ChatArchive chat={chat} busy={busy} preview={preview} onPreview={setPreview}
           ask={ask} store={store} notify={setToast} commit={commit} onLoad={activate}

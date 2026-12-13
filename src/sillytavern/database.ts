@@ -7,6 +7,7 @@ import { daoStates, difficulties, isPresets, isRecord, isStats, readPresets, rea
 import { migrateSlot, newChatId, type ChatSession } from './chat'
 import { deepMerge } from './stream-parser'
 import { isEntry, isPresetSettings, type Lorebook } from './importer'
+import { validChanges } from './memory'
 
 type NamedRecord = { id: string; name: string; updatedAt: number }
 type Preset = NamedRecord & { config?: Presets; settings?: Record<string, unknown> }
@@ -158,12 +159,15 @@ function validChat(row: unknown) {
   if (!isRecord(row) || !isNamed(row) || !Number.isSafeInteger(row.createdAt) || !validVariables(row.variables) ||
       !Array.isArray(row.messages) || !row.messages.length) return false
   if (row.pendingAlchemy !== undefined && !validRecipe(row.pendingAlchemy)) return false
+  if (row.memoryEnabled !== undefined && typeof row.memoryEnabled !== 'boolean') return false
   let previousId = -2
   for (const [index, message] of row.messages.entries()) {
     if (!isRecord(message) || !Number.isSafeInteger(message.timestamp) || message.role !== 'assistant' ||
         typeof message.id !== 'number' || !Number.isSafeInteger(message.id) || message.id <= previousId ||
         (index === 0 && message.id !== -1) ||
         typeof message.content !== 'string' || !validVariables(message.variablesAfter)) return false
+    if (message.memorySummary !== undefined && typeof message.memorySummary !== 'string') return false
+    if (message.memoryChanges !== undefined && !validChanges(message.memoryChanges, index + 1)) return false
     const p = message.parsed
     if (!isRecord(p) || typeof p.title !== 'string' || typeof p.maintext !== 'string' ||
         (p.alchemy !== undefined && !validRecipe(p.alchemy)) ||

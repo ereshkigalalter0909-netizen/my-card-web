@@ -6,6 +6,7 @@ import type { ChatPreset, Lorebook } from './importer'
 import { assemblePrompt, type PromptMessage } from './prompt-assembler'
 import type { Presets } from '../session'
 import { publishedWorld } from './published'
+import { memoryPrompt, summaryForNext } from './memory'
 
 export interface PromptLibrary {
   books: Lorebook[]
@@ -109,17 +110,22 @@ export function assembleChatPrompt(chat: ChatSession, input: string, library: Pr
   }
   const { state, stats, difficulty } = chat.variables
   const preset = library.presets.find(item => item.id === library.activePresetId) ?? library.presets[0]
+  const summary = summaryForNext(chat)
   const format = split
     ? '只输出 <maintext>剧情正文</maintext> 和 <option>每行一个行动选项</option>，总结与变量另行处理。'
-    : '剧情正文结束后必须依次追加以下三个独立标签，不能省略。\n<option>每行一个可选行动，给出两到四个</option>\n<sum>本轮简短总结</sum>\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
+    : (preset.id === wavePresetId ? '正文只写在 <content> 与 </content> 之间。' : '正文只写在 <maintext> 与 </maintext> 之间。') +
+      '正文后依次输出以下标签。' + (summary ? '' : '本轮不要输出总结。') +
+      '\n<option>每行一个可选行动，给出两到四个</option>\n' + summary +
+      '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
   const result = assemblePrompt({
     preset, budgetBookId: cardBookId,
     inventoryMessage,
+    memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
     lorebooks: library.books.map(book => storyBook(book, difficulty)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
     userName: state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
-    formatPrompt: split ? format : preset.id === wavePresetId ? '正文只写在 <content> 与 </content> 之间。' + format : undefined,
+    formatPrompt: format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   })
-  return { ...result, presetName: preset.name, sampling: sampling(preset.settings) }
+  return { ...result, summary, presetName: preset.name, sampling: sampling(preset.settings) }
 }

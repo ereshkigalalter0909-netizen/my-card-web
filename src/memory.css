@@ -1,0 +1,45 @@
+.memory-panel { display: grid; gap: 13px; overflow-wrap: anywhere; accent-color: #d9ad61; }
+.memory-panel :is(button, input:not([type=checkbox]), select, textarea) {
+  background: #100e1599; color: #f3dfbf; border: 1px solid var(--gold-line); padding: 8px 11px; min-width: 0;
+}
+.memory-panel :is(button, label) { display: inline-flex; align-items: center; gap: 5px; }
+.memory-panel button:hover:not(:disabled) { border-color: var(--gold); }
+.memory-panel button.primary { background: #732924; }
+.memory-bar, .memory-pages header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.memory-bar button:first-of-type { margin-left: auto; }
+.memory-panel :is(small, [role=status]) { color: #d2ae76; }
+.memory-tip, .memory-empty { color: #cbbca9; font-size: 13px; }
+.memory-fields, .memory-panel form { display: grid; gap: 10px; }
+.memory-fields { grid-template-columns: minmax(0,1fr) auto; }
+.memory-panel textarea { min-height: 24dvh; resize: vertical; line-height: 1.8; }
+.memory-pages {
+  display: grid; grid-template-columns: minmax(0, 34%) minmax(0, 1fr);
+  height: clamp(270px, 50dvh, 540px); border: 1px solid var(--gold-line); background: #100e155e;
+}
+.memory-pages article, .memory-list { overflow: auto; scrollbar-width: thin; scrollbar-color: #977649 transparent; }
+.memory-list { border-right: 1px solid var(--gold-line); }
+.memory-list button {
+  display: grid; text-align: left; width: 100%; padding: 12px; border: none;
+  border-radius: 0; border-bottom: 1px solid #a2825138; background: transparent;
+}
+.memory-list span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.memory-list button[aria-current=true], .memory-list button:hover {
+  background: linear-gradient(90deg, #792f2c94, #945e2115); box-shadow: inset 2px 0 #d5a35c;
+}
+.memory-pages article { padding: 16px 20px; }
+.memory-pages header { justify-content: end; }
+.memory-pages header button { padding: 5px 9px; font-size: 13px; }
+.memory-pages h3 { font: 400 23px/1.5 "Ma Shan Zheng", KaiTi, serif; color: #ffe2ad; margin: 8px 0; }
+.memory-pages p { white-space: pre-wrap; font: 15px/1.9 var(--serif); border-top: 1px solid var(--gold-line); margin-top: 12px; padding-top: 12px; }
+@media (max-width: 740px) {
+  .game .global-nav { grid-template-columns: .85fr 1fr 1fr 1.2fr; }
+  .game .global-nav .ink-tab { min-width: 0; }
+  .game .global-nav .ink-tab svg:not(.ink-wash-tab) { display: none; }
+  .game .global-nav .ink-title { font-size: clamp(12px, 3.6vw, 17px); }
+  .memory-pages { grid-template-columns: minmax(0,1fr); grid-template-rows: 34% 66%; height: max(370px, 54dvh); }
+  .memory-list { border-right: 0; border-bottom: 1px solid var(--gold-line); }
+  .memory-list button { padding: 7px 10px; }
+  .memory-pages article { padding: 10px 14px; }
+  .memory-bar { font-size: 12px; gap: 5px; }
+  .memory-bar button { padding: 6px; }
+}

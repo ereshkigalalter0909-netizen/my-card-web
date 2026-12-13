@@ -4,6 +4,7 @@ import { ancestorTurns, daoStates, difficulties, initial, isRecord, isStats, typ
 import { deepMerge, parseReply, type ParsedTags } from './stream-parser'
 import { cardValues, openingData, projectCard } from '../card/state'
 import type { Batch, ItemLocks, Recipe } from '../alchemy'
+import type { MemoryChange } from './memory'
 
 export type Variables = {
   opening: number
@@ -19,6 +20,8 @@ type Decision = { title: string; action: number | null; dice: number; before: St
 export type ParsedReply = Decision & Pick<ParsedTags, 'maintext' | 'options' | 'sum'> &
   Partial<Pick<ParsedTags, 'thinking' | 'varsRaw' | 'patch' | 'warnings'>>
 export type ChatMessage = {
+  memorySummary?: string
+  memoryChanges?: MemoryChange[]
   id: number
   role: 'assistant'
   content: string
@@ -27,6 +30,7 @@ export type ChatMessage = {
   variablesAfter: Variables
 }
 export type ChatSession = {
+  memoryEnabled?: boolean
   id: string
   name: string
   messages: ChatMessage[]

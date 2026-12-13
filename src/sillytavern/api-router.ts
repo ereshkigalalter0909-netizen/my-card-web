@@ -191,7 +191,7 @@ export function createApiRouter(settings: ApiSettings, deps: {
     }
   }
 
-  async function generate(messages: PromptMessage[], signal: AbortSignal, onProgress?: Progress) {
+  async function generate(messages: PromptMessage[], signal: AbortSignal, onProgress?: Progress, summary = '<sum>本层摘要</sum>') {
     const { result } = await call('story', messages, signal, onProgress)
     if (!settings.secondary?.enabled) return result
     // One auxiliary request keeps the summary and variable patch on the same turn.
@@ -202,9 +202,9 @@ export function createApiRouter(settings: ApiSettings, deps: {
     }
     const metadata: PromptMessage[] = [
       ...context, { role: 'assistant', content: result.maintext },
-      { role: 'user', content: '仅根据刚才的剧情输出 <sum>本层摘要</sum> 和 <vars>JSON 对象</vars>，无变化时填 {}。不要续写正文。' },
+      { role: 'user', content: '仅输出 ' + summary + ' <vars>本轮变化的 JSON 对象</vars>，无变化时填 {}。不要续写正文。' },
     ]
-    const { result: extra, fallbackWarning } = await call('metadata', metadata, signal)
+    const { result: extra, fallbackWarning } = await call(summary ? 'metadata' : 'vars', metadata, signal)
     signal.throwIfAborted()
     if (fallbackWarning) result.warnings.push(fallbackWarning)
     result.warnings.push(...extra.warnings)

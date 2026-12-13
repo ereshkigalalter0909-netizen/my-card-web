@@ -16,6 +16,7 @@ export interface AssembleOptions extends MacroContext, Pick<ScanOptions, 'maxDep
   characterId?: string | number
   formatPrompt?: string
   inventoryMessage?: string
+  memory?: (budget: number) => string
   variableGuide?: string
   budgetBookId?: string
   countTokens?: (message: PromptMessage) => number
@@ -190,6 +191,8 @@ export function assemblePrompt(options: AssembleOptions) {
     messages.splice(historyIndex, 0, ...chat)
   } else historyTokens = 0
 
+  const memory = options.memory?.(historyBudget / 8)
+  if (memory) messages.push({ role: 'system', content: memory })
   if (input) messages.push({ role: 'user', content: input })
   if (options.inventoryMessage) messages.push({ role: 'system', content: options.inventoryMessage })
   messages.push({ role: 'system', content: '[当前变量状态]\n' + JSON.stringify(variables) +
@@ -197,7 +200,7 @@ export function assemblePrompt(options: AssembleOptions) {
     '\n\n[输出格式]\n' + expand(options.formatPrompt?.trim() || defaultFormat) })
   // Keep the native card's large rulebook from squeezing out the latest dialogue.
   // Budget after assembly so disabled prompts and unused positions cost nothing.
-  if (options.budgetBookId && bundled.size) {
+  if (options.budgetBookId && (bundled.size || memory)) {
     const context = historyBudget / .8
     const reserve = Number(settings.openai_max_tokens ?? settings.max_tokens) || Math.floor(context * .1)
     const fixed = messages.filter(m => !bundled.has(m) && !history.includes(m))
