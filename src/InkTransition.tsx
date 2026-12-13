@@ -125,7 +125,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
         <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1 0 0 0 1"/>
       </filter>
     </svg>
-    <video ref={matte} src="/entry/ink.mp4?v=2" preload={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'}
+    <video ref={matte} src="/entry/ink.mp4?v=3" preload={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'}
       playsInline disablePictureInPicture aria-hidden="true" />
     <button ref={prompt} type="button" className="ink-unlock" hidden>轻触入画</button>
   </dialog>

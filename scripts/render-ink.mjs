@@ -32,16 +32,12 @@ function fbm(x,y) {
 }
 const size = width*height
 const field = () => new Float32Array(size)
-const vx=field(), vy=field(), warp=field(), fibre=field()
-let ink=field(), next=field()
+const warp=field(), fibre=field(), ink=field()
 for(let i=0;i<size;i++) {
   const x=i%width/height, y=Math.floor(i/width)/height
   const u=x*5, v=y*5, dx=fbm(u+34,v), dy=fbm(u,v+45)
   warp[i]=fbm(u*3+dx,v*3+dy)
   fibre[i]=fbm(85*x,85*y)
-  // Slowly re-circulating water pulls fine fingers out from the dense cores.
-  vx[i]=height/fps*(.144*dy+.018*warp[i])
-  vy[i]=height/fps*(.026-.134*dx)
 }
 const drops=[]
 function drop(x,y,start,radius,strength=1) {
@@ -61,17 +57,22 @@ drop(.04,.616,3.28,.261)
 drop(.17,.14,3.51,.19)
 for(const [x,y,r] of [[.268,.128,.037],[.737,.125,.047],[.397,.58,.046],[.668,.54,.043],
   [.815,.54,.058],[.68,.63,.025],[.89,.77,.036],[.243,.93,.028],[.362,.91,.044]]) {
-  drop(x,y,.45+rnd()*.98,r,.94)
+  drop(x,y,.45+rnd()*.98,r,.69+.28*noise(x*39,y*54))
 }
-for(let i=0;i<230;i++) {
+for(let i=0;i<155;i++) {
   const x=rnd(),y=rnd(),spawn=(i%3===0?.31:.65)+rnd()*1.69
-  drop(x,y,spawn,.002+.018*Math.pow(rnd(),3),.32+rnd()*.94)
+  drop(x,y,spawn,.002+.014*Math.pow(rnd(),3),.42+rnd()*.58)
 }
 function deposit(d,t) {
   const age=t-d.start, R=d.radius
   if(age<=0) return
   const large=R>.09*height
-  const growth=large ? .48*(1-Math.exp(-age*8))+.45*Math.sqrt(age) : 1-Math.exp(-age*10)
+  // The paper holds pigment at the impact point. A wet halo expands faster
+  // than the core, then slows as the fibres saturate.
+  if(!large && age>2) return
+  const growth=large ? .48*(1-Math.exp(-age*8))+.45*Math.sqrt(age)
+    : .69*(1-Math.exp(-age*23))+.38*Math.sqrt(1-Math.exp(-age*2.4))
+  const soak=1-Math.exp(-age*3.6)
   const r=R*growth, m=large ? 2.1 : 1.9
   const x0=Math.max(0,Math.floor(d.x-r*m)), x1=Math.min(width,Math.ceil(d.x+r*m))
   const y0=Math.max(0,Math.floor(d.y-r*m)), y1=Math.min(height,Math.ceil(d.y+r*m))
@@ -81,41 +82,30 @@ function deposit(d,t) {
     const i=y*width+x
     if(ink[i]>.998) continue
     const dx=x-d.x,dy=y-d.y, dist=Math.sqrt(dx*dx+dy*dy)
-    if(dist>r*m || dist===0) continue
+    if(dist>r*m) continue
+    if(!large) {
+      const grain=.085*fibre[i]+.065*warp[i]
+      const shape=dist/r-grain
+      const body=1-ramp(shape,.46,1.04)
+      const halo=(.35+.12*fibre[i])*(1-ramp(shape,.71,1.03+.56*soak))
+      const edge=.065*soak*ramp(shape,.85,1.08)*(1-ramp(shape,1.08,1.23))
+      ink[i]=Math.max(ink[i],alpha*(body+(1-body)*(halo+edge)))
+      continue
+    }
+    if(dist===0) {ink[i]=Math.max(ink[i],alpha);continue}
     const bend=.18*warp[i]+.03*fibre[i]+.1*noise(dx/height*9,dy/height*9)
     const a=(dx-bend*dy)/dist,b=(dy+bend*dx)/dist
     const rays=noise(a*16+phase,b*16)+.48*noise(a*52,b*52+phase)+.21*noise(a*125+phase,b*125)
-    const flare=noise(a*6+phase,b*6+age*.26)
+    const flare=noise(a*6+phase,b*6)
     const rough=warp[i]*.16+fibre[i]*.056
     const shape=dist/r-.135*flare-.066*rays-rough
-    const core=1-ramp(shape,.67,.99)
+    const core=1-ramp(shape,.64,.99)
     const flow=dist/r-rough-.13*flare+.065*rays-.115*warp[i]-.04*fibre[i]
-    const plume=(1-ramp(flow,.75,1.68))*(.41+.08*rays+.17*warp[i])
-    const rim=.16*ramp(flow,1.05,1.32)*(1-ramp(flow,1.32,1.41))
+    const plume=(1-ramp(flow,.75,1.28+.4*soak))*(.41+.08*rays+.17*warp[i])
+    const rim=.10*soak*ramp(flow,1.03,1.23)*(1-ramp(flow,1.23,1.39))
     const density=alpha*(core+(1-core)*(plume+rim))
     ink[i]=Math.max(ink[i],density)
   }
-}
-// Advection is semi-Lagrangian. Stretch the wash away from the point of impact,
-// then let ambient currents lift and fold it as subsequent drops land.
-function advect(t) {
-  const push=drops.filter(d=>d.radius>.09*height && d.start<t && t-d.start<1.25)
-  for(let y=0,i=0;y<height;y++)for(let x=0;x<width;x++,i++) {
-    if(ink[i]>=.999) {next[i]=1;continue}
-    let u=x-vx[i],v=y-vy[i]
-    for(const d of push) {
-      const dx=x-d.x,dy=y-d.y,k=(dx*dx+dy*dy)/(d.radius*d.radius)
-      const speed=.016*(1-(t-d.start)/1.25)/(1+.63*k*k)
-      u-=dx*speed
-      v-=dy*speed
-    }
-    u=Math.max(0,Math.min(width-1.001,u))
-    v=Math.max(0,Math.min(height-1.001,v))
-    const j=(v|0)*width+(u|0), f=u-(u|0)
-    const carried=mix(mix(ink[j],ink[j+1],f),mix(ink[j+width],ink[j+width+1],f),v-(v|0))
-    next[i]=mix(ink[i],carried,.76-.63*ink[i]) * (1-.032*carried)
-  }
-  const prev=ink;ink=next;next=prev
 }
 for(let frame=0;frame<5*fps+33;frame++){
   const reveal=frame>=5*fps
@@ -131,7 +121,6 @@ for(let frame=0;frame<5*fps+33;frame++){
     for(let i=0;i<80;i++)drop(rnd(),rnd(),rnd()*.51,.004+.04*rnd())
   }
   const t=reveal ? frame/fps-5 : frame/fps
-  advect(t)
   for(const d of drops)deposit(d,t)
   const buf=Buffer.allocUnsafe(size)
   for(let i=0;i<size;i++){
