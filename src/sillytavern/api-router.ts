@@ -8,12 +8,54 @@ type Target = 'primary' | 'secondary'
 type Task = 'story' | 'summary' | 'vars' | 'metadata'
 type Progress = (preview: StreamPreview) => void
 
-export function completionUrl(baseUrl: string) {
+function endpointUrl(baseUrl: string, route: 'chat/completions' | 'models') {
   const url = new URL(baseUrl.trim())
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
     throw new Error('请填写不含密钥和查询参数的 API 基础地址。')
-  url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/chat/completions'
+  url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/' + route
   return url.href
+}
+
+export function completionUrl(baseUrl: string) {
+  return endpointUrl(baseUrl, 'chat/completions')
+}
+
+export async function listModels(baseUrl: string, key: string, signal: AbortSignal) {
+  let url: string
+  try { url = endpointUrl(baseUrl, 'models') }
+  catch { throw new Error('请填写完整的 HTTP 或 HTTPS 基础地址，不含密钥和查询参数。') }
+  const timeout = AbortSignal.timeout(20000)
+  let response: Response
+  let payload: unknown
+  try {
+    response = await fetch(url, {
+      headers: key.trim() ? { Authorization: 'Bearer ' + key.trim() } : {},
+      credentials: 'omit', cache: 'no-store', redirect: 'error',
+      signal: AbortSignal.any([signal, timeout]),
+    })
+    if (response.ok) payload = await response.json()
+  } catch (error) {
+    if (timeout.aborted) throw new Error('连接超时，请稍后重试。')
+    if (error instanceof SyntaxError) throw new Error('返回内容不是 JSON，请检查接口路径。')
+    throw new Error('连接失败，请检查地址、网络或服务商的跨域设置。')
+  }
+  if (!response.ok) {
+    const reasons: Record<number, string> = {
+      401: '密钥无效或缺失', 403: '没有读取模型的权限',
+      404: '请检查基础地址或手动填写模型', 405: '服务不支持拉取列表，请手动填写模型',
+      429: '请求过于频繁，请稍后重试',
+    }
+    throw new Error('HTTP ' + response.status + ' · ' + (reasons[response.status] ?? '获取模型失败'))
+  }
+  const rows = isRecord(payload) ? payload.data ?? payload.models : payload
+  if (!Array.isArray(rows)) throw new Error('无法识别模型列表，请手动填写模型。')
+  const ids = new Set<string>()
+  for (const row of rows) {
+    const id = isRecord(row) ? row.id ?? row.name : row
+    if (typeof id === 'string' && id.trim()) ids.add(id.trim())
+  }
+  if (!ids.size) throw new Error('未找到可用模型，请检查权限或手动填写。')
+  return [...ids].sort()
 }
 
 function choiceOf(data: unknown) {

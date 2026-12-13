@@ -5,6 +5,9 @@
 .library-tabs button[aria-pressed=true] { color: #ffda92; box-shadow: inset 0 -2px #ca9a54; background: linear-gradient(transparent,#a7732524); }
 .prompt-library .muted, .book-entries { font-size: 13px; line-height: 1.8; color: #d0bfa7; }
 .prompt-library .api-connection, .sampling-fields { margin: 14px 0; gap: 10px; }
+.api-connection select { width: 100%; min-width: 0; }
+.model-discovery { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.model-discovery span { font-size: 13px; color: #dfc090; }
 .prompt-library input { accent-color: #cda253; }
 .prompt-library :is(input:not([type=checkbox]),select) { color: #f9e5c1; background: #0e1017bf; border: 1px solid #ae8b574f; padding: 8px; width: 100%; min-width: 0; }
 .prompt-library input:focus { outline: 1px solid #d0a762; }
