@@ -7,7 +7,7 @@ import './ink-transition.css'
 
 const style = new URLSearchParams(location.search).get('ink')
 const water = style === 'water'
-const matteUrl = water ? '/entry/water.mp4' : '/entry/paper.mp4?v=2'
+const matteUrl = water ? '/entry/water.mp4' : '/entry/paper.mp4?v=3'
 const tint = water ? '204, 222, 223' : '240, 229, 207'
 
 // This stays mounted across both the authentication boundary and the game menu.
@@ -58,8 +58,10 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
         video.style.opacity = String(Math.min(1, t * 6))
         // Establish the pool before the rebound, keeping text behind the wash.
         const wash = Math.min(1, t / (water ? .28 : .9))
-        dialog.style.backgroundColor = t < 4.78 ? 'rgba(' + tint + ', ' + wash * wash * (3 - 2 * wash) + ')' : 'transparent'
-        // Frames 141–150 are solid black. The separate reveal lasts 1.1s.
+        // Back the cut with pure black even if video compression lifts the blacks.
+        dialog.style.backgroundColor = t < 4.7
+          ? 'rgba(' + tint + ', ' + wash * wash * (3 - 2 * wash) + ')'
+          : t < 5 ? '#000' : 'transparent'
         if (t >= 4.78) switchScene()
       }
       frame = requestAnimationFrame(tick)

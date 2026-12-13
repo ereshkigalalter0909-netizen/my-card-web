@@ -11,7 +11,7 @@ const output = process.argv[3] ?? 'public/entry/paper.mp4'
 const video = spawn(process.env.FFMPEG || 'ffmpeg', [
   '-loglevel','error','-y','-f','rawvideo','-pix_fmt','gray','-s',width+'x'+height,
   '-r',String(fps),'-i','-','-f','wav','-i','pipe:3','-c:a','aac','-b:a','160k',
-  '-c:v','libx264','-preset','fast','-crf','17',
+  '-c:v','libx264','-preset','fast','-crf','17','-force_key_frames','4.7,5',
   '-pix_fmt','yuv420p','-movflags','+faststart',output,
 ], { stdio: ['pipe', 'inherit', 'inherit', 'pipe'] })
 video.stdio[3].end(inkAudio())
@@ -33,12 +33,14 @@ function fbm(x,y) {
 }
 const size = width*height
 const field = () => new Float32Array(size)
-const warp=field(), fibre=field(), ink=field()
+const warp=field(), fibre=field(), ink=field(), flood=field()
 for(let i=0;i<size;i++) {
   const x=i%width/height, y=Math.floor(i/width)/height
   const u=x*5, v=y*5, dx=fbm(u+34,v), dy=fbm(u,v+45)
   warp[i]=fbm(u*3+dx,v*3+dy)
   fibre[i]=fbm(85*x,85*y)
+  // Allow capillary channels ahead of the main wash to close progressively.
+  flood[i]=.48*Math.hypot(x-.82,y-.49)+.19*warp[i]+.038*fibre[i]
 }
 const drops=[]
 // Direction, aspect, branching, fibre roughness and dilution. Each impact
@@ -61,7 +63,7 @@ function drop(x,y,start,radius,strength=1) {
 // Each impact has an opaque core, an irregular capillary fringe and a dilute wash.
 // Leave breathing room around the first splashes, then join them with a
 // broad central wash. Keep the water variant's timing and radii independent.
-const paperRadii=[.286,.155,.222,.425,.19,.31,.255,.21,.312,.178,.245]
+const paperRadii=[.36,.205,.294,.482,.224,.34,.28,.21,.312,.178,.245]
 for(const [i,[x,y,start,radius]] of impacts.entries()) drop(x,y,start,paperRadii[i] ?? radius)
 for(const [x,y,r] of satellites) {
   drop(x,y,.45+rnd()*.98,r,.69+.28*noise(x*39,y*54))
@@ -86,7 +88,7 @@ function deposit(d,t) {
   // The paper holds pigment at the impact point. A wet halo expands faster
   // than the core, then slows as the fibres saturate.
   if(!large && age>2) return
-  const growth=large ? .48*(1-Math.exp(-age*8))+.45*Math.sqrt(age)
+  const growth=large ? .39*(1-Math.exp(-age*9))+.51*Math.sqrt(age)
     : .69*(1-Math.exp(-age*23))+.38*Math.sqrt(1-Math.exp(-age*2.4))
   const soak=1-Math.exp(-age*3.6)
   const r=R*growth, m=large ? 2.6 : 2.05
@@ -113,20 +115,23 @@ function deposit(d,t) {
       continue
     }
     if(dist===0) {ink[i]=Math.max(ink[i],alpha);continue}
-    const bend=.18*warp[i]+.03*fibre[i]+.1*noise(dx/height*9,dy/height*9)
+    const bend=.024*warp[i]+.16*noise(dx/height*4,dy/height*4)+.13*dist/R
     const a=(dx-bend*dy)/dist,b=(dy+bend*dx)/dist
     const rays=noise(a*16+phase,b*16)+.48*noise(a*52,b*52+phase)+.21*noise(a*125+phase,b*125)
     const flare=noise(a*6+phase,b*6)
-    const rough=(warp[i]*.16+fibre[i]*.056)*d.grain
+    const rough=(warp[i]*.066+fibre[i]*.018)*d.grain
     // Broad split lobes and narrow channels develop as the paper saturates.
     const branch=d.fork*soak*(noise(a*2.1+phase,b*2.1)+.44*a+.28*flare)
     const reach=dist/r-branch*ramp(dist/R,.04,.47)
-    const shape=reach-.135*flare-.066*rays-rough
-    const core=1-ramp(shape,.64,.99)
-    const flow=reach-rough-.13*flare+.065*rays-.115*warp[i]-.04*fibre[i]
-    const plume=d.wash*(1-ramp(flow,.75,1.28+.4*soak))*(.41+.08*rays+.17*warp[i])
-    const rim=.10*soak*ramp(flow,1.03,1.23)*(1-ramp(flow,1.23,1.39))
-    const density=alpha*(core+(1-core)*(plume+rim))
+    const shape=reach-.092*flare-.027*rays-rough
+    const core=1-ramp(shape,.71,1.06)
+    const flow=reach-rough-.11*flare-.054*rays-.04*warp[i]
+    const fringe=(1-ramp(flow,.82,1.19+.28*soak))*(.68+.13*rays+.09*warp[i])
+    // Dense pools separated by hairline channels in the still-wet fringe.
+    const lobe=noise(a*6+phase+dx/R*4,b*6+dy/R*4)+.38*flare
+    const tongues=ramp(lobe,-.09,.32)*(1-ramp(shape-.14*lobe,.985,1.14))
+    const plume=mix(fringe*d.wash,.89,tongues*(1-.55*ramp(d.grain,.75,1.35)))
+    const density=alpha*(core+(1-core)*plume)
     ink[i]=Math.max(ink[i],density)
   }
 }
@@ -147,8 +152,9 @@ for(let frame=0;frame<5*fps+33;frame++){
   for(const d of drops)deposit(d,t)
   const buf=Buffer.allocUnsafe(size)
   for(let i=0;i<size;i++){
-    const fade=reveal ? ramp(t+warp[i]*.055,.43,.969) : ramp(t+warp[i]*.17,2.92,4.43)
-    const dark=clamp(ink[i]*(1+.006*fibre[i]))
+    const fade=reveal ? ramp(t+warp[i]*.055,.43,.969) :
+      Math.max(ramp(t-flood[i],2.64,3.96),ramp(t,4.02,4.63))
+    const dark=clamp(ink[i]*(.978+.008*fibre[i]+.016*warp[i]))
     const value=Math.round(255*(1-dark)*(1-fade))
     buf[i]=reveal ? 255-value : value
   }
