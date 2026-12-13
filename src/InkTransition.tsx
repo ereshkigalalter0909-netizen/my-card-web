@@ -9,6 +9,7 @@ const style = new URLSearchParams(location.search).get('ink')
 const water = style === 'water'
 const matteUrl = water ? '/entry/water.mp4' : '/entry/ink.mp4?v=3'
 const blackout = 4.7
+const titleStart = blackout - .8 // Half a second before black at 1.6x playback.
 const revealAt = 5
 // Save about one second on the paper spread and spend it on the title.
 const titleHoldMs = 1000
@@ -62,6 +63,11 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       if (video.readyState >= 2) {
         if (t >= blackout && video.playbackRate !== 1) video.playbackRate = 1
         video.style.opacity = String(Math.min(1, t * 6))
+        // Follow the ink clock until the video pauses, then let CSS finish the fade.
+        if (!water && t >= titleStart && t < blackout) {
+          const progress = (t - titleStart) / (blackout - titleStart)
+          dialog.style.setProperty('--title-opacity', String(.28 * progress ** 2))
+        }
         // Establish the pool before the rebound, keeping text behind the wash.
         const wash = Math.min(1, t / (water ? .28 : .9))
         // Back the cut with pure black even if video compression lifts the blacks.
@@ -137,6 +143,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       clearTimeout(timeout)
       clearTimeout(resumeTimer)
       dialog.classList.remove('show-ink-curtain-title')
+      dialog.style.removeProperty('--title-opacity')
       for (const animation of dialog.getAnimations()) animation.cancel()
       video.onended = video.onerror = null
       video.pause()

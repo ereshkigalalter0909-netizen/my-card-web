@@ -24,19 +24,19 @@
   place-content: center;
   font: 400 min(29vw, 24vh, 240px)/.9 "Zhi Mang Xing", "Ma Shan Zheng", KaiTi, serif;
   color: #981d19;
-  opacity: 0;
+  opacity: var(--title-opacity, 0);
   pointer-events: none;
   user-select: none;
 }
 .ink-curtain-title > :first-child { transform: translateX(-.28em); }
 .ink-curtain-title > :last-child { transform: translateX(.28em); }
 .show-ink-curtain-title .ink-curtain-title {
-  animation: ink-curtain-title-rise 1.06s ease-in-out .1s both;
+  animation: ink-curtain-title-rise 1.16s both;
 }
 @keyframes ink-curtain-title-rise {
-  0% { opacity: 0; transform: translateY(.05em); }
-  34%, 74% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(0); }
+  0% { opacity: .28; animation-timing-function: cubic-bezier(.33, .34, .65, 1); }
+  59%, 76% { opacity: 1; }
+  100% { opacity: 0; }
 }
 .ink-unlock:not([hidden]) {
   position: absolute;
