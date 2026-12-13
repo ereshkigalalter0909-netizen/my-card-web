@@ -103,25 +103,32 @@
   scrollbar-color: #997949 transparent;
   padding: 4px;
 }
-.save-list button {
+.save-row { border-top: 1px solid var(--gold-line); padding-bottom: 10px; }
+.save-row > .save-danger { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+.save-row .save-danger { color: #efafa0; border: 1px solid #b66b5a66; background: #702a2426; padding: 6px 10px; font-size: 14px; }
+.save-row .save-danger:hover { background: #702a2470; }
+.save-confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; font-size: 14px; }
+.save-confirm span { flex: 1 1 200px; color: #efafa0; }
+.save-action { color: #deb97f; font-size: 14px; }
+.save-preview { color: #cabaac; font-size: 14px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.save-list .save-resume {
   position: relative;
   display: grid;
   width: 100%;
   gap: 5px;
-  padding: 14px 32px 14px 10px;
+  padding: 14px 32px 8px 10px;
   text-align: left;
   border: 0;
-  border-top: 1px solid var(--gold-line);
   border-radius: 0;
   background: transparent;
   color: #dbc8b0;
   overflow-wrap: anywhere;
 }
-.save-list button:is(:hover, :focus-visible) { background: linear-gradient(90deg, #ae723128, transparent); }
+.save-resume:is(:hover, :focus-visible) { background: linear-gradient(90deg, #ae723128, transparent); }
 .save-list strong { color: #fff0d3; font-size: 19px; }
 .save-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: #e2bf81; font-size: 13px; }
 .save-meta time { color: #bdafa3; font-family: var(--sans); }
-.save-list svg { position: absolute; right: 6px; top: calc(50% - 9px); color: var(--gold); }
+.save-resume svg { position: absolute; right: 6px; top: calc(50% - 9px); color: var(--gold); }
 
 .entry-form {
   position: relative;

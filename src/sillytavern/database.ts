@@ -73,15 +73,35 @@ export type ChatSummary = Pick<ChatSession, 'id' | 'name' | 'updatedAt'> & {
   player: string
   difficulty: ChatSession['variables']['difficulty']
   branch: boolean
+  action: string
+  preview: string
+}
+
+function excerpt(text: string, limit: number) {
+  const chars = Array.from(text.replace(/\s+/g, ' ').trim())
+  return chars.length > limit ? chars.slice(0, limit).join('') + '…' : chars.join('')
 }
 
 export async function listChats() {
   const summaries: ChatSummary[] = []
   await db.chats.orderBy('updatedAt').reverse().each(({ id, name, messages, updatedAt, variables, branchOf }) => {
+    const latest = messages.at(-1)?.parsed
     summaries.push({ id, name, updatedAt, floors: messages.length, player: variables.state.用户面板.姓名,
+      action: latest && latest.action != null ? excerpt(latest.title, 36) : '',
+      preview: excerpt(latest?.sum?.trim() || latest?.maintext || '', 90),
       difficulty: variables.difficulty, branch: !!branchOf })
   })
   return summaries
+}
+
+export async function deleteChat({ id, updatedAt }: ChatSummary) {
+  await db.transaction('rw', db.chats, db.settings, async () => {
+    const saved = await db.chats.get(id)
+    if (saved?.updatedAt !== updatedAt) throw new Error('存档已变更')
+    await db.chats.delete(id)
+    if ((await db.settings.get('activeChatId'))?.value === id) await db.settings.delete('activeChatId')
+  })
+  if (currentChatId() === id) rememberChat(null)
 }
 
 // Manual slots are checkpoints. Continue in a separate session so autosaves leave them intact.
