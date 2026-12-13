@@ -11,8 +11,8 @@ const matteUrl = water ? '/entry/water.mp4' : '/entry/ink.mp4?v=3'
 const blackout = 4.7
 const titleStart = blackout - .8 // Half a second before black at 1.6x playback.
 const revealAt = 5
-// Save about one second on the paper spread and spend it on the title.
-const titleHoldMs = 1000
+// The matte still has 300 ms of black after playback resumes.
+const titleHoldMs = 2100
 const tint = water ? '204, 222, 223' : '240, 229, 207'
 
 // This stays mounted across both the authentication boundary and the game menu.

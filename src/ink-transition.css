@@ -31,11 +31,11 @@
 .ink-curtain-title > :first-child { transform: translateX(-.28em); }
 .ink-curtain-title > :last-child { transform: translateX(.28em); }
 .show-ink-curtain-title .ink-curtain-title {
-  animation: ink-curtain-title-rise 1.16s both;
+  animation: ink-curtain-title-rise 2.25s ease-in-out both;
 }
 @keyframes ink-curtain-title-rise {
   0% { opacity: .28; animation-timing-function: cubic-bezier(.33, .34, .65, 1); }
-  59%, 76% { opacity: 1; }
+  45%, 60% { opacity: 1; }
   100% { opacity: 0; }
 }
 .ink-unlock:not([hidden]) {
