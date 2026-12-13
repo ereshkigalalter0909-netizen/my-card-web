@@ -157,7 +157,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     </svg>
     <video ref={matte} src={matteUrl} preload={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'}
       playsInline disablePictureInPicture aria-hidden="true" />
-    {!water && <span className="ink-curtain-title" aria-hidden="true">诸天</span>}
+    {!water && <span className="ink-curtain-title" aria-hidden="true"><span>诸</span><span>天</span></span>}
     <button ref={prompt} type="button" className="ink-unlock" hidden>轻触入画</button>
   </dialog>
 }
