@@ -145,6 +145,42 @@
   .systems-page-scroll .tab-list .ink-tab { flex: none; min-height: 38px; }
 }
 
+/* Keep a comfortable hit area around the fine gilded scroll track. */
+.narrative :is(.story-scroll, .status-bar, .scroll-body, .hanging-systems) {
+  scrollbar-color: #b79559 #15121780;
+  scrollbar-width: thin;
+}
+@supports selector(::-webkit-scrollbar) {
+  .narrative :is(.story-scroll, .status-bar, .scroll-body, .hanging-systems) {
+    scrollbar-color: auto;
+    scrollbar-width: auto;
+  }
+  .narrative :is(.story-scroll, .status-bar, .scroll-body, .hanging-systems)::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+    background: #100d1366;
+  }
+  .narrative :is(.story-scroll, .status-bar, .scroll-body, .hanging-systems)::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+  .narrative :is(.story-scroll, .status-bar, .scroll-body, .hanging-systems)::-webkit-scrollbar-track {
+    margin-block: 14px;
+    background: linear-gradient(90deg, transparent 45%, #bea06a55 45% 55%, transparent 55%);
+  }
+  .narrative :is(.story-scroll, .status-bar, .scroll-body, .hanging-systems)::-webkit-scrollbar-thumb {
+    min-height: 40px;
+    border: 4px solid transparent;
+    border-radius: 9px;
+    background: linear-gradient(#785837, #d0ac6b 12%, #a47c45 50%, #d0ac6b 88%, #785837) padding-box;
+  }
+  .narrative :is(.story-scroll, .status-bar, .scroll-body, .hanging-systems)::-webkit-scrollbar-thumb:hover {
+    border-inline-width: 3px;
+    background: linear-gradient(#b28347, #f5d291, #b28347) padding-box;
+  }
+}
+
 @media (max-width: 390px) {
   .systems-page .systems-back { padding-inline: 9px; }
   .systems-page-heading .eyebrow { letter-spacing: .03em; }

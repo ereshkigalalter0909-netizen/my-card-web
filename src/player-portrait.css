@@ -33,6 +33,52 @@
 .portrait-change-label svg { width: 10px; }
 .portrait-reset { padding: 2px 0; border: 0; background: transparent; text-decoration: underline; color: #d5be77; font-size: 10px; }
 .portrait-feedback:empty { display: none; }
+.portrait-crop {
+  margin: auto;
+  width: min(400px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: clamp(14px, 4vw, 24px);
+  color: #f6e3bc;
+  background: linear-gradient(140deg, #2b191e, #15151c 57%, #142328);
+  border: 1px solid #a88552;
+  box-shadow: inset 0 0 0 5px #161318, inset 0 0 0 6px #a8855244, 0 20px 80px #000a;
+}
+.portrait-crop::backdrop { background: #08060acf; backdrop-filter: blur(5px); }
+.portrait-crop :is(header, footer, label, button) { display: flex; align-items: center; gap: 8px; }
+.portrait-crop header { justify-content: space-between; border-bottom: 1px solid var(--gold-line); padding-bottom: 9px; }
+.portrait-crop h2 { font: 400 29px/1.2 "Ma Shan Zheng", KaiTi, serif; }
+.portrait-crop p { color: #d2bda0; font-size: 13px; margin-block: 12px; }
+.portrait-crop button { background: #ce9f5112; border: 1px solid var(--gold-line); padding: 7px 10px; }
+.portrait-crop button:hover { border-color: var(--gold); }
+.portrait-crop .primary { background: #742923; border-color: #be815e; }
+.portrait-crop footer button:first-child { margin-right: auto; border: 0; background: transparent; padding-inline: 0; }
+.portrait-crop label { margin: 16px auto; color: var(--gold); }
+.portrait-crop input { min-width: 0; flex: 1; accent-color: #d5ac6c; }
+.portrait-crop output { font: 13px var(--mono); min-width: 4ch; text-align: right; }
+.crop-window {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 3 / 4;
+  width: min(100%, 41dvh, 300px);
+  margin: auto;
+  background: #161318;
+  outline: 1px solid #c1a16a;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.crop-window img { position: absolute; max-width: none; max-height: none; pointer-events: none; }
+.crop-window:active { cursor: grabbing; }
+.crop-window:active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to right, #fff6 1px, transparent 1px) 0 0 / 33.333% 100%,
+              linear-gradient(#fff6 1px, transparent 1px) 0 0 / 100% 33.333%;
+}
 .player-portrait .portrait-feedback { font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
 @media (min-width: 1100px) and (min-height: 650px) {
   .player-portrait { width: clamp(88px, 7vw, 112px); }
