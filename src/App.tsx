@@ -384,6 +384,10 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     </>
   }
 
+  function closeOverlay() {
+    setOverlay(overlay === 'confirm' ? confirm?.back ?? null : overlay === 'detail' ? detailSource : null)
+  }
+
   const overlayNames: Record<Overlay, string> = { archive: '存档与楼层分支', presets: '天机预设', shop: 'MudShooter的小卖部', detail: details[1] ?? '详情', confirm: '请确认' }
 
   return <div className="game" data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
@@ -524,9 +528,16 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     </div>
 
     <WaveMountainBackdrop />
-    <dialog ref={dialog} className={overlay === 'detail' ? 'overlay modal item-detail-dialog' : overlay && ['archive', 'shop'].includes(overlay) ? 'overlay drawer' : 'overlay modal'} aria-labelledby="overlay-title" onCancel={e => { e.preventDefault(); setOverlay(overlay === 'confirm' ? confirm?.back ?? null : overlay === 'detail' ? detailSource : null) }} onClick={e => { if (e.target === e.currentTarget) setOverlay(overlay === 'confirm' ? confirm?.back ?? null : overlay === 'detail' ? detailSource : null) }}>
+    <dialog ref={dialog} className={overlay === 'detail' ? 'overlay modal item-detail-dialog' : overlay && ['archive', 'shop'].includes(overlay) ? 'overlay drawer' : 'overlay modal'} aria-labelledby="overlay-title" data-overlay={overlay}
+      onCancel={e => {
+        e.preventDefault()
+        if (overlay !== 'presets') closeOverlay()
+      }}
+      onClick={e => {
+        if (overlay !== 'presets' && e.target === e.currentTarget) closeOverlay()
+      }}>
       {overlay && <div className="overlay-body"><CloudThunderFrame />
-        <div className="overlay-head"><div><span className="eyebrow">{overlay === 'archive' || overlay === 'presets' ? (api ? '已配置接口' : '尚未配置接口') : '苍玄界'}</span><h2 id="overlay-title" tabIndex={-1}>{overlayNames[overlay]}</h2></div><button id="btn-close-overlay" data-sound="back" aria-label="关闭" onClick={() => setOverlay(overlay === 'confirm' ? confirm?.back ?? null : overlay === 'detail' ? detailSource : null)}><X size={21} /></button></div>
+        <div className="overlay-head"><div><span className="eyebrow">{overlay === 'archive' || overlay === 'presets' ? (api ? '已配置接口' : '尚未配置接口') : '苍玄界'}</span><h2 id="overlay-title" tabIndex={-1}>{overlayNames[overlay]}</h2></div><button id="btn-close-overlay" data-sound="back" aria-label="关闭" onClick={closeOverlay}><X size={21} /></button></div>
 
 
         {overlay === 'archive' && <button type="button" id="btn-choose-opening" className="resource-link" disabled={busy} onClick={onChooseOpening}>保留当前会话，重新选卷<ArrowRight size={15} /></button>}
@@ -547,8 +558,6 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
           onApply={(config, nextApi) => {
             setApi(nextApi)
             setPresets(config)
-            setOverlay(null)
-            setToast('配置已保存至此浏览器。')
           }} />}
 
         {overlay === 'shop' && <><div className="shop-balance"><Zap size={18} /> <span>可用源点</span><strong>{stats.points}</strong></div><nav className="shop-tabs" aria-label="小卖部">{(['兑换', '抽取'] as const).map((tab, index) => <button id={`btn-shop-tab-${index}`} key={tab} aria-pressed={shopTab === tab} onClick={() => setShopTab(tab)}>{tab}</button>)}</nav>

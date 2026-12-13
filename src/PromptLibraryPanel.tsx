@@ -161,13 +161,14 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
       await savePromptSettings(next, library)
       saveLocalApi(nextApi)
       onApply(next, nextApi)
+      setStatus('配置已保存并应用。')
     } catch {
       setStatus('保存失败，请检查浏览器的本地存储权限和剩余空间。')
     } finally { setLoading(false) }
   }
 
   const selected = library?.presets.find(row => row.id === library.activePresetId)
-  return <form className="parameters prompt-library" noValidate onSubmit={e => { e.preventDefault(); void apply(e.currentTarget) }}>
+  return <form className="parameters prompt-library" noValidate onChange={() => setStatus('')} onSubmit={e => { e.preventDefault(); void apply(e.currentTarget) }}>
     <nav aria-label="天机设置" className="library-tabs">
       {['接口设置', '世界书', '叙事预设'].map(label => <button key={label} type="button" aria-pressed={tab === label}
         onClick={() => { setTab(label); setPreview(undefined) }}>{label}</button>)}
