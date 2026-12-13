@@ -151,16 +151,6 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     onClick={() => skip.current()} onCancel={e => { e.preventDefault(); skip.current() }}
     onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) skip.current() }}>
     <svg width="0" height="0" aria-hidden="true">
-      <filter id="dry-brush" x="-30%" y="-30%" width="160%" height="160%" colorInterpolationFilters="sRGB">
-        <feMorphology operator="dilate" radius="1.4" result="stroke" />
-        <feTurbulence type="fractalNoise" baseFrequency=".38" numOctaves="3" result="edge" />
-        <feDisplacementMap in="stroke" in2="edge" scale="6" xChannelSelector="R" yChannelSelector="G" result="ink" />
-        <feTurbulence type="fractalNoise" baseFrequency=".027 .55" numOctaves="3" result="bristles" />
-        <feColorMatrix in="bristles" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  8 0 0 0 -2.6" />
-        <feComposite in="ink" operator="in" result="fringe" />
-        <feMorphology in="SourceGraphic" operator="erode" radius="1.2" />
-        <feComposite in2="fringe" operator="over" />
-      </filter>
       <filter id="ink-density" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
         <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1 0 0 0 1"/>
       </filter>
