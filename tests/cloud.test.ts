@@ -35,20 +35,22 @@ test('云端世界书 · 冷启动、私有存储与条件写入冲突', async t
   let bytes: Buffer | undefined
   let etag: string | undefined
   let conflict = false
+  let changed = false
   const storage = {
+    async head() { return { etag: changed ? '"other"' : etag } },
     async get(_path: string, options: { access: string; useCache: boolean; ifNoneMatch?: string }) {
       assert.equal(options.access, 'private')
       assert.equal(options.useCache, false)
       if (!bytes) return null
       if (options.ifNoneMatch === etag) return { statusCode: 304 }
-      return { statusCode: 200, blob: { etag }, stream: new Response(bytes).body }
+      return { statusCode: 200, blob: { etag: 'W/' + etag }, stream: new Response(bytes).body }
     },
     async put(_path: string, next: Buffer, options: { access: string; ifMatch?: string }) {
       assert.equal(options.access, 'private')
       assert.equal(options.ifMatch, etag)
       if (conflict) throw new BlobPreconditionFailedError()
       bytes = next
-      etag = randomUUID()
+      etag = '"' + randomUUID() + '"'
       return { etag }
     },
   } as unknown as Parameters<typeof cloudWorld>[0]
@@ -64,6 +66,10 @@ test('云端世界书 · 冷启动、私有存储与条件写入冲突', async t
   const book = await (await fetch(base + '/api/author')).json() as { versions: { revision: string }[]; entries: unknown[] }
   const publish = () => fetch(base + '/api/author/publish', {method:'POST',headers:{'content-type':'application/json'},
     body: JSON.stringify({ revision:book.versions[0].revision, entries:book.entries.slice(0,1) })})
+  handle = cloudWorld(storage)
+  changed = true
+  assert.equal((await publish()).status,409)
+  changed = false
   conflict = true
   assert.equal((await publish()).status,409)
   conflict = false
