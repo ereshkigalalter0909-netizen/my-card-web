@@ -1,0 +1,256 @@
+.entry-page {
+  --brush: "Ma Shan Zheng", KaiTi, var(--serif);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  padding: clamp(16px, 4vw, 56px) max(clamp(16px, 7vw, 128px), calc((100% - 1880px) / 2)) 20px;
+  overflow: clip;
+  background: #101317;
+}
+
+.entry-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: #101317 url('/entry/entry-poster.webp') center / cover no-repeat;
+}
+.entry-backdrop video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.entry-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, #0c0b10e8 0%, #101014a8 34%, #0b111620 67%),
+    linear-gradient(0deg, #0e0e10d8, transparent 30%, transparent 75%, #0b0c114b);
+}
+
+.entry-content { width: min(100%, 485px); margin-block: auto; padding-block: clamp(22px, 7vh, 90px); }
+.entry-heading { margin-bottom: clamp(20px, 4vh, 38px); }
+.entry-heading .brand-emblem { width: clamp(46px, 5vw, 62px); margin: 0 0 10px 1px; }
+.entry-heading h1 {
+  color: #f8e9cc;
+  font: 400 clamp(36px, 4.8vw, 70px)/1.1 "Zhi Mang Xing", "Ma Shan Zheng", var(--serif);
+  white-space: nowrap;
+  text-shadow: 0 2px 20px #09070a;
+}
+.entry-heading h1 span { color: #c4a26b; }
+
+.entry-menu { display: grid; gap: 18px; width: min(100%, 365px); }
+.entry-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  padding: 14px;
+  border: 1px solid #bb955956;
+  border-inline: 0;
+  border-radius: 0;
+  background: linear-gradient(90deg, transparent, #100f12db 20% 80%, transparent);
+  color: #f6e3bf;
+  font: 400 clamp(24px, 2vw, 30px)/1.2 var(--brush);
+  letter-spacing: .18em;
+  text-shadow: 0 2px 5px #000;
+}
+.entry-menu button::before, .entry-menu button::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: 1px solid #cda66a;
+  transform: rotate(45deg);
+}
+.entry-menu button:is(:hover, :focus-visible) {
+  background: linear-gradient(90deg, transparent, #611c1deb 30% 70%, transparent);
+  border-color: #debb75;
+  color: #ffe2a4;
+}
+.entry-menu button:is(:hover, :focus-visible)::before,
+.entry-menu button:is(:hover, :focus-visible)::after { background: #e4c078; }
+.entry-actions { display: grid; grid-template-columns: auto 1fr; gap: 16px; }
+.entry-back, .save-picker header button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 0;
+  color: #ddc293;
+  padding: 8px;
+}
+.entry-back:hover, .save-picker header button:hover { color: #fff4d8; }
+.save-picker {
+  width: min(560px, 94vw);
+  max-height: 88dvh;
+  padding: clamp(22px, 4vw, 36px);
+  border: 1px solid #b0905585;
+  background: linear-gradient(125deg, #24181bfa, #111318fa 65%, #172328fa);
+  color: #f4e4c6;
+  box-shadow: 0 18px 60px #0009;
+  font-family: var(--serif);
+}
+.save-picker[open] { display: flex; flex-direction: column; gap: 16px; }
+.save-picker::backdrop { background: #0807099c; backdrop-filter: blur(4px); }
+.save-picker header { display: flex; align-items: center; justify-content: space-between; }
+.save-picker h2 { font: 400 34px/1.2 var(--brush); }
+.save-picker [role="alert"] { color: #edb0a0; }
+.save-empty { display: grid; gap: 16px; justify-items: center; padding-block: 18px; }
+.save-empty button { padding-inline: 32px; }
+.save-list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #997949 transparent;
+  padding: 4px;
+}
+.save-list button {
+  position: relative;
+  display: grid;
+  width: 100%;
+  gap: 5px;
+  padding: 14px 32px 14px 10px;
+  text-align: left;
+  border: 0;
+  border-top: 1px solid var(--gold-line);
+  border-radius: 0;
+  background: transparent;
+  color: #dbc8b0;
+  overflow-wrap: anywhere;
+}
+.save-list button:is(:hover, :focus-visible) { background: linear-gradient(90deg, #ae723128, transparent); }
+.save-list strong { color: #fff0d3; font-size: 19px; }
+.save-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: #e2bf81; font-size: 13px; }
+.save-meta time { color: #bdafa3; font-family: var(--sans); }
+.save-list svg { position: absolute; right: 6px; top: calc(50% - 9px); color: var(--gold); }
+
+.entry-form {
+  position: relative;
+  display: grid;
+  gap: 11px;
+  max-width: 390px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid #b090556e;
+  background: linear-gradient(138deg, #1f1a17ed, #101115e0 71%);
+  box-shadow: inset 0 1px #dcba7930, 0 10px 30px #03040562;
+}
+.entry-form label { color: #e4c999; font: 700 14px var(--serif); }
+.entry-form input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid #a482505f;
+  color: #f4e7d1;
+  background: #0e0e12da;
+  font-size: 16px;
+}
+.entry-form input::placeholder { color: #b9a692; }
+.entry-form [role="alert"] { font-size: 13px; color: #edb0a0; }
+.discord-login {
+  text-align: center;
+  padding: 32px clamp(18px, 3vw, 32px) 26px;
+  background: linear-gradient(125deg, #251717db, #101116e8 65%, #142027de);
+  backdrop-filter: blur(8px);
+  font-family: var(--serif);
+  color: #e5d4b9;
+}
+.discord-login .cloud-corners { opacity: .5; text-align: left; }
+.discord-login h2 {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 400 29px/1.3 var(--brush);
+  letter-spacing: .12em;
+  color: #f7dfae;
+}
+.discord-login h2::before, .discord-login h2::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, #d2a662);
+}
+.discord-login h2::after { transform: rotate(180deg); }
+.discord-login button {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin: 10px 0 3px;
+  padding: 15px 8px;
+  background: linear-gradient(115deg, #712725, #49161a 80%);
+  border: 1px solid #c89e62;
+  box-shadow: inset 0 0 0 3px #380d1166, inset 0 0 0 4px #c89e6240;
+  color: #ffebc5;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.discord-login button:hover { filter: brightness(1.2); }
+.discord-login small { color: #c0af98; font-size: 12px; }
+.discord-account {
+  width: min(100%, 365px);
+  margin-top: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #edddc8;
+  text-shadow: 0 1px 3px #000;
+  overflow-wrap: anywhere;
+}
+.discord-account button {
+  flex: none;
+  padding: 6px 10px;
+  color: #ebd6a6;
+  border: 1px solid #c89e6266;
+  background: #121114c9;
+}
+.discord-account button:hover { border-color: #c89e62; }
+.entry-submit {
+  display: flex;
+  min-height: 45px;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  border: 1px solid #be9e60;
+  background: linear-gradient(115deg, #674e2f, #403022);
+  color: #fff0d4;
+  font: 700 15px var(--serif);
+}
+.entry-submit:hover { background: linear-gradient(115deg, #775e3e, #4d3925); }
+.entry-controls, .display-controls {
+  display: flex;
+  gap: 8px;
+}
+.entry-controls { align-self: flex-end; }
+.display-controls { flex: none; margin-left: auto; }
+.entry-motion, .sound-toggle, .fullscreen-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 7px 11px;
+  border: 1px solid #b090556e;
+  color: #e6ceb0;
+  background: #111116d4;
+}
+.sound-toggle, .fullscreen-toggle { justify-content: center; width: 40px; padding: 0; color: #ddbd85; }
+.display-controls button { border-radius: 50%; background: #101114d9; }
+.sound-toggle[aria-pressed="false"] { color: #b2a898; border-color: #a69c8555; }
+.entry-motion:hover, .sound-toggle:hover, .fullscreen-toggle:hover { color: #ffe1a6; border-color: #c6a367; }
+
+@media (max-width: 740px) {
+  :root:not(:fullscreen) .fullscreen-toggle { display: none; }
+  .entry-page { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .entry-content {
+    align-self: center;
+    margin-bottom: clamp(12px, 6svh, 52px);
+    padding-block: 16px;
+  }
+  .entry-heading { text-align: center; }
+  .entry-form, .entry-menu, .discord-account { margin-inline: auto; }
+  .entry-backdrop::after {
+    background: linear-gradient(0deg, #0b0c10ef, #0d101875 52%, #0d10182e 82%, #0d101883);
+  }
+}

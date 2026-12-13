@@ -1,0 +1,29 @@
+.prompt-library [hidden] { display: none !important; }
+.prompt-library section { min-width: 0; }
+.library-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--gold-line); margin-bottom: 6px; }
+.library-tabs button { flex: 1; padding: 10px 0; border: 0; background: transparent; color: #c5b298; }
+.library-tabs button[aria-pressed=true] { color: #ffda92; box-shadow: inset 0 -2px #ca9a54; background: linear-gradient(transparent,#a7732524); }
+.prompt-library .muted, .book-entries { font-size: 13px; line-height: 1.8; color: #d0bfa7; }
+.prompt-library .api-connection, .sampling-fields { margin: 14px 0; gap: 10px; }
+.prompt-library input { accent-color: #cda253; }
+.prompt-library :is(input:not([type=checkbox]),select) { color: #f9e5c1; background: #0e1017bf; border: 1px solid #ae8b574f; padding: 8px; width: 100%; min-width: 0; }
+.prompt-library input:focus { outline: 1px solid #d0a762; }
+.sampling-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.sampling-fields label, .prompt-library .api-connection label { display: grid; gap: 4px; font-size: 13px; color: #dfc090; }
+.prompt-order { list-style: none; padding: 0; margin: 6px 0; }
+.prompt-order li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #967d553d; padding-block: 5px; }
+.prompt-order button { padding: 3px 10px; }
+.book-entries > div { max-height: 27dvh; overflow: auto; padding: 6px 10px; }
+.book-entries p, .model-thought p, .card-intro p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.live-variables { grid-column: 1 / -1; min-width: 0; max-width: 100%; font-size: 13px; }
+.live-variables summary, .book-entries summary, .card-intro summary { cursor: pointer; color: #e0bc82; }
+.live-variables pre { margin: 6px 0; max-height: 30dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: #08090e91; padding: 8px; font: 12px/1.65 monospace; }
+.card-intro { padding-block: 10px; font-size: 14px; }
+.model-thought p { max-height: 30dvh; overflow: auto; font-size: 15px; }
+.story-turn .wave-forecast p { white-space: pre-line; color: #d2c0a2; font-size: 14px; line-height: 1.75; }
+.awaiting-story { color: #dcc498; font-size: 15px; font-variant-numeric: tabular-nums; }
+.decision-title .setup-api { padding: 4px 8px; font-size: 13px; }
+@media (max-width: 600px) {
+  .decision-title { flex-wrap: wrap; }
+  .prompt-library .slot { flex-wrap: wrap; }
+}

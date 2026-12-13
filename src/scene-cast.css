@@ -1,0 +1,176 @@
+.scene-cast { display: none; }
+
+@media (min-width: 1100px) and (min-height: 650px) {
+  .scene-cast {
+    /* The centered transcript leaves additional room once it hits its maximum width. */
+    --extra: max(0px, (100% - var(--story-inset) - var(--portrait-space) - var(--story-width)) / 2);
+    grid-area: 1 / 1;
+    justify-self: end;
+    width: calc(var(--portrait-space) + var(--extra));
+    margin-right: 10px;
+    display: grid;
+    place-items: center;
+    container: cast / size;
+    pointer-events: none;
+  }
+}
+.cast-sheet {
+  width: min(86cqw, 53cqh, 440px);
+  display: grid;
+  gap: clamp(7px, 1.6cqh, 16px);
+  color: #e8d1a0;
+  font: 500 clamp(12px, 1.9cqh, 16px)/1.5 var(--serif);
+  --inset: clamp(10px, 2.6cqh, 25px);
+}
+.cast-roster, .cast-profile {
+  position: relative;
+  min-width: 0;
+  pointer-events: auto;
+  border: 1px solid #c8a16065;
+  background: linear-gradient(120deg, #211319b8, #090e14a8 70%);
+  box-shadow: inset 0 0 23px #07050650, 0 5px 25px #07050635;
+  backdrop-filter: blur(5px);
+}
+.cast-roster {
+  padding: .72em var(--inset);
+  isolation: isolate;
+}
+.cast-roster::before {
+  content: '';
+  position: absolute;
+  inset: 30% 0 0;
+  z-index: -1;
+  background: url('/ornaments/topbar-nacre-cloudwork.webp') right center / auto 100% no-repeat;
+  mask-image: linear-gradient(to left, #000, transparent 78%);
+  opacity: .5;
+}
+.cast-roster h3 {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  font: 600 1em var(--serif);
+  letter-spacing: .1em;
+}
+.cast-roster h3::after {
+  content: '';
+  height: 1px;
+  background: linear-gradient(90deg, #c398535c, #c398531c);
+  flex: 1;
+}
+.cast-roster h3 span { order: 1; font: .85em var(--mono); color: #ba9a62; }
+.cast-faces {
+  display: flex;
+  gap: .6em;
+  margin-top: .42em;
+  padding: 3px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #9c8152 transparent;
+}
+.cast-faces button {
+  position: relative;
+  overflow: hidden;
+  flex: none;
+  height: clamp(36px, 8cqh, 76px);
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  border: 1px solid #a58955;
+  border-radius: 2px;
+  background: #16191e;
+  font: 1.3em var(--brush);
+}
+.cast-faces button[aria-pressed="true"] {
+  border-color: #f3d598;
+  outline: 1px solid #b6904f;
+  outline-offset: 2px;
+}
+.cast-faces img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.cast-faces .preview-face { transform: scale(1.55); transform-origin: 46% 32%; }
+.cast-profile { padding: var(--inset); }
+.scene-cast .cast-profile .cloud-corners { inset: 3px; opacity: .8; color: #dfb866; }
+.cast-profile .cloud-corners svg { width: var(--inset); }
+.cast-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 538 / 625;
+  border: 1px solid #d2b47570;
+  background: #0e1014a3;
+}
+.cast-art > img { position: absolute; width: 100%; height: 100%; object-fit: contain; }
+.cast-art > span { font-size: 4em; }
+.cast-empty {
+  overflow: hidden;
+  align-content: center;
+  gap: .9em;
+  color: #ccae79;
+  background: radial-gradient(ellipse at 50% 43%, #c99b4914, transparent 60%), #0e101468;
+}
+.cast-empty::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 25%;
+  background: url('/ornaments/topbar-nacre-cloudwork.webp') 62% 50% / auto 100% no-repeat;
+  opacity: .36;
+  pointer-events: none;
+}
+.cast-empty > svg {
+  width: min(5em, 24cqh);
+  height: auto;
+  padding: .85em;
+  border: 1px solid #d2b47560;
+  border-radius: 50%;
+  color: #d2b475ad;
+}
+.cast-empty > span { font: 500 1em var(--serif); letter-spacing: .12em; }
+.cast-tools { display: flex; gap: 5px; position: absolute; right: 6px; bottom: 6px; }
+.cast-tools button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  width: clamp(27px, 5cqh, 38px);
+  aspect-ratio: 1;
+  background: #0d1015bb;
+  border: 1px solid #dab46f80;
+  border-radius: 2px;
+}
+.cast-tools button:hover { background: #30231e; border-color: #e7c785; }
+.cast-art small {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: .45em;
+  background: #0d1015e0;
+  text-align: center;
+}
+.cast-caption {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  width: 100%;
+  align-items: center;
+  gap: .25em;
+  text-align: left;
+  margin-top: .9em;
+  padding: 0 0 0 .85em;
+  border: 0;
+  border-left: 2px solid #b8975a;
+  border-radius: 0;
+  background: none;
+  color: #cbb58c;
+}
+.cast-caption .ink-title { font-size: clamp(22px, 4.8cqh, 40px); letter-spacing: .08em; }
+.cast-caption span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cast-caption svg { grid-area: 1 / 2 / 3 / 3; }
+.cast-caption:hover { color: #ffe1a3; }
+@container cast (height < 420px) {
+  .cast-roster { display: flex; align-items: center; padding-block: 4px; gap: 6px; }
+  .cast-roster h3 { flex: none; letter-spacing: 0; }
+  .cast-roster h3 span, .cast-roster h3::after { display: none; }
+  .cast-faces { margin: 0; }
+  .cast-caption { margin-top: .5em; padding-left: .4em; gap: 0; }
+  .cast-caption span:last-of-type { font-size: 11px; }
+}
+@container cast (height < 330px) {
+  .cast-sheet { width: min(86cqw, max(145px, 50cqh)); }
+  .cast-art { aspect-ratio: auto; height: calc(100cqh - 154px); }
+}

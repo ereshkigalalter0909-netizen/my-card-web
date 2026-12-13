@@ -1,0 +1,83 @@
+import { useState } from 'react'
+import { Camera, ChevronRight, MapPin, RotateCcw, UserRound } from 'lucide-react'
+import type { ZhutianGameState } from './gameState'
+import { CloudThunderFrame } from './ImperialMotifs'
+import { readPortrait, usePortrait } from './usePortrait'
+import { usePublishedPortraits } from './sillytavern/published'
+import './scene-cast.css'
+
+type Props = {
+  people: ZhutianGameState['在场人物']
+  opening: number
+  onInspect: (index: number) => void
+}
+
+const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
+const preview = '/portraits/scene-preview.jpg'
+
+function CastFace({ name, storageKey, selectedImage, fallback }: {
+  name: string; storageKey: string; selectedImage?: string | null; fallback?: string
+}) {
+  const [saved] = useState(() => selectedImage === undefined ? readPortrait(storageKey) : null)
+  const src = selectedImage ?? saved ?? fallback
+  return src ? <img className={src === preview ? 'preview-face' : undefined} src={src} alt="" /> : name[0]
+}
+
+export function SceneCast(props: Props) {
+  const [name, select] = useState('')
+  const index = Math.max(0, props.people.findIndex(person => person.姓名 === name))
+  const person = props.people[index]
+  return <aside className="scene-cast" aria-label="在场人物">
+    {person ? <CastSheet key={person.姓名} {...props} index={index} select={select} /> :
+      <div className="cast-sheet">
+        <div className="cast-roster"><CastHeading count={0} /></div>
+        <div className="cast-profile">
+          <CloudThunderFrame />
+          <div className="cast-art cast-empty">
+            <UserRound aria-hidden="true" strokeWidth={1} />
+            <span>暂无在场人物</span>
+          </div>
+        </div>
+      </div>}
+  </aside>
+}
+
+function CastHeading({ count }: { count: number }) {
+  return <h3><MapPin size={15} />在场人物<span>{String(count).padStart(2, '0')}</span></h3>
+}
+
+function CastSheet({ people, opening, index, select, onInspect }: Props & { index: number; select: (name: string) => void }) {
+  const person = people[index]
+  const { portrait, input, choose, reset, feedback } = usePortrait(portraitKey(opening, person.姓名), 'scene')
+  const portraits = usePublishedPortraits()
+  const fallback = (name: string, i: number) => portraits.get(name.trim()) ?? (i === 0 ? preview : undefined)
+  const image = portrait ?? fallback(person.姓名, index)
+  return <div className="cast-sheet">
+    <div className="cast-roster">
+      <CastHeading count={people.length} />
+      <div className="cast-faces">
+        {people.map(({ 姓名 }, i) => <button key={姓名} type="button" title={姓名} aria-label={姓名}
+          aria-pressed={i === index} onClick={() => i === index ? onInspect(index) : select(姓名)}>
+          <CastFace name={姓名} storageKey={portraitKey(opening, 姓名)} selectedImage={i === index ? image : undefined} fallback={fallback(姓名, i)} />
+        </button>)}
+      </div>
+    </div>
+    <div className="cast-profile">
+      <CloudThunderFrame />
+      <div className="cast-art">
+        {image ? <img src={image} alt={person.姓名 + '的立绘'} /> : <span className="ink-title">{person.姓名[0]}</span>}
+        <div className="cast-tools">
+          {portrait && <button type="button" title="恢复默认立绘" aria-label="恢复默认立绘" onClick={reset}><RotateCcw size={15} /></button>}
+          <button type="button" title="更换立绘" aria-label="更换立绘" onClick={choose}><Camera size={16} /></button>
+          {input}
+        </div>
+        {feedback && <small role="status">{feedback}</small>}
+      </div>
+      <button className="cast-caption" type="button" onClick={() => onInspect(index)} title="查看人物详情">
+        <span className="ink-title">{person.姓名}</span>
+        <span>{person.境界} · {person.当前状态}</span>
+        <ChevronRight size={18} />
+      </button>
+    </div>
+  </div>
+}

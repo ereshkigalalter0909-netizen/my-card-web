@@ -1,0 +1,87 @@
+/* Lighting is layered above each image so text contrast does not depend on the scene. */
+.narrative .reader {
+  overflow: visible;
+  background: #151519;
+}
+
+.scene-backdrop {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(145deg, #22191d, #141c23);
+}
+
+.scene-backdrop img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: 50% 56%;
+  animation: scene-fade .45s ease-out both;
+}
+
+.scene-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #0c0d13d1 0%, #0c0e14a8 28%, #12131773 55%, #14151a38 77%, #1512199e 100%),
+    radial-gradient(ellipse at 50% 30%, #12131966, transparent 74%);
+}
+
+.narrative .story-turn p, .narrative .stream { text-shadow: 0 1px 4px #08090d, 0 0 14px #0a0b10bd; }
+.player-message {
+  width: fit-content;
+  max-width: 88%;
+  min-width: min(9rem, 88%);
+  margin: 0 0 16px auto;
+  padding: 8px 15px 9px 24px;
+  background: linear-gradient(100deg, transparent, #141319a6 24%, #231a1be6);
+  border-right: 2px solid #c29d60;
+  text-align: right;
+}
+.player-message > span {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  color: #e3bf82;
+  font: 600 12px var(--sans);
+}
+.narrative .player-message p {
+  margin-top: 4px;
+  color: #f8dfb4;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  text-align: start;
+  width: fit-content;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.narrative .reasoning { background: #100d14c7; }
+.narrative .command-line input { background: #100d14d9; }
+
+@keyframes scene-fade { from { opacity: .22; } to { opacity: 1; } }
+
+@media (min-width: 1100px) and (min-height: 650px) {
+  .narrative .reader .decision {
+    background: linear-gradient(105deg, #24121bd6, #141319d9 72%);
+    border-color: #d5be7752;
+  }
+}
+
+@media (max-width: 1099px), (max-height: 649px) {
+  .scene-backdrop img {
+    position: absolute;
+    inset-block-start: 0;
+    height: min(100%, max(760px, 100svh));
+    object-position: 50% 55%;
+    mask-image: linear-gradient(180deg, #000 76%, transparent);
+  }
+  .scene-backdrop::after {
+    background: linear-gradient(180deg, #0e1015b8, #101117a8 39%, #10121873 69%, #151219a6);
+  }
+}
+@media (prefers-reduced-motion: reduce) { .scene-backdrop img { animation: none; } }

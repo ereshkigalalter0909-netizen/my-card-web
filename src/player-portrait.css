@@ -1,0 +1,46 @@
+.narrative .identity { align-items: flex-start; column-gap: 9px; }
+.identity > div:last-child { min-width: 0; padding-top: 5px; overflow-wrap: anywhere; }
+.player-portrait { display: grid; flex: 0 0 auto; width: clamp(64px, 6.2vw, 88px); gap: 3px; }
+.portrait-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  padding: 0 0 15px;
+  border: 1px solid #d5be7760;
+  border-radius: 2px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  color: #d6bb81;
+  background: radial-gradient(ellipse at 50% 40%, #303633, #15161c);
+}
+.portrait-frame:hover, .portrait-frame:focus-visible { border-color: #ead19b; }
+.portrait-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
+.portrait-change-label {
+  position: absolute;
+  bottom: 0;
+  inset-inline: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 2px 1px;
+  gap: 2px;
+  font-size: 9px;
+  white-space: nowrap;
+  background: #0d0d13dc;
+}
+.portrait-change-label svg { width: 10px; }
+.portrait-reset { padding: 2px 0; border: 0; background: transparent; text-decoration: underline; color: #d5be77; font-size: 10px; }
+.portrait-feedback:empty { display: none; }
+.player-portrait .portrait-feedback { font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+@media (min-width: 1100px) and (min-height: 650px) {
+  .player-portrait { width: clamp(88px, 7vw, 112px); }
+  .portrait-placeholder { width: 34px; height: 34px; }
+  .portrait-change-label { padding-block: 4px; font-size: 11px; }
+}
+@media (max-width: 740px) {
+  .player-portrait { width: clamp(57px, 14vw, 72px); }
+  .narrative .identity { column-gap: 5px; }
+  .portrait-change-label svg { display: none; }
+}

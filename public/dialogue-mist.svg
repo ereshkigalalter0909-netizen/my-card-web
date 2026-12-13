@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 460">
+  <title>夜雾中远眺天剑山门</title>
+  <defs>
+    <linearGradient id="sky" x2=".72" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#080a10"/><stop offset=".58" stop-color="#111a27"/><stop offset="1" stop-color="#334354"/></linearGradient>
+    <radialGradient id="moon"><stop stop-color="#dce5ed"/><stop offset=".66" stop-color="#aebfce"/><stop offset="1" stop-color="#6d8299"/></radialGradient>
+    <radialGradient id="halo"><stop stop-color="#afcadb" stop-opacity=".42"/><stop offset="1" stop-color="#a4b8ce" stop-opacity="0"/></radialGradient>
+    <linearGradient id="far" x2="0" y2="1"><stop stop-color="#576a7b"/><stop offset="1" stop-color="#1d2a37"/></linearGradient>
+    <linearGradient id="near" x2="0" y2="1"><stop stop-color="#293847"/><stop offset="1" stop-color="#0d131e"/></linearGradient>
+    <linearGradient id="bottom" x2="0" y2="1"><stop stop-color="#111721" stop-opacity="0"/><stop offset="1" stop-color="#090c13"/></linearGradient>
+    <filter id="fog"><feGaussianBlur stdDeviation="23 9"/></filter>
+    <filter id="mist"><feGaussianBlur stdDeviation="34 18"/></filter>
+    <filter id="moon-texture"><feTurbulence baseFrequency=".045" numOctaves="4" seed="8" result="grain"/><feBlend in="SourceGraphic" in2="grain" mode="soft-light"/><feColorMatrix type="saturate" values=".18"/></filter>
+    <filter id="grain"><feTurbulence baseFrequency=".72" numOctaves="3" seed="12" stitchTiles="stitch"/></filter>
+    <clipPath id="disc"><circle cx="1063" cy="118" r="49"/></clipPath>
+    <g id="pine" fill="none" stroke="#0b121c" stroke-linecap="round">
+      <path stroke-width="2.6" d="M0 0Q5-30 0-66m4 49q-17-10-25-19m25 10q16-7 25-19M3-41q-13-6-15-15m14 7q10-5 15-12"/>
+      <path stroke-width="2" d="M-24-36q14 1 20 12m15-16q13 0 20-5M-14-55l12 8m6-7 16-8m-23-6 6 9"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v460H0z"/>
+  <circle cx="1063" cy="118" r="156" fill="url(#halo)"/>
+  <circle cx="1063" cy="118" r="49" fill="url(#moon)" filter="url(#moon-texture)" clip-path="url(#disc)" opacity=".79"/>
+  <g fill="#cbdae8" opacity=".4">
+    <circle cx="650" cy="64" r="1"/><circle cx="766" cy="49" r=".9"/><circle cx="840" cy="96" r="1"/><circle cx="960" cy="49" r=".7"/><circle cx="1196" cy="74" r="1"/><circle cx="1310" cy="52" r=".8"/><circle cx="569" cy="125" r=".7"/><circle cx="1367" cy="105" r="1"/>
+  </g>
+  <path fill="url(#far)" opacity=".66" d="M0 325l42-29 28-33 27 10 44-55 33-16 43 17 26 28 42-27 30 25 49-39 21 11 46-65 34 29 41 49 32-16 25 14 46-32 19 13 66-56 37 21 26 32 30 5 31-25 47 32 25-38 16-7 40-51 48 55 31 20 30-9 27 21 63-60 37 12 40 53 46-12 18-25 51-18 36-49 71 71v238H0z"/>
+  <g fill="none" stroke="#aab7c5" stroke-opacity=".2">
+    <path d="m626 230 41-30 19 13 66-56 37 21 21 26m161 25 25-38 16-7 40-51 48 55 31 20m56 18 63-60 37 12 40 53"/>
+    <path d="m691 230 62-59 7 18 36 29m224-29 26-33 32 52m137 11 31-26 21-9 17 8m-22 4 39 33"/>
+  </g>
+  <g filter="url(#fog)" fill="#bccbd8" opacity=".43">
+    <path d="M334 253c199 11 278-56 487-31 192 23 273-45 434-19 72 12 144 8 200-1v21c-285 49-380-13-577 19-213 34-332 9-539 25z"/>
+    <path d="M505 294c245-25 391 18 580-16 195-35 285-11 387-24v30c-152 25-215-22-395 22-197 45-377-1-567 13z"/>
+  </g>
+  <path fill="url(#near)" d="M0 340l99-21 94 8 139-54 66 28 113 19 82-31 77 15 53-21 70 18 58 35 63-18 51 11 87-45 34 10 36-17 46 15 60-31 36 22 81-48 94-54v223H0z"/>
+  <path fill="#101824" d="m725 383 58-30 33 5 57-23 37 11 48-24 30-4 57 19 46-14 57 18 61-25 102 12 64-45 65-15v192H0v-68l165-36 57 14 49-18 135 20 89-31 55 12 52-15z"/>
+  <g transform="translate(948 315)" fill="#101720" stroke="#8293a4" stroke-opacity=".48" stroke-width=".7">
+    <path d="M-92 18h163v7H-92zM-78 11H56v8H-78zM-62 1H41v12H-62zM-54-12h87V3h-87zM-31-28h44v16h-44z"/>
+    <path d="M-77-11q34-5 53-20h30q15 14 49 20zM-54-28q23-4 38-20 5 0 8-7 5 8 11 8 14 14 37 19z"/>
+    <path d="M-82 1q18-4 33-13m111 13q-19-3-30-13M-49-13h80M-29-29h40"/>
+    <path d="M-46-10v12m19-12v12m18-12v12m17-12v12m17-12v12"/>
+    <path d="M-41-6h4v6h-4zM-17-6h4v6h-4zM11-6h4v6h-4z" fill="#b5ad88" opacity=".70"/>
+  </g>
+  <g transform="translate(1215 344)"><use href="#pine" x="103" y="-24"/><use href="#pine" x="141" y="-37"/><use href="#pine" x="173" y="-48"/><use href="#pine" x="15" y="-1"/></g>
+  <g filter="url(#mist)" fill="none" stroke-linecap="round">
+    <path stroke="#b4c5d4" stroke-opacity=".45" stroke-width="24" d="M-20 365c240-61 413 40 639-5s286-7 450-24 254-65 401-58"/>
+    <path stroke="#d8e0e7" stroke-opacity=".54" stroke-width="31" d="M-80 444c253-61 410 7 610-28 203-37 292 26 493-17s282-61 487-43"/>
+    <path stroke="#9aacbd" stroke-opacity=".61" stroke-width="42" d="M350 464c238-47 427 18 668-32s281-30 472-35"/>
+  </g>
+  <path fill="url(#bottom)" opacity=".67" d="M0 236h1440v224H0z"/>
+  <path filter="url(#grain)" opacity=".068" d="M0 0h1440v460H0z"/>
+</svg>
+

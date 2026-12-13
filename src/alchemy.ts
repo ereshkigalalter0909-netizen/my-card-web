@@ -1,0 +1,90 @@
+import formulas from './card/recipes.json'
+import { isRecord } from './session'
+
+export type Recipe = {
+  药材: Record<string, number>
+  丹药: { 名称: string; 数量: number; 品阶: string; 作用: string }
+}
+type Fields = Record<string, unknown>
+export type ItemLocks = Record<string, Fields | null>
+export type Batch = { recipe: Recipe; before: ItemLocks; after: ItemLocks; message: string }
+export const capacity = 9
+const validName = (s: unknown): s is string => typeof s === 'string' && !!s.trim() && !['__proto__','constructor','prototype'].includes(s)
+const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
+
+export function validRecipe(value: unknown): value is Recipe {
+  if (!isRecord(value) || !isRecord(value.药材) || !isRecord(value.丹药)) return false
+  const pill = value.丹药
+  if (!validName(pill.名称) || !positive(pill.数量) || typeof pill.品阶 !== 'string' || typeof pill.作用 !== 'string' ||
+      Object.hasOwn(value.药材, pill.名称)) return false
+  let count = 0
+  for (const [name, n] of Object.entries(value.药材)) {
+    if (!validName(name) || !positive(n)) return false
+    count += n
+  }
+  return count >= 2 && count <= capacity
+}
+
+export const recipes = (formulas as unknown[]).filter(validRecipe)
+export function doses(recipe: Recipe) {
+  return Object.entries(recipe.药材).flatMap(([name, n]) => Array<string>(n).fill(name))
+}
+export function matchRecipe(selected: string[]) {
+  const key = JSON.stringify([...selected].sort())
+  return recipes.find(recipe => JSON.stringify(doses(recipe).sort()) === key)
+}
+
+export function herbKind(name: string, data: Fields) {
+  const type = data.类型
+  if (type === '灵药' || type === '灵草' || type === '灵药品' || type === '灵药类') return '灵药'
+  if (type === '草药' || type === '药材' || type === '草药类' || type === '草药灵药' || type === '草药灵药品') return '草药'
+  if (type === '材料') {
+    if (data.分类 === '灵药' || data.子类 === '灵药') return '灵药'
+    if (data.分类 === '草药' || data.子类 === '草药' || recipes.some(r => Object.hasOwn(r.药材, name))) return '草药'
+  }
+}
+
+function inventory(raw?: Fields) {
+  const player = raw?.用户面板
+  return isRecord(player) && isRecord(player.持有物品) ? player.持有物品 : {}
+}
+export function herbsIn(raw?: Fields) {
+  return Object.entries(inventory(raw)).flatMap(([name, item]) => {
+    if (!validName(name) || !isRecord(item)) return []
+    const kind = herbKind(name, item)
+    const count = Number(item.数量 ?? 1)
+    return kind && positive(count) ? [{ name, kind, count, grade: String(item.品阶 ?? '未定'), effect: String(item.作用 ?? item.效用 ?? '') }] : []
+  })
+}
+
+export function batchSummary({ 药材, 丹药 }: Recipe) {
+  return Object.entries(药材).map(([name, n]) => name + ' ×' + n).join('、') + ' → ' + 丹药.名称 + ' ×' + 丹药.数量
+}
+
+// Plan against the actual inventory at send time. Never edit the source snapshot.
+export function planBatch(raw: Fields | undefined, recipe: Recipe): Batch | null {
+  if (!validRecipe(recipe)) return null
+  const bag = inventory(raw)
+  const before: ItemLocks = {}, after: ItemLocks = {}
+  for (const [name, n] of Object.entries(recipe.药材)) {
+    const item = bag[name]
+    if (!isRecord(item) || !herbKind(name, item)) return null
+    const count = Number(item.数量 ?? 1)
+    if (!positive(count) || count < n) return null
+    before[name] = item
+    after[name] = count === n ? null : { ...item, 数量: count - n }
+  }
+  const { 名称, 数量, 品阶, 作用 } = recipe.丹药
+  const old = bag[名称]
+  if (old != null && (!isRecord(old) || old.类型 !== '丹药')) return null
+  const count = isRecord(old) ? Number(old.数量 ?? 1) : 0
+  if (!Number.isSafeInteger(count) || count < 0 || !positive(count + 数量)) return null
+  before[名称] = isRecord(old) ? old : null
+  after[名称] = { 品阶, 作用, ...before[名称], 类型: '丹药', 数量: count + 数量 }
+  const amounts = Object.fromEntries(Object.entries(after).map(([key, item]) => [key, item?.数量 ?? 0]))
+  const message = '[本轮物品变量 · 炼丹]\n' + batchSummary(recipe) +
+    '\n成丹信息 ' + JSON.stringify(recipe.丹药) +
+    '\n本轮炼丹已确定成功。当前变量为炼制前的库存，结算后「用户面板.持有物品」的数量为 ' + JSON.stringify(amounts) +
+    '。数量为零时移除。客户端统一结算这些物品，勿在 <vars> 重复增减，其他变化正常输出。'
+  return { recipe, before, after, message }
+}

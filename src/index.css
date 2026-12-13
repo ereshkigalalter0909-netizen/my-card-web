@@ -1,0 +1,59 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --lacquer: #5c161b;
+  --lacquer-deep: #2a0a0d;
+  --teal: #12262b;
+  --teal-light: #1e3a40;
+  --gold: #d5be77;
+  --gold-line: #d5be7740;
+  --glass: rgba(14, 12, 14, .78);
+  --paper: #f4efe6;
+  --ink: #2b211d;
+  --seal: #c93b3b;
+  --muted: #b3a39a;
+  --serif: "Noto Serif SC", "Songti SC", SimSun, serif;
+  --sans: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+  font: 14px/1.5 var(--sans);
+  color: var(--paper);
+  background: #191417;
+  color-scheme: dark;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; }
+button, select { cursor: pointer; }
+button { color: inherit; }
+button:disabled { cursor: default; opacity: .45; }
+button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #b3863d; outline-offset: 3px; }
+button, input, select { border-radius: 5px; }
+svg { flex-shrink: 0; }
+::selection { background: #d5be77; color: #28201b; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@font-face {
+  font-family: "Ma Shan Zheng";
+  src: url('/fonts/MaShanZheng-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Zhi Mang Xing";
+  src: url('/fonts/ZhiMangXing-Regular.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.brand-emblem { flex: none; width: clamp(40px, 3.6vw, 48px); transform: rotate(-5deg); }
+.brand-emblem-script { font: 400 16px var(--brush); }
+.cloud-corners { position: absolute; inset: 6px; color: #d5be77; pointer-events: none; opacity: .7; }
+.cloud-corners svg { position: absolute; width: 35px; }
+.cloud-corners svg:nth-child(2) { right: 0; transform: scaleX(-1); }
+.cloud-corners svg:nth-child(3) { bottom: 0; transform: scaleY(-1); }
+.cloud-corners svg:nth-child(4) { right: 0; bottom: 0; transform: scale(-1); }

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none" stroke-linejoin="round" stroke-linecap="round">
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#82512f"/><stop offset=".32" stop-color="#ffdf91"/><stop offset=".56" stop-color="#a06d3f"/><stop offset=".78" stop-color="#e8bc70"/><stop offset="1" stop-color="#865733"/>
+    </linearGradient>
+    <linearGradient id="metal">
+      <stop stop-color="#211615"/><stop offset=".18" stop-color="#654331"/><stop offset=".31" stop-color="#322622"/><stop offset=".72" stop-color="#141618"/><stop offset="1" stop-color="#4f3021"/>
+    </linearGradient>
+    <radialGradient id="fire">
+      <stop stop-color="#ffefb0"/><stop offset=".25" stop-color="#ffa040"/><stop offset=".67" stop-color="#c33514"/><stop offset="1" stop-color="#63160b"/>
+    </radialGradient>
+    <radialGradient id="heat">
+      <stop stop-color="#ff8a24" stop-opacity=".8"/><stop offset="1" stop-color="#d7350d" stop-opacity="0"/>
+    </radialGradient>
+    <g id="ear" stroke="url(#gold)">
+      <path fill="url(#metal)" d="M91 141Q76 149 61 133C40 107 30 130 12 93Q9 126 38 145Q5 137 13 113Q-5 148 37 157C61 160 54 181 80 188L90 174Q68 164 63 151L84 159Z"/>
+      <path d="M16 107Q23 129 45 135C56 138 62 157 46 156C29 155 33 139 42 143Q49 146 43 150M23 122Q25 122 40 131M64 149L71 150" />
+      <path fill="url(#metal)" d="M64 171C25 177 61 228 71 193Q75 177 64 171ZM61 178C44 182 60 213 66 190Q67 180 61 178Z" fill-rule="evenodd"/>
+      <path fill="url(#metal)" d="M72 164Q51 153 47 171Q56 183 76 179L93 165Z"/>
+      <path d="M50 170Q58 160 66 171Q69 178 59 173L56 170"/>
+    </g>
+    <g id="leg" stroke="url(#gold)" fill="url(#metal)">
+      <path d="M95 209Q78 231 97 256L87 272Q87 279 114 275L117 271Q100 260 117 238Z"/>
+      <path d="M95 222Q87 237 102 256L96 269L111 268M96 231L103 247L106 237" fill="none"/>
+    </g>
+    <g id="cloud" stroke="url(#gold)" stroke-width="1.3">
+      <path d="M143 212Q120 190 95 197C73 205 77 173 93 182Q114 167 118 187Q133 185 143 199Q128 186 109 193Q93 197 91 189"/>
+      <path d="M134 209Q116 195 99 200C77 209 99 227 107 213Q110 206 101 208Q97 209 100 212M97 190Q97 180 107 181Q116 184 109 188L105 187M89 187Q82 189 89 194M132 215Q118 208 113 211Q110 227 101 220M116 218L130 223"/>
+    </g>
+  </defs>
+  <ellipse cx="160" cy="287" rx="131" ry="30" fill="url(#heat)"/>
+  <path fill="url(#fire)" d="M136 286Q112 275 122 253Q124 270 140 271C133 257 168 245 151 228Q178 231 172 270Q196 265 188 245Q214 268 181 285Q182 278 178 274Q165 299 146 285Q144 274 136 271Z"/>
+  <path fill="#ffdc75" d="M148 282Q154 279 160 265Q163 277 174 277Q166 297 148 282Z"/>
+  <g stroke="url(#gold)">
+    <ellipse cx="160" cy="289" rx="106" ry="7" opacity=".65"/>
+    <ellipse cx="160" cy="289" rx="75" ry="4" opacity=".42"/>
+    <use href="#leg"/><use href="#leg" transform="translate(320) scale(-1 1)"/>
+    <path d="M139 237Q137 250 160 263Q183 250 181 237Z" fill="url(#metal)"/>
+    <path d="M99 105Q123 127 89 147C31 190 77 245 160 245C243 245 289 190 231 147Q197 127 221 105Z" fill="url(#metal)" stroke-width="2"/>
+    <path d="M77 201Q88 237 160 240Q231 237 243 201Q236 237 190 242H130Q84 236 77 201Z" fill="url(#gold)"/>
+    <path d="M100 114Q160 124 220 114L218 128Q160 138 102 128Z" fill="url(#fire)"/>
+    <path d="M102 115L110 129L119 118L129 131L139 119L151 132L160 121L169 132L181 119L191 131L201 118L210 129L218 115" stroke="#261915" stroke-width="5"/>
+    <path d="M100 129Q160 138 220 129L225 134Q160 145 95 134Z" fill="url(#gold)"/>
+    <path d="M96 135L78 148Q160 179 242 148L224 135Q160 147 96 135Z" fill="url(#metal)"/>
+    <path d="M89 147L99 141L108 150L119 144L129 154L141 147L149 156L160 148L171 156L179 147L191 154L201 144L212 150L221 141L231 147" stroke-width="2"/>
+    <path d="M77 153Q160 185 243 153M73 158Q160 191 247 158"/>
+    <use href="#ear"/><use href="#ear" transform="translate(320) scale(-1 1)"/>
+    <use href="#cloud"/><use href="#cloud" transform="translate(320) scale(-1 1)"/>
+    <path d="M160 162L176 175L194 181L189 201L193 215L174 220L160 235L146 220L127 215L131 201L126 181L144 175Z" fill="#261916" stroke-width="2"/>
+    <circle cx="160" cy="199" r="26" fill="url(#fire)" stroke-width="3"/>
+    <path d="M160 175C192 175 192 223 160 223A12 12 0 0 0 160 199A12 12 0 0 1 160 175" fill="#251a16"/>
+    <circle cx="160" cy="187" r="3.6" fill="#ffb453"/><circle cx="160" cy="211" r="3.6" fill="#241717"/>
+    <path d="M88 105C117 95 103 72 160 71C217 72 203 95 232 105Z" fill="url(#metal)"/>
+    <path d="M113 93Q133 80 151 96Q165 73 190 93C182 77 162 81 159 88Q139 73 113 93Z" fill="url(#fire)"/>
+    <path d="M77 98Q160 107 243 98L235 110Q160 124 85 110Z" fill="url(#metal)" stroke-width="2"/>
+    <path d="M85 104Q160 114 235 104M101 95Q160 105 219 95"/>
+    <path d="M136 74Q140 69 150 67C127 44 180 32 162 13C190 23 169 42 180 48Q187 46 187 36Q196 62 169 67Q179 69 184 74Q160 80 136 74Z" fill="url(#metal)"/>
+    <path d="M156 67Q145 56 161 47L172 35C159 55 182 54 162 67Q169 59 161 56Z" fill="url(#fire)"/>
+  </g>
+</svg>

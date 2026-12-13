@@ -1,0 +1,49 @@
+import { card, cardCatalog, cardBookId } from '../src/card/state'
+import { createCardChat, appendAssistantReply, previewVariables, truncateChatAt, branchChat, updateLive } from '../src/sillytavern/chat'
+import { parseBackup } from '../src/sillytavern/database'
+import { assembleChatPrompt, type PromptLibrary } from '../src/sillytavern/library'
+import { StreamTagParser } from '../src/sillytavern/stream-parser'
+import book from '../src/card/world.json?raw'
+
+export function testCard() {
+  let checks = 0
+  function check(value: unknown, label: string) {
+    checks++
+    if (!value) throw new Error(label)
+  }
+  const library: PromptLibrary = {
+    activePresetId: 'test', activeLorebookIds: [cardBookId], worldBook: true,
+    books: [{ id: cardBookId, name: card.name, updatedAt: 0, entries: JSON.parse(book) }],
+    presets: [{ id: 'test', name: 'test', updatedAt: 0, settings: { openai_max_context: 65536, openai_max_tokens: 4096 } }],
+  }
+  const chats = card.stories.map((_, i) => createCardChat(i, '困难', '听雪客'))
+  check(chats.length === 19, 'opening count')
+  for (const chat of chats) {
+    const opening = chat.messages[0]
+    check(chat.variables.state.用户面板.姓名 === '听雪客' && chat.messages.length === 1, 'player')
+    check(opening.parsed.maintext && !/<initvar>|<UpdateVariable>|\{\{user\}\}/i.test(opening.parsed.maintext), 'opening text')
+    const prompt = assembleChatPrompt(chat, '四处看看', library)
+    const cost = prompt.messages.reduce((n, m) => n + new TextEncoder().encode(m.content).length + 4, 0)
+    check(cost <= 65536 - 4096 && prompt.historyTokens > 0, 'prompt budget')
+    check(prompt.matchedEntries.some(m => m.entry.comment === '困难难度'), 'difficulty')
+    check(!prompt.messages.some(m => /<%|<script|<UpdateVariable>/i.test(m.content)), 'no executable or legacy update directives')
+  }
+  const evil = assembleChatPrompt(createCardChat(0, '全员恶仙', '听雪客'), '出发', library)
+  check(evil.matchedEntries.some(m => m.entry.comment === '恶仙难度'), 'hardest difficulty')
+  check(!evil.messages.some(m => /<%|==UserScript==/.test(m.content)), 'static difficulty')
+  const first = chats[0]
+  check(cardCatalog(first.variables.cardData!).arts[0][3] === '天阶', 'real item grade')
+  check(chats[18].variables.state.灵兽面板[0].名称 === '幽蘅', 'per-opening variables')
+  const parser = new StreamTagParser()
+  const raw = '<think>内部<maintext>隐藏</maintext></think><maintext>雨落。</maintext><option>回山\n开门</option><sum>下雨</sum><vars>{"用户面板":{"灵力":42,"持有物品":{"回灵丹":{"数量":3,"类型":"丹药"}}}}</vars>'
+  const preview = previewVariables(first, parser.feed(raw).patch)
+  check(preview.stats.spirit === 42 && first.variables.stats.spirit === 5, 'isolated live preview')
+  const stats = first.variables.stats
+  const next = appendAssistantReply(first, 1, raw, { title: '听雨', action: 3, dice: 0, before: stats }, stats, parser.finish())
+  const after = updateLive(next, { ...next.variables.stats, pills: 2 })
+  check(after.variables.state.用户面板.背包.丹药[0].数量 === 2 && next.messages[1].variablesAfter.stats.pills === 3, 'inventory snapshot')
+  check(after.variables.state.剧情标记.当前剧情总结 === '下雨', 'summary projection')
+  check(truncateChatAt(after, 0).variables.stats.spirit === 5 && branchChat(after, 1).variables.stats.spirit === 42, 'floor recovery')
+  check(parseBackup(JSON.stringify({ version: 1, exportedAt: 1, lorebooks: [], presets: [], settings: [], chats: [...chats, branchChat(after, 1)] })).chats.length === 20, 'backup')
+  return { checks }
+}

@@ -1,0 +1,129 @@
+/* Leave the right side of the ledger open for the silhouette. */
+[data-panel="hongchen"] .system-content {
+  width: min(100%, clamp(510px, 47%, 1000px));
+  --record-inset: clamp(12px, 1.3vw, 30px);
+  --seal-size: clamp(60px, 5vw, 94px);
+  --seal-gap: clamp(14px, 1.3vw, 28px);
+  --record-size: clamp(14px, .82vw, 18px);
+}
+.people-heading, .person-name, .person-state, .person-open, .person-bond summary, .bond-meter {
+  display: flex;
+  align-items: center;
+}
+.people-heading {
+  flex: none;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-block: clamp(4px, 1.6cqh, 22px) clamp(12px, 2cqh, 25px);
+  border-bottom: 1px solid #c99d565e;
+}
+.people-heading h3 { font-size: clamp(34px, 2.6vw, 58px); }
+.people-volume, .profile-volume {
+  writing-mode: vertical-rl;
+  font: 600 12px/1.45 var(--serif);
+  letter-spacing: .15em;
+  padding-block: 3px 1px;
+  color: #ffdab2;
+  background: #792726;
+  border: 1px solid #d78660a1;
+  transform: rotate(4deg);
+}
+.people-heading p { color: #cbb99f; font-size: clamp(12px,.75vw,16px); }
+.people-heading p span { margin-inline: .6em; }
+.people-heading b { color: #e9c783; font-family: var(--mono); }
+.people-heading .ledger-sort { margin-left: auto; }
+.person-entry {
+  position: relative;
+  padding: clamp(18px, 3cqh, 36px) var(--record-inset);
+  color: #e4d5bd;
+  border-bottom: 1px solid #d4ab6842;
+  font-size: var(--record-size);
+  overflow-wrap: anywhere;
+  background: linear-gradient(100deg, #12101194, #12101160 75%, transparent);
+}
+.person-entry[data-present="true"] {
+  background: linear-gradient(105deg, #5d2b2675, #211519aa 68%, transparent);
+}
+.person-entry::before {
+  content: '';
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: #b69a65;
+  transform: rotate(45deg);
+  left: 2px;
+  bottom: -3px;
+}
+.person-overview {
+  display: grid;
+  width: 100%;
+  grid-template-columns: var(--seal-size) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px var(--seal-gap);
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border: none;
+}
+.person-seal {
+  width: 100%;
+  color: #cbb484;
+  background: radial-gradient(circle, #294047, #111b21 60%, transparent 62%);
+}
+[data-present="true"] .person-seal {
+  color: #edcc8a;
+  background: radial-gradient(circle, #742c29, #311416 60%, transparent 62%);
+}
+.person-name { gap: 6px 14px; flex-wrap: wrap; }
+.person-name b { font-size: clamp(27px, 1.8vw, 42px); letter-spacing: .07em; }
+.person-name span {
+  padding: 1px .55em;
+  color: #b3c8c5;
+  font: 500 .83em/1.6 var(--serif);
+  border: 1px solid #8ba8a36b;
+  background: #24393973;
+}
+[data-present="true"] .person-name span { color: #ffcd9a; border-color: #ba7355a3; background: #6b25265c; }
+.person-bio { display: block; color: #ccbba8; margin-top: 5px; white-space: pre-wrap; }
+.person-open { gap: 5px; color: #d8b77a; font: 600 .94em var(--serif); }
+.person-overview:is(:hover, :focus-visible) .ink-title, .person-overview:is(:hover, :focus-visible) .person-open { color: #ffda92; }
+.person-state { grid-column: 2 / -1; gap: .65em; color: #ddcdb8; }
+.person-state span, .person-state svg { color: #e0ae78; }
+.person-state span { border-right: 1px solid #ae8c5e80; padding-right: .65em; flex: none; }
+.person-bond { margin-left: calc(var(--seal-size) + var(--seal-gap)); }
+.bond-meter { gap: .9em; margin: 1em 0 .65em; }
+.bond-meter strong { color: #ffd8b3; font: 500 1em var(--mono); }
+.bond-meter small { font-size: .82em; color: #bda997; }
+.bond-meter > span:last-child { color: #edd29c; }
+.bond-scale { position: relative; height: 5px; flex: 1; background: #574044; }
+.bond-scale i, .bond-scale b { position: absolute; height: 100%; background: #db7767; }
+.bond-scale b { width: 1px; height: 11px; top: -3px; background: #eecc92; }
+.person-bond summary {
+  cursor: pointer;
+  gap: 8px;
+  width: fit-content;
+  min-height: 34px;
+  color: #e4c688;
+  font: 600 .96em var(--serif);
+}
+.person-bond summary::-webkit-details-marker { display: none; }
+.person-bond summary:hover { color: #ffe4a8; }
+.person-bond details[open] summary svg:last-child { transform: rotate(180deg); }
+.person-bond ul { margin: .4em 0 0; padding-left: 1.4em; line-height: 1.9; }
+.person-bond li::marker { color: #bf9557; }
+@container ledger (width < 740px) {
+  [data-panel="hongchen"] .system-content { width: 100%; }
+}
+@container ledger (width < 510px) {
+  [data-panel="hongchen"] .system-content { --record-inset: 8px; --seal-size: 48px; --seal-gap: 10px; --record-size: 13px; }
+  .people-heading { gap: 2px 8px; padding: 0 0 4px; }
+  .people-heading .ledger-sort { width: 100%; }
+  .person-entry { padding-block: 12px; }
+  .person-overview { row-gap: 9px; }
+  .person-name { gap: 5px; }
+  .person-name b { font-size: 24px; }
+  .person-open { font-size: 0; gap: 0; }
+  .person-state { grid-column: 1 / -1; }
+  .person-bond { margin: 0; }
+  .bond-meter { margin: .65em 0 .2em; gap: .65em; }
+}

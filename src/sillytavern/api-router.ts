@@ -1,0 +1,214 @@
+import { isRecord } from '../session'
+import type { PromptMessage } from './prompt-assembler'
+import { StreamTagParser, type StreamPreview, type ParsedTags } from './stream-parser'
+
+export type Endpoint = { baseUrl: string; apiKey: string; model: string }
+export type ApiSettings = Endpoint & { secondary?: Endpoint & { enabled: boolean } }
+type Target = 'primary' | 'secondary'
+type Task = 'story' | 'summary' | 'vars' | 'metadata'
+type Progress = (preview: StreamPreview) => void
+
+export function completionUrl(baseUrl: string) {
+  const url = new URL(baseUrl.trim())
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash)
+    throw new Error('请填写不含密钥和查询参数的 API 基础地址。')
+  url.pathname = url.pathname.replace(/\/+$/, '').replace(/\/chat\/completions$/, '') + '/chat/completions'
+  return url.href
+}
+
+function choiceOf(data: unknown) {
+  if (!isRecord(data) || data.error || !Array.isArray(data.choices)) throw new Error('接口返回异常。')
+  const choice: unknown = data.choices[0]
+  if (choice === undefined && data.usage) return null
+  if (!isRecord(choice)) throw new Error('接口未返回有效回复。')
+  if (choice.finish_reason != null && choice.finish_reason !== 'stop') throw new Error('模型未正常完成输出。')
+  return choice
+}
+
+async function readReply(response: Response, signal: AbortSignal, streaming: boolean, activity: () => void, onProgress?: Progress, parser = new StreamTagParser()): Promise<ParsedTags> {
+  if (!response.ok) throw new Error('HTTP ' + response.status)
+  let reasoning = ''
+  function accept(message: Record<string, unknown>) {
+    if (typeof message.reasoning_content === 'string') reasoning += message.reasoning_content
+    feed(message.content ?? '')
+  }
+  function feed(content: unknown) {
+    if (typeof content !== 'string') return
+    const preview = parser.feed(content)
+    preview.thinking = reasoning + preview.thinking
+    onProgress?.(preview)
+  }
+  const type = response.headers.get('content-type') ?? ''
+  if (type.includes('application/json') || (!streaming && !type.includes('text/event-stream'))) {
+    const choice = choiceOf(await response.json())
+    if (isRecord(choice?.message)) accept(choice.message)
+  } else {
+    if (!response.body) throw new Error('缺少响应流。')
+    const reader = response.body.pipeThrough(new TextDecoderStream('utf-8', { fatal: true })).getReader()
+    let buffer = ''
+    let done = false
+    let stopped = false
+    function line(text: string) {
+      const row = text.trim()
+      if (!row || row.startsWith(':')) return
+      if (row.startsWith('event: error')) throw new Error('服务端中断了输出。')
+      if (!row.startsWith('data:')) return
+      const payload = row.slice(5).trim()
+      if (payload === '[DONE]') { done = true; return }
+      const choice = choiceOf(JSON.parse(payload))
+      if (isRecord(choice?.delta)) accept(choice.delta)
+      if (choice?.finish_reason === 'stop') stopped = true
+    }
+    const cancel = () => { void reader.cancel().catch(() => {}) }
+    signal.addEventListener('abort', cancel, { once: true })
+    try {
+      while (!done) {
+        signal.throwIfAborted()
+        const part = await reader.read()
+        if (part.done) {
+          if (buffer) line(buffer)
+          break
+        }
+        activity()
+        buffer += part.value
+        const lines = buffer.split(/[\r\n]/)
+        buffer = lines.pop()!
+        for (const text of lines) {
+          line(text)
+          if (done) break
+        }
+      }
+    } finally {
+      signal.removeEventListener('abort', cancel)
+      cancel()
+    }
+    signal.throwIfAborted()
+    if (!done && !stopped) throw new Error('响应流提前断开。')
+  }
+  signal.throwIfAborted()
+  const result = parser.finish()
+  result.thinking = reasoning + result.thinking
+  if (!result.maintext.trim()) throw new Error('接口没有返回可用内容。')
+  return result
+}
+
+export function createApiRouter(settings: ApiSettings, deps: {
+  fetch?: typeof fetch; timeoutMs?: number; parser?: StreamTagParser
+  sampling?: { temperature?: number; top_p?: number; max_tokens?: number; frequency_penalty?: number; presence_penalty?: number }
+} = {}) {
+  const request = deps.fetch ?? globalThis.fetch
+  function targetFor(task: Task): Target {
+    return task !== 'story' && settings.secondary?.enabled ? 'secondary' : 'primary'
+  }
+
+  async function callOnce(target: Target, task: Task, messages: PromptMessage[], signal: AbortSignal, onProgress?: Progress) {
+    const endpoint = target === 'primary' ? settings : settings.secondary!
+    const headers = new Headers({ 'Content-Type': 'application/json' })
+    if (endpoint.apiKey.trim()) headers.set('Authorization', 'Bearer ' + endpoint.apiKey.trim())
+    const idle = new AbortController()
+    const attempt = AbortSignal.any([signal, idle.signal])
+    let timer: ReturnType<typeof setTimeout> | undefined
+    function activity() {
+      clearTimeout(timer)
+      timer = setTimeout(() => idle.abort(new DOMException('接口长时间未响应', 'TimeoutError')), deps.timeoutMs ?? 600_000)
+    }
+    try {
+      attempt.throwIfAborted()
+      activity()
+      const response = await request(completionUrl(endpoint.baseUrl), {
+        method: 'POST', headers, signal: attempt, credentials: 'omit', redirect: 'error',
+        body: JSON.stringify({ ...deps.sampling, model: endpoint.model.trim(), messages, stream: task === 'story' }),
+      })
+      attempt.throwIfAborted()
+      activity()
+      return await readReply(response, attempt, task === 'story', activity, onProgress, task === 'story' ? deps.parser : undefined)
+    } catch (error) {
+      attempt.throwIfAborted()
+      throw error
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
+  async function call(task: Task, messages: PromptMessage[], signal: AbortSignal, onProgress?: Progress) {
+    const target = targetFor(task)
+    let fallbackWarning = '次接口失败，已回退到主接口。'
+    try {
+      const result = await callOnce(target, task, messages, signal, onProgress)
+      if (target === 'secondary') {
+        if (result.warnings.length) fallbackWarning = '次接口变量 JSON 无效，已回退到主接口。'
+        if ((task !== 'vars' && !result.sum) || (task !== 'summary' && (!result.varsRaw.trim() || result.warnings.length)))
+          throw new Error(fallbackWarning)
+      }
+      return { result, targetUsed: target, fallbackWarning: '' }
+    } catch (error) {
+      signal.throwIfAborted()
+      if (target === 'primary') throw error
+      const result = await callOnce('primary', task, messages, signal)
+      return { result, targetUsed: 'primary' as const, fallbackWarning }
+    }
+  }
+
+  async function generate(messages: PromptMessage[], signal: AbortSignal, onProgress?: Progress) {
+    const { result } = await call('story', messages, signal, onProgress)
+    if (!settings.secondary?.enabled) return result
+    // One auxiliary request keeps the summary and variable patch on the same turn.
+    const context = [...messages]
+    const last = context.at(-1)
+    if (last?.role === 'system' && last.content.startsWith('[当前变量状态]')) {
+      context[context.length - 1] = { ...last, content: last.content.split('\n\n[输出格式]\n')[0] }
+    }
+    const metadata: PromptMessage[] = [
+      ...context, { role: 'assistant', content: result.maintext },
+      { role: 'user', content: '仅根据刚才的剧情输出 <sum>本层摘要</sum> 和 <vars>JSON 对象</vars>，无变化时填 {}。不要续写正文。' },
+    ]
+    const { result: extra, fallbackWarning } = await call('metadata', metadata, signal)
+    signal.throwIfAborted()
+    if (fallbackWarning) result.warnings.push(fallbackWarning)
+    result.warnings.push(...extra.warnings)
+    if (extra.sum) result.sum = extra.sum
+    if (extra.varsRaw) {
+      result.patch = extra.patch
+      result.varsRaw = extra.varsRaw
+    }
+    return result
+  }
+
+  return { call, generate, targetFor }
+}
+
+export function readApiSettings(form: FormData): ApiSettings | null {
+  if (!form.has('online')) return null
+  function endpoint(prefix: string): Endpoint {
+    const value = (field: string) => String(form.get(prefix + field) ?? '').trim()
+    const model = value('Model')
+    if (!model) throw new Error('请填写模型名。')
+    const baseUrl = value('Url')
+    completionUrl(baseUrl)
+    return { model, baseUrl, apiKey: value('Key') }
+  }
+  return {
+    ...endpoint('primary'),
+    secondary: form.has('split') ? { ...endpoint('secondary'), enabled: true } : undefined,
+  }
+}
+
+// Kept outside the four-table archive. Never include credentials in exported presets.
+const key = 'zhutian.connection.v1'
+export function localApiSettings(): ApiSettings | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (!saved) return null
+    for (const endpoint of [saved, ...(saved.secondary ? [saved.secondary] : [])]) {
+      completionUrl(endpoint.baseUrl)
+      if (typeof endpoint.model !== 'string' || !endpoint.model.trim() || typeof endpoint.apiKey !== 'string') return null
+    }
+    return saved
+  } catch { return null }
+}
+
+export function saveLocalApi(settings: ApiSettings | null) {
+  if (settings) localStorage.setItem(key, JSON.stringify(settings))
+  else localStorage.removeItem(key)
+}
+
