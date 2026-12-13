@@ -1,3 +1,4 @@
+import { impacts, satellites } from './ink-drops.mjs'
 // Generate the ink matte locally. Node 24 + FFmpeg, no external footage.
 // FFMPEG=/path/to/ffmpeg node scripts/render-ink.mjs
 import { spawn } from 'node:child_process'
@@ -6,7 +7,7 @@ import { inkAudio } from './ink-audio.mjs'
 
 const width = Number(process.argv[2] ?? 1600), height = width * 9 / 16
 const fps = 30
-const output = process.argv[3] ?? 'public/entry/ink.mp4'
+const output = process.argv[3] ?? 'public/entry/paper.mp4'
 const video = spawn(process.env.FFMPEG || 'ffmpeg', [
   '-loglevel','error','-y','-f','rawvideo','-pix_fmt','gray','-s',width+'x'+height,
   '-r',String(fps),'-i','-','-f','wav','-i','pipe:3','-c:a','aac','-b:a','160k',
@@ -44,19 +45,8 @@ function drop(x,y,start,radius,strength=1) {
   drops.push({x:x*width,y:y*height,start,radius:radius*height,strength,phase:rnd()*198})
 }
 // Each impact has an opaque core, an irregular capillary fringe and a dilute wash.
-drop(.61,-.046,-.06,.284)
-drop(.464,.245,.38,.33)
-drop(.316,.446,1.06,.246)
-drop(.854,.08,1.51,.281)
-drop(.131,.787,1.79,.228)
-drop(.598,.477,2.17,.395)
-drop(.682,.651,2.48,.227)
-drop(.388,.842,2.95,.30)
-drop(.673,.97,3.17,.226)
-drop(.04,.616,3.28,.261)
-drop(.17,.14,3.51,.19)
-for(const [x,y,r] of [[.268,.128,.037],[.737,.125,.047],[.397,.58,.046],[.668,.54,.043],
-  [.815,.54,.058],[.68,.63,.025],[.89,.77,.036],[.243,.93,.028],[.362,.91,.044]]) {
+for(const d of impacts) drop(...d)
+for(const [x,y,r] of satellites) {
   drop(x,y,.45+rnd()*.98,r,.69+.28*noise(x*39,y*54))
 }
 for(let i=0;i<155;i++) {

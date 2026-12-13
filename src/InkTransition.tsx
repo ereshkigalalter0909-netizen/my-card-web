@@ -5,8 +5,9 @@ import { setInkPlaying } from './entryMusic'
 import { InkContext, type Change } from './useInkTransition'
 import './ink-transition.css'
 
-const water = new URLSearchParams(location.search).get('ink') === 'water'
-const matteUrl = water ? '/entry/water.mp4' : '/entry/ink.mp4?v=3'
+const style = new URLSearchParams(location.search).get('ink')
+const water = style === 'water'
+const matteUrl = water ? '/entry/water.mp4' : style === 'paper' ? '/entry/paper.mp4' : '/entry/ink.mp4?v=3'
 const tint = water ? '204, 222, 223' : '240, 229, 207'
 
 // This stays mounted across both the authentication boundary and the game menu.
@@ -55,8 +56,8 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       const t = video.currentTime
       if (video.readyState >= 2) {
         video.style.opacity = String(Math.min(1, t * 6))
-        // Hold the paper behind the ink until blackout so old text cannot bleed back through.
-        const wash = Math.min(1, t / .9)
+        // Establish the pool before the rebound, keeping text behind the wash.
+        const wash = Math.min(1, t / (water ? .28 : .9))
         dialog.style.backgroundColor = t < 4.78 ? 'rgba(' + tint + ', ' + wash * wash * (3 - 2 * wash) + ')' : 'transparent'
         // Frames 141–150 are solid black. The separate reveal lasts 1.1s.
         if (t >= 4.78) switchScene()
