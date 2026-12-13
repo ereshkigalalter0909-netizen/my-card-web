@@ -10,7 +10,6 @@ type Version = { version: number; revision: string; updated: number; author: str
 type Source = { entries: Row[]; versions: Version[] }
 const tabs = ['触发规则','角色立绘','测试预览','版本记录']
 const describe = (e: Row) => e.disable ? '禁用' : e.constant ? '常驻' : '关键词'
-const versionName = (n: number) => n === -1 ? '草稿' : 'V' + n
 const title = (e: Row) => e.comment || '未命名条目 #' + e.uid
 
 async function request<T>(path = '', body?: File | object): Promise<T> {
@@ -64,7 +63,8 @@ function Editor({ source, onBack }: { source: Source; onBack: () => void }) {
   const [error, setError] = useState('')
   const list = useRef<HTMLDivElement>(null)
   const row = entries.find(e => e.uid === selected) ?? entries[0]
-  const live = versions.find(v => v.version >= 0)!
+  const releases = versions.filter(v => v.version >= 0)
+  const live = releases[0]
   const folders = [...new Set(entries.map(e => e.folder?.trim() || '').filter(Boolean))].sort()
   const visible = entries.filter(e => (folder === '*' || (e.folder?.trim() || '') === folder) && (!filter || describe(e) === filter) &&
     (!query.trim() || [e.comment, ...e.key, e.content, e.character, e.uid].join(' ').toLowerCase().includes(query.trim().toLowerCase())))
@@ -113,7 +113,10 @@ function Editor({ source, onBack }: { source: Source; onBack: () => void }) {
     finally { setBusy(false) }
   }
   function store(publish: boolean) {
-    if (publish && !window.confirm('将当前 ' + entries.length + ' 条记录发布为 V' + (live.version + 1) + '？使用内置世界书的玩家下次生成时生效。')) return
+    if (publish) {
+      const notice = releases.length >= 5 ? '\n发布成功后将删除最早的版本 V' + releases.at(-1)!.version + '。' : ''
+      if (!window.confirm('将当前 ' + entries.length + ' 条记录发布为 V' + (live.version + 1) + '？使用内置世界书的玩家下次生成时生效。' + notice)) return
+    }
     void perform(async () => {
       const result = await request<Version[]>(publish ? '/publish' : '/draft', { entries, note, revision: versions[0].revision })
       setVersions(result); setDirty(false)
@@ -192,11 +195,11 @@ function Editor({ source, onBack }: { source: Source; onBack: () => void }) {
           {tab === 0 && <TriggerFields row={row} patch={patch}/>}
           {tab === 1 && <PortraitFields row={row} patch={patch} upload={upload}/>}
           {tab === 2 && <WorldPreview entries={entries} row={row} select={select}/>}
-          {tab === 3 && <><p>历史版本可载入编辑器。再次发布会生成新版本，旧版本仍然保留。</p>
-            {versions.map(v => <article key={v.revision}>
-              <h3><History size={15}/>{versionName(v.version)}{v === live && ' · 当前发布'} <small>{v.count} 条</small></h3>
+          {tab === 3 && <><p>仅保留最近 5 个版本，含当前发布版。载入旧版后重新发布会生成新版本，超出时自动删除最早的版本。共享草稿单独保存。</p>
+            {releases.map(v => <article key={v.revision}>
+              <h3><History size={15}/>V{v.version}{v === live && ' · 当前发布'} <small>{v.count} 条</small></h3>
               <small>{new Date(v.updated).toLocaleString()} · {v.author}</small><p>{v.note}</p>
-              {v.version !== -1 && <button onClick={() => restore(v.version)}>载入此版本</button>}
+              <button onClick={() => restore(v.version)}>载入此版本</button>
             </article>)}</>}
         </div>
       </aside>

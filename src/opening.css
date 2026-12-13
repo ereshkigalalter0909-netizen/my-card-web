@@ -1,6 +1,6 @@
 .entry-page.choosing { padding:0; height:100dvh; min-height:400px }
 .choosing .entry-backdrop::after {
-  background:linear-gradient(90deg,#06090dc9,#080b10a8 65%,#080b1059),linear-gradient(0deg,#08090bca,transparent 60%);
+  background:linear-gradient(90deg,#06090db0,#080b1092 65%,#080b1036),linear-gradient(0deg,#08090bb2,transparent 55%);
 }
 .choosing .entry-controls { position:absolute; top:12px; right:16px }
 .choosing .entry-controls button { min-height:34px; font-size:13px }
@@ -72,9 +72,9 @@
 }
 @media(max-height:530px) and (max-width:950px){
   .origins h1 { display:none }
-  .origin-count { margin-right:155px }
+  .origin-count { margin-right:203px }
   @media (min-width:741px) {
-    .origin-count { margin-right:205px }
+    .origin-count { margin-right:253px }
   }
   .origins nav button { padding:.25em .55em }
   .origins section { padding-block:5px }

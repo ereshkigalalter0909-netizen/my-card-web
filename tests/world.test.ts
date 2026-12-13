@@ -72,5 +72,23 @@ test('世界书 · 管理员、草稿隔离、发布、并发、立绘和回滚'
   assert.deepEqual(restored.map((r: {version:number}) => r.version), [2,1,0])
   assert.equal((await json<Book>(get('/api/world', player))).entries.length, 320)
   assert.equal((await json<Book["entries"]>(get('/api/author/version/1', admin))).length, 321)
+
+  let versions = restored
+  for (let n = 3; n <= 5; n++) {
+    versions = await json<Version[]>(post('publish', { revision: versions[0].revision, entries: [entry] }))
+  }
+  assert.deepEqual(versions.map(v => v.version), [5,4,3,2,1])
+  assert.equal((await get('/api/author/version/0', admin)).status, 404)
+  const oldest = await json<Book['entries']>(get('/api/author/version/1', admin))
+  const pending = await json<Version[]>(post('draft', { revision: versions[0].revision, entries: oldest }))
+  assert.deepEqual(pending.map(v => v.version), [-1,5,4,3,2,1])
+  assert.equal((await post('publish', { revision: versions[0].revision, entries: oldest }, other)).status, 409)
+  assert.equal((await get('/api/author/version/1', admin)).status, 200)
+  const rollback = await json<Version[]>(post('publish', { revision: pending[0].revision, entries: oldest }))
+  assert.deepEqual(rollback.map(v => v.version), [6,5,4,3,2])
+  assert.equal((await get('/api/author/version/1', admin)).status, 404)
+  assert.equal((await json<Book>(get('/api/world', player))).entries.length, 321)
+  const reloaded = await json<{ versions: Version[] }>(get('/api/author', other))
+  assert.deepEqual(reloaded.versions, rollback)
 })
 

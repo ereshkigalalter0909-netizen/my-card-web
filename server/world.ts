@@ -48,6 +48,13 @@ function validate(entries: unknown, db: DatabaseSync): asserts entries is Entry[
   }
 }
 
+function pruneHistory(db: DatabaseSync) {
+  // Count the current release and V0, but never the shared draft (-1).
+  db.exec(`DELETE FROM books WHERE version IN (
+    SELECT version FROM books WHERE version >= 0 ORDER BY version DESC LIMIT -1 OFFSET 5
+  )`)
+}
+
 function openStore(path: string) {
   mkdirSync(dirname(path), { recursive: true })
   const db = new DatabaseSync(path)
@@ -59,6 +66,7 @@ function openStore(path: string) {
     );
     CREATE TABLE IF NOT EXISTS portraits (hash TEXT PRIMARY KEY, mime TEXT NOT NULL, data BLOB NOT NULL, published INTEGER DEFAULT 0);
   `)
+  pruneHistory(db)
   return db
 }
 
@@ -70,7 +78,7 @@ function imageMime(bytes: Buffer) {
 }
 
 // One shared draft (-1). Releases including the original (0) are immutable.
-export function worldApi(path = defaultPath) {
+export function worldApi(path = defaultPath, persist?: () => Promise<boolean>) {
   let store: DatabaseSync | undefined
   return async (req: IncomingMessage, res: ServerResponse, url: URL, author: string | null) => {
     const route = url.pathname
@@ -79,6 +87,7 @@ export function worldApi(path = defaultPath) {
       res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
       res.end(JSON.stringify(value))
     }
+    const conflict = () => send(409, { error: '另一个窗口已更新世界书。请先导出当前修改，再刷新页面。' })
     res.setHeader('X-Content-Type-Options', 'nosniff')
     try {
       if (!store && !existsSync(path) && route === '/api/world' && get) return send(204)
@@ -102,6 +111,7 @@ export function worldApi(path = defaultPath) {
         const bytes = await read(req)
         const hash = createHash('sha256').update(bytes).digest('hex')
         db.prepare('INSERT OR IGNORE INTO portraits(hash,mime,data) VALUES (?,?,?)').run(hash, imageMime(bytes), bytes)
+        if (persist && !await persist()) return conflict()
         return send(200, { hash })
       }
       const save = db.prepare('INSERT INTO books VALUES(?,?,?,?,?,?,?)')
@@ -111,6 +121,7 @@ export function worldApi(path = defaultPath) {
           const entries = JSON.parse(readFileSync('src/card/world.json', 'utf8'))
           validate(entries, db)
           save.run(0, randomUUID(), Date.now(), author, '初始内置世界书', entries.length, JSON.stringify(entries))
+          if (persist && !await persist()) return conflict()
         }
         const versions = history()
         const row = db.prepare('SELECT content FROM books WHERE version=?').get(versions[0].version)!
@@ -132,7 +143,7 @@ export function worldApi(path = defaultPath) {
         const versions = history()
         if (!versions.length || versions[0].revision !== data.revision) {
           db.exec('ROLLBACK')
-          return send(409, { error: '另一个窗口已更新世界书。请先导出当前修改，再刷新页面。' })
+          return conflict()
         }
         const number = publish ? versions.find(v => v.version >= 0)!.version + 1 : -1
         db.exec('DELETE FROM books WHERE version=-1')
@@ -140,17 +151,24 @@ export function worldApi(path = defaultPath) {
         if (publish) {
           const mark = db.prepare('UPDATE portraits SET published=1 WHERE hash=?')
           for (const e of data.entries) if (e.portrait) mark.run(e.portrait)
+          pruneHistory(db)
         }
         db.exec('COMMIT')
       } catch (error) {
         db.exec('ROLLBACK')
         throw error
       }
+      if (persist && !await persist()) return conflict()
       return send(200, history())
     } catch (error) {
       if (error instanceof Invalid || error instanceof SyntaxError) return send(400, { error: error.message })
       console.error('World book storage failed', error instanceof Error ? error.name : 'error')
       return send(500, { error: '世界书读写失败，请检查服务器存储。' })
+    } finally {
+      if (persist) {
+        store?.close()
+        store = undefined
+      }
     }
   }
 }

@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { soundsEnabled } from './uiSounds'
+import { setInkPlaying } from './entryMusic'
 import { InkContext, type Change } from './useInkTransition'
 import './ink-transition.css'
 
@@ -21,11 +22,13 @@ export function InkStage({ children }: { children: ReactNode }) {
 function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
   const curtain = useRef<HTMLDialogElement>(null)
   const matte = useRef<HTMLVideoElement>(null)
+  const prompt = useRef<HTMLButtonElement>(null)
   const skip = useRef<Change>(() => {})
   useLayoutEffect(() => {
     if (!change) return
     const dialog = curtain.current!
     const video = matte.current!
+    const unlock = prompt.current!
     const apply = change
     let frame = 0
     let switched = false
@@ -74,21 +77,34 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     dialog.showModal()
     video.onended = complete
     video.onerror = fade
-    frame = requestAnimationFrame(tick)
-    const timeout = window.setTimeout(fade, 9500)
+    let timeout: number
+    function start(gesture: boolean) {
+      unlock.hidden = true
+      timeout = window.setTimeout(fade, 9500)
+      void video.play().then(() => {
+        if (!stopped && !fallback) frame = requestAnimationFrame(tick)
+      }).catch(error => {
+        if (stopped || fallback) return
+        // Keep the original drop in sync with frame zero after an OAuth redirect.
+        if (!gesture && error.name === 'NotAllowedError' && !video.muted) {
+          clearTimeout(timeout)
+          unlock.hidden = false
+          unlock.focus()
+        } else void fade()
+      })
+    }
+    unlock.onclick = event => {
+      event.stopPropagation()
+      start(true)
+    }
+    setInkPlaying(true)
     video.muted = !soundsEnabled()
-    void video.play().catch(error => {
-      if (stopped || fallback) return
-      // A Discord redirect can start without a user gesture. Retry just this
-      // playback silently, keeping the player's preference for the next one.
-      if (error.name === 'NotAllowedError' && !video.muted) {
-        video.muted = true
-        return video.play().catch(fade)
-      }
-      return fade()
-    })
+    start(false)
     return () => {
       stopped = true
+      setInkPlaying(false)
+      unlock.onclick = null
+      unlock.hidden = true
       cancelAnimationFrame(frame)
       clearTimeout(timeout)
       for (const animation of dialog.getAnimations()) animation.cancel()
@@ -103,7 +119,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
 
   return <dialog className="ink-curtain" ref={curtain} aria-label="水墨过场，点击或按 Esc 跳过"
     onClick={() => skip.current()} onCancel={e => { e.preventDefault(); skip.current() }}
-    onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') skip.current() }}>
+    onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) skip.current() }}>
     <svg width="0" height="0" aria-hidden="true">
       <filter id="ink-density" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
         <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1 0 0 0 1"/>
@@ -111,5 +127,6 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     </svg>
     <video ref={matte} src="/entry/ink.mp4?v=2" preload={matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'auto'}
       playsInline disablePictureInPicture aria-hidden="true" />
+    <button ref={prompt} type="button" className="ink-unlock" hidden>轻触入画</button>
   </dialog>
 }

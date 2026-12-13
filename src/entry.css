@@ -23,8 +23,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, #0c0b10e8 0%, #101014a8 34%, #0b111620 67%),
-    linear-gradient(0deg, #0e0e10d8, transparent 30%, transparent 75%, #0b0c114b);
+    linear-gradient(90deg, #0c0b10c9 0%, #10101488 29%, transparent 62%),
+    linear-gradient(0deg, #0e0e10af, transparent 25%, transparent 80%, #0b0c1126);
 }
 
 .entry-content { width: min(100%, 485px); margin-block: auto; padding-block: clamp(22px, 7vh, 90px); }
@@ -90,7 +90,7 @@
   font-family: var(--serif);
 }
 .save-picker[open] { display: flex; flex-direction: column; gap: 16px; }
-.save-picker::backdrop { background: #0807099c; backdrop-filter: blur(4px); }
+.save-picker::backdrop { background: #08070978; backdrop-filter: blur(4px); }
 .save-picker header { display: flex; align-items: center; justify-content: space-between; }
 .save-picker h2 { font: 400 34px/1.2 var(--brush); }
 .save-picker [role="alert"] { color: #edb0a0; }
@@ -223,7 +223,29 @@
   display: flex;
   gap: 8px;
 }
-.entry-controls { align-self: flex-end; }
+.entry-controls { align-self: flex-end; flex-wrap: wrap; justify-content: flex-end; }
+#btn-toggle-entry-music { position: relative; }
+#btn-toggle-entry-music[data-status="off"]::after {
+  content: '';
+  position: absolute;
+  width: 23px;
+  height: 1px;
+  background: currentColor;
+  box-shadow: 0 1px 0 #111116;
+  transform: rotate(45deg);
+}
+.music-hint {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  white-space: nowrap;
+  padding: 5px 10px;
+  background: #100f12ed;
+  border: 1px solid #b090556e;
+  color: #efd093;
+  font: 13px var(--serif);
+}
+.choosing .music-hint { top: calc(100% + 6px); bottom: auto; }
 .display-controls { flex: none; margin-left: auto; }
 .entry-motion, .sound-toggle, .fullscreen-toggle {
   display: inline-flex;
@@ -251,6 +273,6 @@
   .entry-heading { text-align: center; }
   .entry-form, .entry-menu, .discord-account { margin-inline: auto; }
   .entry-backdrop::after {
-    background: linear-gradient(0deg, #0b0c10ef, #0d101875 52%, #0d10182e 82%, #0d101883);
+    background: linear-gradient(0deg, #0b0c10cf, #0d10185a 52%, #0d10180e 82%, #0d101854);
   }
 }

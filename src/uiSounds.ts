@@ -142,7 +142,7 @@ export function installUiSounds(root: HTMLElement) {
       return
     }
     const control = target.closest('button, summary')
-    if (!control || control.matches(':disabled, [aria-disabled="true"], .sound-toggle')) return
+    if (!control || control.matches(':disabled, [aria-disabled="true"], .sound-toggle, .ink-unlock')) return
     void play(cueFor(control))
   }, true)
   root.addEventListener('change', event => {

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "functions": {
+    "api/gate.ts": { "includeFiles": "src/card/world.json" }
+  },
+  "rewrites": [
+    { "source": "/api/auth/:path*", "destination": "/api/gate?route=auth/:path*" },
+    { "source": "/api/world", "destination": "/api/gate?route=world" },
+    { "source": "/api/world/:path*", "destination": "/api/gate?route=world/:path*" },
+    { "source": "/api/author", "destination": "/api/gate?route=author" },
+    { "source": "/api/author/:path*", "destination": "/api/gate?route=author/:path*" }
+  ]
+}

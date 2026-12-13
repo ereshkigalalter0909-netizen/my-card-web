@@ -23,6 +23,7 @@ dist-ssr
 .planning/
 .world-data/
 .playwright-mcp/
+.vercel/
 PROGRESS.md
 
 # Editor directories and files

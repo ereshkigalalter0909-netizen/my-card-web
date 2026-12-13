@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readFileSync } from 'node:fs'
 import { worldApi } from './world.ts'
+import { readSession, signSession } from './cloud-session.ts'
 
 const guildIds = new Set(['1380075940285124724', '1134557553011998840'])
 const api = 'https://discord.com/api/v10'
@@ -9,7 +10,7 @@ const callback = '/api/auth/discord/callback'
 const sessionSeconds = 8 * 60 * 60
 const nonce = () => randomBytes(32).toString('hex')
 
-type Config = { DISCORD_CLIENT_ID?: string; DISCORD_CLIENT_SECRET?: string; DISCORD_REDIRECT_URI?: string; DISCORD_ADMIN_IDS?: string }
+type Config = { DISCORD_CLIENT_ID?: string; DISCORD_CLIENT_SECRET?: string; DISCORD_REDIRECT_URI?: string; DISCORD_ADMIN_IDS?: string; VERCEL?: string }
 type Session = { name: string; expires: number; admin: boolean }
 type Chunk = { file: string; css?: string[]; imports?: string[] }
 
@@ -41,6 +42,7 @@ export function discordGate(config: Config, assets: Set<string> | 'dev', request
   const uri = config.DISCORD_REDIRECT_URI?.trim() ?? ''
   const target = URL.canParse(uri) ? new URL(uri) : null
   const secure = target?.protocol === 'https:'
+  const cloud = config.VERCEL === '1'
   const configured = !!(clientId && secret && target && target.href === target.origin + callback &&
     (secure || (target.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(target.hostname))))
   const sessions = new Map<string, Session>()
@@ -53,7 +55,8 @@ export function discordGate(config: Config, assets: Set<string> | 'dev', request
     const url = new URL(req.url ?? '/', 'http://localhost')
     const path = url.pathname
     const id = cookie(req, sessionKey)
-    const session = sessions.get(id)
+    const identity = cloud && configured && secure ? readSession(id, secret) : undefined
+    const session = identity ? { ...identity, admin: !!identity.id && admins.has(identity.id) } : sessions.get(id)
     const active = session && session.expires > Date.now()
     const redirect = (location: string) => res.writeHead(303, { Location: location }).end()
     const fail = (reason: string) => redirect('/?login=' + reason)
@@ -129,10 +132,13 @@ export function discordGate(config: Config, assets: Set<string> | 'dev', request
       if (!guilds.some(guild => guildIds.has(guild.id))) return fail('member')
       const profile = await get('/users/@me') as { username: string; id?: string }
       if (typeof profile.username !== 'string' || !profile.username) return fail('failed')
-      const key = nonce()
-      sessions.delete(id)
-      sessions.set(key, { name: profile.username, admin: !!profile.id && admins.has(profile.id), expires: Date.now() + sessionSeconds * 1000 })
-      setTimeout(() => sessions.delete(key), sessionSeconds * 1000).unref()
+      const expires = Date.now() + sessionSeconds * 1000
+      const key = cloud ? signSession({ name: profile.username, id: profile.id, expires }, secret) : nonce()
+      if (!cloud) {
+        sessions.delete(id)
+        sessions.set(key, { name: profile.username, admin: !!profile.id && admins.has(profile.id), expires })
+        setTimeout(() => sessions.delete(key), sessionSeconds * 1000).unref()
+      }
       res.setHeader('Set-Cookie', [clearState, setCookie(sessionKey, key, sessionSeconds)])
       return redirect('/')
     } catch {

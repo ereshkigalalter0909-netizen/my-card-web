@@ -1,0 +1,8 @@
+.env*
+.world-data/
+.planning/
+.playwright-mcp/
+character-notes/
+PROGRESS.md
+dist/
+public/entry/yungui.mp3

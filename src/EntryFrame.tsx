@@ -1,17 +1,23 @@
 import { SoundToggle } from './SoundToggle'
 import { FullscreenToggle } from './FullscreenToggle'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { Music2, Pause, Play } from 'lucide-react'
+import { useEntryMusic } from './entryMusic'
 import { CangxuanBrandSeal } from './ImperialMotifs'
 import './entry.css'
 
 const reducedMotionQuery = '(prefers-reduced-motion: reduce)'
+const musicLabels = {
+  off: '开启背景音乐', loading: '音乐加载中', playing: '关闭背景音乐',
+  blocked: '点击播放背景音乐', error: '音乐加载失败，点击重试',
+}
 
 export function EntryFrame({ entered = false, children }: { entered?: boolean; children: ReactNode }) {
   const [playing, setPlaying] = useState(false)
   const [videoUsable, setVideoUsable] = useState(true)
   const [autoplay] = useState(() => !window.matchMedia(reducedMotionQuery).matches)
   const video = useRef<HTMLVideoElement>(null)
+  const music = useEntryMusic()
 
   useEffect(() => {
     const preference = window.matchMedia(reducedMotionQuery)
@@ -46,6 +52,15 @@ export function EntryFrame({ entered = false, children }: { entered?: boolean; c
       {children}
     </section>}
     <div className="entry-controls">
+      <button id="btn-toggle-entry-music" type="button" className="sound-toggle"
+        aria-label="背景音乐" aria-pressed={music.status === 'playing'} aria-busy={music.status === 'loading'}
+        data-status={music.status} title={musicLabels[music.status]}
+        onClick={music.toggle}>
+        <Music2 size={18} aria-hidden="true" />
+        {(music.status === 'blocked' || music.status === 'error') && <span className="music-hint" role="status">
+          {music.status === 'blocked' ? '点击播放音乐' : '重试播放音乐'}
+        </span>}
+      </button>
       <SoundToggle />
       <FullscreenToggle />
       {videoUsable && <button id="btn-toggle-entry-video" className="entry-motion" type="button" onClick={() => {
