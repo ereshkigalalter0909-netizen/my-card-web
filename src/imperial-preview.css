@@ -160,7 +160,9 @@
 }
 @media (max-width: 740px) {
   .topbar { padding-inline: 12px; }
-  .global-nav button { min-height: 34px; }
+  .global-nav { display: grid; grid-template-columns: 1fr 1fr 1.2fr; width: 100%; gap: 3px; }
+  .global-nav button.ink-tab { min-height: 38px; padding-inline: 2px; justify-content: center; gap: 3px; }
+  .global-nav .ink-title { font-size: clamp(13px, 3.9vw, 18px); letter-spacing: 0; }
   .workspace { padding-inline: 11px; }
   .chapter { min-height: 148px; }
   .chapter-copy { padding: 18px 8px 21px; }

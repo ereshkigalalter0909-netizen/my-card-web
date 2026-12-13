@@ -93,8 +93,9 @@ function StoryBody({ text, receiving }: { text: string; receiving?: boolean }) {
   </>
 }
 
-function App({ start, mode, name, resume, onChooseOpening }: {
+function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   start: number; mode: DifficultyLevel; name: string; resume?: ChatSession; onChooseOpening: () => void
+  onReturnMenu: () => void
 }) {
   const [chat, setChat] = useState(() => resume ?? createCardChat(start, mode, name))
   const openingChat = useRef<ChatSession | null>(resume ? null : chat)
@@ -259,6 +260,14 @@ function App({ start, mode, name, resume, onChooseOpening }: {
     setOverlay('confirm')
   }
 
+  function returnToMenu() {
+    if (!draft.trim()) return onReturnMenu()
+    ask('返回主菜单后，未发送的行动将被清空。确定返回吗？', () => {
+      setOverlay(null)
+      onReturnMenu()
+    })
+  }
+
   function openSystemPage(page: typeof systemPage, trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null) {
     if (!systemsOpen) {
       conversationPosition.current = {
@@ -383,6 +392,10 @@ function App({ start, mode, name, resume, onChooseOpening }: {
       <nav className="global-nav" aria-label="全局操作">
         <button id="btn-open-archive" className="ink-tab" onClick={() => { setPreview(null); setOverlay('archive') }}><InkWashTab /><Archive size={14} /><span className="ink-title">存档分支</span></button>
         <button id="btn-open-presets" className="ink-tab" onClick={() => setOverlay('presets')}><InkWashTab /><Settings2 size={14} /><span className="ink-title">天机预设</span></button>
+        <button id="btn-return-menu" className="ink-tab" data-sound="back" onClick={returnToMenu}
+          disabled={busy || generating} title={busy || generating ? '请等待生成和保存完成' : '继续仙途或重新入世'}>
+          <InkWashTab /><ArrowLeft size={14} aria-hidden="true" /><span className="ink-title">返回主菜单</span>
+        </button>
       </nav>
     </header>
 

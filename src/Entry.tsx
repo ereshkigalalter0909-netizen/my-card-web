@@ -31,7 +31,10 @@ export default function Entry({ account, admin }: { account: string; admin: bool
   if (admin && screen === 'author') return <Suspense fallback={<p>正在打开世界书…</p>}>
     <WorldEditor onBack={() => setScreen('menu')} />
   </Suspense>
-  if (start) return <App {...start} name={name.trim()} onChooseOpening={() => {
+  if (start) return <App {...start} name={name.trim()} onReturnMenu={() => transition(() => {
+    setScreen('menu')
+    setStart(null)
+  })} onChooseOpening={() => {
     rememberChat(null)
     setScreen('opening')
     setStart(null)
