@@ -24,6 +24,9 @@ dist-ssr
 .world-data/
 .playwright-mcp/
 .vercel/
+.wrangler/
+.dev.vars
+.dev.vars.*
 PROGRESS.md
 
 # Editor directories and files

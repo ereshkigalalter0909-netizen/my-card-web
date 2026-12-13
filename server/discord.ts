@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs'
 import { worldApi } from './world.ts'
 import { readSession, signSession } from './cloud-session.ts'
 
-const guildIds = new Set(['1380075940285124724', '1134557553011998840'])
-const api = 'https://discord.com/api/v10'
+import { discordProfile } from './discord-profile.ts'
+
 const callback = '/api/auth/discord/callback'
 const sessionSeconds = 8 * 60 * 60
 const nonce = () => randomBytes(32).toString('hex')
@@ -111,27 +111,8 @@ export function discordGate(config: Config, assets: Set<string> | 'dev', request
     if (!code) return fail('failed')
 
     try {
-      const signal = AbortSignal.timeout(20000)
-      const token = await request(api + '/oauth2/token', {
-        method: 'POST', signal, redirect: 'error',
-        body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: uri,
-          client_id: clientId, client_secret: secret }),
-      })
-      if (!token.ok) return fail('failed')
-      const { access_token } = await token.json() as { access_token?: string }
-      if (!access_token || typeof access_token !== 'string') return fail('failed')
-      const get = async (route: string) => {
-        const response = await request(api + route, {
-          headers: { Authorization: 'Bearer ' + access_token }, signal, redirect: 'error',
-        })
-        if (!response.ok) throw new Error('Discord unavailable')
-        return response.json()
-      }
-      const guilds = await get('/users/@me/guilds?limit=200')
-      if (!Array.isArray(guilds)) return fail('failed')
-      if (!guilds.some(guild => guildIds.has(guild.id))) return fail('member')
-      const profile = await get('/users/@me') as { username: string; id?: string }
-      if (typeof profile.username !== 'string' || !profile.username) return fail('failed')
+      const profile = await discordProfile(request, clientId, secret, uri, code)
+      if (!profile) return fail('member')
       const expires = Date.now() + sessionSeconds * 1000
       const key = cloud ? signSession({ name: profile.username, id: profile.id, expires }, secret) : nonce()
       if (!cloud) {

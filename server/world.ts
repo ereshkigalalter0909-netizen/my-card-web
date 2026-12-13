@@ -4,12 +4,10 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 
-const defaultPath = '.world-data/world.sqlite'
-const maxBytes = 12 * 1024 * 1024
-type Entry = { uid: number; folder?: string; portrait?: string; character?: string; disable?: boolean }
-type Version = { version: number; revision: string; updated: number; author: string; note: string; count: number }
-class Invalid extends Error {}
+import { maxBytes, Invalid, validate, imageMime } from './world-validation.ts'
 
+const defaultPath = '.world-data/world.sqlite'
+type Version = { version: number; revision: string; updated: number; author: string; note: string; count: number }
 async function read(req: IncomingMessage) {
   const chunks: Buffer[] = []
   let bytes = 0
@@ -19,33 +17,6 @@ async function read(req: IncomingMessage) {
     chunks.push(chunk)
   }
   return Buffer.concat(chunks)
-}
-
-function validate(entries: unknown, db: DatabaseSync): asserts entries is Entry[] {
-  if (!Array.isArray(entries) || !entries.length || entries.length > 5000) throw new Invalid('世界书应包含 1 至 5000 条记录。')
-  const ids = new Set<number>()
-  const characters = new Set<string>()
-  const image = db.prepare('SELECT 1 FROM portraits WHERE hash=?')
-  for (const e of entries) {
-    if (!e || !Number.isSafeInteger(e.uid) || e.uid < 0 || ids.has(e.uid)) throw new Invalid('条目编号无效或重复。')
-    ids.add(e.uid)
-    const keys = (arr: unknown) => Array.isArray(arr) && arr.every(v => typeof v === 'string' && v.length <= 1024)
-    if (typeof e.content !== 'string' || typeof e.comment !== 'string' || !keys(e.key) || !keys(e.keysecondary) ||
-        ['constant','disable','selective','useProbability','caseSensitive','matchWholeWords','excludeRecursion','preventRecursion','excluded']
-          .some(k => e[k] != null && typeof e[k] !== 'boolean') ||
-        ['probability','order','position','depth','scanDepth','delayUntilRecursion'].some(k =>
-          e[k] != null && !(k === 'delayUntilRecursion' && typeof e[k] === 'boolean') && (!Number.isSafeInteger(e[k]) || e[k] < 0)) ||
-        e.probability > 100 || e.position > 7 || ![0,1,2,3].includes(e.selectiveLogic ?? 0) ||
-        ['folder','character','portrait'].some(k => e[k] != null && (typeof e[k] !== 'string' || e[k].length > 128))) {
-      throw new Invalid('请检查条目 #' + e.uid + ' 的内容、关键词和触发参数。')
-    }
-    if (e.portrait) {
-      const name = e.character?.trim()
-      if (!name || characters.has(name)) throw new Invalid('请为每张立绘填写唯一的角色姓名。')
-      if (!image.get(e.portrait)) throw new Invalid('条目 #' + e.uid + ' 的立绘已失效，请重新上传。')
-      characters.add(name)
-    }
-  }
 }
 
 function pruneHistory(db: DatabaseSync) {
@@ -70,13 +41,6 @@ function openStore(path: string) {
   return db
 }
 
-function imageMime(bytes: Buffer) {
-  if (bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) && bytes.toString('ascii', 12, 16) === 'IHDR') return 'image/png'
-  if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return 'image/jpeg'
-  if (bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WEBP') return 'image/webp'
-  throw new Invalid('仅支持 PNG、JPG、WebP 立绘。')
-}
-
 // One shared draft (-1). Releases including the original (0) are immutable.
 export function worldApi(path = defaultPath, persist?: () => Promise<boolean>) {
   let store: DatabaseSync | undefined
@@ -92,6 +56,7 @@ export function worldApi(path = defaultPath, persist?: () => Promise<boolean>) {
     try {
       if (!store && !existsSync(path) && route === '/api/world' && get) return send(204)
       const db = store ??= openStore(path)
+      const hasImage = (hash: string) => !!db.prepare('SELECT 1 FROM portraits WHERE hash=?').get(hash)
       const asset = route.match(/^\/api\/world\/portrait\/([a-f0-9]{64})$/)
       if (get && asset) {
         const row = db.prepare('SELECT mime,data FROM portraits WHERE hash=? AND (published=1 OR ?=1)').get(asset[1], author ? 1 : 0)
@@ -119,7 +84,7 @@ export function worldApi(path = defaultPath, persist?: () => Promise<boolean>) {
       if (get && route === '/api/author') {
         if (!history().length) {
           const entries = JSON.parse(readFileSync('src/card/world.json', 'utf8'))
-          validate(entries, db)
+          validate(entries, hasImage)
           save.run(0, randomUUID(), Date.now(), author, '初始内置世界书', entries.length, JSON.stringify(entries))
           if (persist && !await persist()) return conflict()
         }
@@ -136,7 +101,7 @@ export function worldApi(path = defaultPath, persist?: () => Promise<boolean>) {
       if (req.method !== 'POST' || (!publish && route !== '/api/author/draft')) return send(404)
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') return send(415)
       const data = JSON.parse((await read(req)).toString('utf8'))
-      validate(data?.entries, db)
+      validate(data?.entries, hasImage)
       const note = typeof data.note === 'string' ? data.note.trim().slice(0, 120) : ''
       db.exec('BEGIN IMMEDIATE')
       try {

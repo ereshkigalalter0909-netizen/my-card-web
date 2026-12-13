@@ -37,6 +37,12 @@
 
 ### 部署及备份
 
+**Cloudflare Workers 与 D1**
+
+用 Node.js 24 执行 `npm ci` 和 `npm run build`。运行 `npx wrangler login`，核对 `wrangler.jsonc` 中的 D1 绑定 `DB` 对应自己的数据库。首次从本地 SQLite 迁入空库时，执行 `node scripts/prepare-d1.mjs`，再执行 `npx wrangler d1 execute zhutian-world --remote --file .world-data/initial-d1.sql`。迁移文件包含私人数据，不要提交或放进 dist。
+
+执行 `npx wrangler deploy`。用 Workers Secrets 配置 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_ADMIN_IDS`，在 Discord OAuth2 的 Redirects 添加正式 HTTPS 域名下的 `/api/auth/discord/callback`。登录后在正式站点编辑世界书，发布时保留最近五版。后续只需重新构建并部署，勿重跑导入。可运行 `npx wrangler d1 export zhutian-world --remote --output .world-data/cloud-backup.sql` 导出备份。
+
 **Vercel 部署**
 
 使用 Vite 默认构建和 Node.js 24。函数入口为 `api/gate.ts`，由 `vercel.json` 转发登录和世界书接口。生产环境设置 `DISCORD_CLIENT_ID`、`DISCORD_CLIENT_SECRET`、`DISCORD_ADMIN_IDS`，在 Discord 登记正式域名的 `/api/auth/discord/callback`。默认使用 Vercel 的正式域名，也可通过 `DISCORD_REDIRECT_URI` 指定完整 HTTPS 回调地址。请勿将密钥放入 VITE_ 变量或仓库。
