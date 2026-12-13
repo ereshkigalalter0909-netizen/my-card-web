@@ -1,13 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import type { ChatSession } from '../src/sillytavern/chat.ts'
 import { memories, memoryPrompt, reviseMemory, summaryForNext, validChanges } from '../src/sillytavern/memory.ts'
 
-function save(rounds: number) {
+function save(rounds) {
   return { messages: Array.from({ length: rounds + 2 }, (_, i) => ({
     parsed: { action: i < 2 ? null : 0, maintext: '正文' + (i - 1), sum: '' },
     variablesAfter: { state: { 世界定位: { 当前场景: '山门' }, 在场人物: [{ 姓名: '青禾' }] } },
-  })) } as unknown as ChatSession
+  })) }
 }
 
 test('two openings do not count, only completed five-round blocks are recorded', () => {
