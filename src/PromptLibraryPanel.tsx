@@ -8,7 +8,8 @@ import { resolveOrder } from './sillytavern/prompt-assembler'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatSession } from './sillytavern/chat'
 import { db } from './sillytavern/database'
-import { exportLorebook, exportPreset, importLorebook, importPreset } from './sillytavern/importer'
+import { LoreReader } from './LoreReader'
+import { exportPreset, importLorebook, importPreset } from './sillytavern/importer'
 import { assembleChatPrompt, loadPromptLibrary, type PromptLibrary } from './sillytavern/library'
 import { isRecord } from './session'
 
@@ -88,7 +89,6 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
 export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: Props) {
   const [tab, setTab] = useState('接口设置')
   const [enabled, setEnabled] = useState(config.worldBook)
-  const [query, setQuery] = useState('')
   const [library, setLibrary] = useState<PromptLibrary>()
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
@@ -176,7 +176,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
     <section hidden={tab !== '接口设置'} onChange={() => setPreview(undefined)}>
       <ApiSettingsFields settings={api} />
     </section>
-    <div hidden={tab === '接口设置'} className="slot">
+    <div hidden={tab !== '叙事预设'} className="slot">
       <small>SillyTavern 世界书或预设 JSON</small>
       <button type="button" disabled={loading || !library} onClick={() => file.current?.click()}>导入文件</button>
       <input ref={file} id="input-st-files" type="file" hidden multiple accept=".json,application/json" onChange={e => {
@@ -187,12 +187,13 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
     </div>
     {library && selected && <>
       <section hidden={tab !== '世界书'}>
-        <label className="checkbox"><input name="worldBook" type="checkbox" checked={enabled}
+        <div className="lore-heading">
+          <label className="checkbox"><input name="worldBook" type="checkbox" checked={enabled}
           onChange={e => { setEnabled(e.target.checked); setPreview(undefined) }} />启用世界书匹配</label>
-        <p className="muted">内置书按开局难度匹配，仅使用兼容的文本条目。可勾选多本世界书同时生效。</p>
-        <input className="book-search" type="search" aria-label="搜索世界书条目" placeholder="搜索标题、关键词或内容" value={query} onChange={e => setQuery(e.target.value)} />
-        {library.books.map(book => <div key={book.id}>
-          <div className="slot">
+          <button type="button" disabled={loading} onClick={() => file.current?.click()}>导入文件</button>
+        </div>
+        <p className="muted">可同时勾选多本书。内置书按开局难度匹配，仅读取兼容的文本条目。</p>
+        {library.books.map(book => <div key={book.id} className="lore-volume">
             <label className="checkbox">
               <input type="checkbox" name="activeLorebookIds" value={book.id} disabled={loading || !enabled}
                 checked={library.activeLorebookIds.includes(book.id)} onChange={e => {
@@ -202,7 +203,6 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
                 }} />
               {book.name} · {book.entries.length} 条
             </label>
-            <button type="button" onClick={() => download(exportLorebook(book), book.name)}>导出</button>
             {book.id !== cardBookId && <button type="button" disabled={loading} onClick={async () => {
               if (!window.confirm('从浏览器中删除《' + book.name + '》？')) return
               setLoading(true)
@@ -212,13 +212,8 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
                 setPreview(undefined)
               } catch { setStatus('删除失败。') } finally { setLoading(false) }
             }}>删除</button>}
-          </div>
-          <details className="book-entries"><summary>查看条目</summary>
-            <div>{book.entries.filter(row => [row.comment, row.key, row.content].join(' ').toLowerCase().includes(query.trim().toLowerCase())).map((row,i) =>
-              <details key={String(row.uid) + i}><summary>{String(row.comment || row.key || row.uid)} · {row.disable ? '禁用' : row.constant ? '常驻' : '匹配'}</summary>
-                <p>{row.content}</p></details>)}</div>
-          </details>
         </div>)}
+        <LoreReader books={library.books} />
       </section>
       <section hidden={tab !== '叙事预设'}>
         <div className="slot">
