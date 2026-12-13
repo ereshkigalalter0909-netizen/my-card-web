@@ -1,9 +1,9 @@
 import { render, wav } from './audio-synth.mjs'
 
 // The original water transition clears at five seconds.
-export function inkAudio(revealAt = 5) {
+export function inkAudio(revealAt = 5, clearDuration = 1.1) {
   const extra = revealAt - 5
-  return wav(render(revealAt + 1.1, .188, ({ stroke, tone }) => {
+  return wav(render(revealAt + clearDuration, .188, ({ stroke, tone }) => {
     function wind(at, duration, gain, from, to, width) {
       stroke(at, duration, gain, from, to, width, .09)
     }
@@ -43,8 +43,8 @@ export function inkAudio(revealAt = 5) {
 
     // The cut itself stays quiet. A shorter, softer wash opens the new scene.
     wind(4.85 + extra, .59, .67, 290, 1850)
-    wind(5 + extra, .87, 1.7, 710, 142)
-    wind(5.04 + extra, .9, 4.84, 180, 59, .26)
+    wind(5 + extra, clearDuration * .79, 1.7, 710, 142)
+    wind(5.04 + extra, clearDuration * .82, 4.84, 180, 59, .26)
     tone(5.09 + extra, 98, .19, .166, .026, .23)
     tone(5.11 + extra, 196, .067, .19, .048)
   }))

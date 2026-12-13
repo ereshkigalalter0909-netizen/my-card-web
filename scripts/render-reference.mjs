@@ -16,10 +16,10 @@ if (source.status || source.stdout?.length !== size*240)
 const video = spawn(ff, [
   '-loglevel','error','-y','-f','rawvideo','-pix_fmt','gray','-s','1600x900',
   '-r','30','-i','-','-f','wav','-i','pipe:3','-c:a','aac','-b:a','160k',
-  '-c:v','libx264','-preset','fast','-crf','16','-force_key_frames','8,8.3',
+  '-c:v','libx264','-preset','fast','-crf','16','-force_key_frames','3,3.2',
   '-pix_fmt','yuv420p','-movflags','+faststart','public/entry/paper.mp4'
 ], { stdio: ['pipe','inherit','inherit','pipe'] })
-video.stdio[3].end(inkAudio(8.3))
+video.stdio[3].end(inkAudio(3.2, .8))
 function ease(x) {
   x = Math.max(0, Math.min(1,x))
   return x*x*(3-2*x)
@@ -53,9 +53,10 @@ function draw(frame, reveal) {
   }
   return out
 }
-for (let n=0; n<282; n++) {
-  const open = ease((n-249)/32)
-  const buf = n<240 ? draw(n,0) : n<249 ? Buffer.alloc(size)
+const spread = 3*fps, reveal = spread+6, clearFrames = 24
+for (let n=0; n<reveal+clearFrames; n++) {
+  const open = ease((n-reveal)/(clearFrames-1))
+  const buf = n<spread ? draw(Math.round(239*n/(spread-1)),0) : n<reveal ? Buffer.alloc(size)
     : draw(Math.round(239*(1-open)),ease((open-.28)/.72))
   if (!video.stdin.write(buf)) await once(video.stdin,'drain')
 }
