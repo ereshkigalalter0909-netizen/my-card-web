@@ -40,12 +40,16 @@ export function adjudicate(difficulty: DifficultyLevel, input: string, data: Rec
   const tier = npc?.playerTier ?? (roll.shouldBypass ? '免检' : '大成功')
   const label = roll.shouldBypass ? '免判定 · ' + roll.exemptReason :
     ['天道骰 ' + roll.rollResult + ' / 100', tier, npc?.npcRoll ? '对手 ' + npc.npcRoll + ' · ' + npc.clashSummary : ''].filter(Boolean).join(' · ')
+  const player = data.用户面板 as Record<string, unknown> | undefined
+  const present = data.在场人物
+  const names = Array.isArray(present) ? present.map(p => p?.姓名 ?? p) : Object.keys(present ?? {}).filter(k => !k.startsWith('$'))
   const fields: Record<string, string> = {
     curAction: roll.actionSummary.replace(/[{}<>]/g, ''), curRoll: String(roll.rollResult ?? '免检'),
     curBand: roll.rollBand, curPlayerTier: tier, curMode: roll.protocolMode, curIntent: roll.intentType,
     curNpcRoll: String(npc?.npcRoll ?? ''), curNpcTier: npc?.npcTier ?? '', curNpcOut: npc?.npcOutcome ?? '免投',
     curClash: npc?.clashSummary ?? '', curDiffLabel: difficulty, curDiff: mode,
-    userRealm: String((data.用户面板 as Record<string, unknown>)?.修为境界 ?? '凡人'),
+    userRealm: String(player?.修为境界 ?? '凡人'), userHp: String(player?.生命 ?? 100), userMp: String(player?.灵力 ?? 100),
+    presentStr: names.join('、') || '无（空场/暗处窥伺）', exemptReason: roll.exemptReason ?? '',
   }
   return { prompt, label, fields, value: roll.rollResult ?? 0 }
 }
@@ -53,17 +57,43 @@ export function adjudicate(difficulty: DifficultyLevel, input: string, data: Rec
 // Only interpolate known data. Never execute code from a published Tavern template.
 export function renderRule(text: string, fields: Record<string, string>) {
   const evil = fields.curDiff === 'evil'
-  return text.replace(/<%_?\s*if\s*\((_isEvil37|curClash)\)\s*\{\s*_?%>([\s\S]*?)<%_?\s*\}\s*_?%>/g,
-    (_, key, body: string) => {
-      const [yes, no = ''] = body.split(/<%_?\s*\}\s*else\s*\{\s*_?%>/)
-      return (key === '_isEvil37' ? evil : fields.curClash) ? yes : no
-    }).replace(/<%([\s\S]*?)%>/g, (_, code: string) => {
-      const expr = code.trim().replace(/^[-=]\s*/, '').trim()
-      if (Object.hasOwn(fields, expr)) return fields[expr]
-      if (expr.startsWith('curPlayerTier ?')) return fields.curPlayerTier + ' · '
-      if (expr.startsWith('curNpcRoll !==') && fields.curNpcRoll)
-        return fields.curNpcRoll + '点 · ' + (expr.includes('curNpcTier') ? fields.curNpcTier + ' · ' : '')
-      const version = expr.match(/^_isEvil37\s*\?\s*'(v[\d.]+)'\s*:\s*'(v[\d.]+)'$/)
-      return version ? version[evil ? 1 : 2] : ''
-    }).trim()
+  const flags: Record<string, boolean> = {
+    _isEvil37: evil, curClash: !!fields.curClash, shouldBypass: fields.curRoll === '免检', hasNpcRoll: !!fields.curNpcRoll,
+  }
+  const stack: { active: boolean; taken: boolean }[] = []
+  const output = text.replace(/<%([\s\S]*?)%>|[^<]+|</g, (original, code?: string) => {
+    const expr = code?.trim().replace(/^[-=_]\s*/, '').replace(/\s*_$/, '').trim()
+    const condition = expr?.match(/^(}\s*else\s+)?if\s*\((.*)\)\s*\{$/)
+    if (condition) {
+      const key = condition[2].trim()
+      const mode = key.match(/^curMode\s*===\s*'(\w+)'$/)
+      if (!mode && !Object.hasOwn(flags, key)) return original
+      const matched = mode ? fields.curMode === mode[1] : flags[key]
+      const previous = condition[1] ? stack.pop() : undefined
+      stack.push({ active: !previous?.taken && matched, taken: !!previous?.taken || matched })
+      return ''
+    }
+    if (expr === '}' && stack.length) {
+      stack.pop()
+      return ''
+    }
+    if (expr === '} else {' && stack.length) {
+      const branch = stack.at(-1)!
+      branch.active = !branch.taken
+      branch.taken = true
+      return ''
+    }
+    if (stack.some(branch => !branch.active)) return ''
+    if (!expr) return original
+    if (Object.hasOwn(fields, expr)) return fields[expr]
+    if (expr.startsWith('curPlayerTier ?')) return fields.curPlayerTier + ' · '
+    if (expr.startsWith('curNpcRoll !==')) return fields.curNpcRoll
+      ? fields.curNpcRoll + '点 · ' + (expr.includes('curNpcTier') ? fields.curNpcTier + ' · ' : '') : ''
+    const version = expr.match(/^_isEvil37\s*\?\s*'(v[\d.]+)'\s*:\s*'(v[\d.]+)'$/)
+    if (version) return version[evil ? 1 : 2]
+    // Only discard preambles already resolved by the built-in bindings.
+    if (/^var (safeGet = function|_diff37 = String)/.test(expr) && expr.includes('getvar(')) return ''
+    return original
+  })
+  return stack.length ? text : output.trim()
 }

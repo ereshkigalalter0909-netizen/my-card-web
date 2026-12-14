@@ -3,7 +3,7 @@ import { FlaskConical, ImagePlus } from 'lucide-react'
 import { card, cardBookId, wavePresetId } from './card/state'
 import { difficulties, type DifficultyLevel } from './session'
 import { createCardChat } from './sillytavern/chat'
-import { assembleChatPrompt, storyBook } from './sillytavern/library'
+import { assembleChatPrompt } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
 import rawPreset from './card/preset.json?raw'
 
@@ -18,11 +18,11 @@ const preset = { id: wavePresetId, name: '我即浪潮', updatedAt: 0, settings:
 const book = { id: cardBookId, name: card.bookName, updatedAt: 0 }
 
 export function TriggerFields({ row, patch }: Props) {
-  const [sample] = storyBook({ ...book, entries: [row] }, '简单').entries
   const difficulty = /^(简单|困难|真实修仙|恶仙)难度|^宝宝难度cot|^cot\s*2\s*(全员恶仙|真实难度专属)/i.test(row.comment)
   return <>
     {difficulty ? <p className="we-warning">该条目按开局难度自动启用。修改标题前缀会影响匹配。</p> :
-      !row.disable && !sample && <p className="we-warning">此条目含旧版脚本或协议，游戏会跳过它。可改为纯文字设定。</p>}
+      /<%|<script|==UserScript==|<UpdateVariable>|\{\{(?:setvar|setglobalvar|getvar)::/i.test(row.content) &&
+      <p>命中后随提示词发送。酒馆脚本作为文本传递，不在浏览器中执行。</p>}
     <div className="we-pair">
       <label>触发方式<select value={row.constant ? 'always' : 'search'} onChange={e => patch({ constant: e.target.value === 'always' })}>
         <option value="search">关键词匹配</option><option value="always">常驻</option>
@@ -97,7 +97,8 @@ export function WorldPreview({ entries, row, select }: { entries: Row[]; row: Ro
     <label>模拟输入<textarea value={input} rows={3} onChange={e => { setInput(e.target.value); setResult(undefined) }} /></label>
     <button className="we-gold" onClick={run}><FlaskConical size={16}/>测试触发</button>
     {prompt && <>
-      <strong>触发 {prompt.matchedEntries.length} 条 · 当前条目{prompt.matchedEntries.some(m => m.entry.uid === row.uid) ? '已命中' : '未命中'}</strong>
+      <strong>触发 {prompt.matchedEntries.length} 条 · 当前条目{prompt.matchedEntries.some(m => m.entry.uid === row.uid) ? '已命中' : '未命中'} · 提示词共 {prompt.promptChars.toLocaleString()} 字符</strong>
+      {prompt.contextWarning && <p className="we-warning">{prompt.contextWarning}</p>}
       <details><summary>查看完整提示词</summary>{prompt.messages.map((m,i) => <details key={i}>
         <summary>{m.role} · {m.content.slice(0,24)}…</summary><pre>{m.content}</pre>
       </details>)}</details>

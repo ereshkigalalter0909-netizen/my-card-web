@@ -23,14 +23,14 @@ export function testCard() {
     check(chat.variables.state.用户面板.姓名 === '听雪客' && chat.messages.length === 1, 'player')
     check(opening.parsed.maintext && !/<initvar>|<UpdateVariable>|\{\{user\}\}/i.test(opening.parsed.maintext), 'opening text')
     const prompt = assembleChatPrompt(chat, '四处看看', library)
-    const cost = prompt.messages.reduce((n, m) => n + new TextEncoder().encode(m.content).length + 4, 0)
-    check(cost <= 65536 - 4096 && prompt.historyTokens > 0, 'prompt budget')
+    check(prompt.historyTokens <= prompt.historyBudget, 'history budget')
     check(prompt.matchedEntries.some(m => m.entry.comment === '困难难度'), 'difficulty')
-    check(!prompt.messages.some(m => /<%|<script|<UpdateVariable>/i.test(m.content)), 'no executable or legacy update directives')
+    check(prompt.messages.some(m => m.content.includes('<%')), 'template text retained')
+    check(prompt.messages.some(m => m.content.includes('<UpdateVariable>')), 'legacy variable rules retained')
   }
   const evil = assembleChatPrompt(createCardChat(0, '全员恶仙', '听雪客'), '出发', library)
   check(evil.matchedEntries.some(m => m.entry.comment === '恶仙难度'), 'hardest difficulty')
-  check(!evil.messages.some(m => /<%|==UserScript==/.test(m.content)), 'static difficulty')
+  check(evil.messages.some(m => /==UserScript==/.test(m.content)), 'script retained as text')
   const first = chats[0]
   check(cardCatalog(first.variables.cardData!).arts[0][3] === '天阶', 'real item grade')
   check(chats[18].variables.state.灵兽面板[0].名称 === '幽蘅', 'per-opening variables')

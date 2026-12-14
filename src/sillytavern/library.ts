@@ -84,22 +84,13 @@ export function sampling(settings: ChatPreset['settings']) {
   }
 }
 
-// The original card includes executable Tavern EJS and an incompatible MVU output
-// protocol. Keep the source entries exportable, but send only static narrative text.
+// Keep Tavern templates as prompt text. Only resolve the built-in dice bindings.
 export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: Record<string, string> = {}) {
   if (book.id !== cardBookId) return book
-  const entries = forDifficulty(book.entries, difficulty).flatMap(entry => {
-    const name = String(entry.comment)
-    if (entry.difficultyCot || name === '<判定协议>') {
-      if (entry.disable || /<script|==UserScript==/i.test(entry.content ?? '')) return []
-      return [{ ...entry, content: renderRule(entry.content ?? '', fields) }]
-    }
-    if (/^(简单|困难|真实修仙|恶仙)难度/.test(name)) {
-      return [{ ...entry, content: entry.content?.replace(/<%[\s\S]*?%>/g, '').trim() }]
-    }
-    if (entry.disable || /<%|<script|==UserScript==|<UpdateVariable>|\{\{(?:setvar|setglobalvar|getvar)::/i.test(entry.content ?? '') ||
-        /mvu_update|变量列表|文风思考|^cot |^stat_data|🤜|✋/i.test(name)) return []
-    return [entry]
+  const entries = forDifficulty(book.entries, difficulty).map(entry => {
+    if (!entry.content || entry.disable || !fields.curDiff ||
+        !(entry.difficultyCot || entry.comment === '<判定协议>')) return entry
+    return { ...entry, content: renderRule(entry.content, fields) || entry.content }
   })
   return { ...book, entries }
 }
@@ -129,7 +120,7 @@ export function assembleChatPrompt(chat: ChatSession, input: string, library: Pr
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
     lorebooks: library.books.map(book => storyBook(book, difficulty, roll?.fields)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
     userName: state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
-    formatPrompt: format,
+    formatPrompt: roll ? '世界书中的酒馆模板按当前变量、最近对话和本轮判定理解，不要复述脚本。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   })
   return { ...result, roll, summary, presetName: preset.name, sampling: sampling(preset.settings) }

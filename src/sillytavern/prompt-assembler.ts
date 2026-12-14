@@ -116,24 +116,24 @@ export function assemblePrompt(options: AssembleOptions) {
   }
   history.reverse()
   const input = expand(options.userInput)
-  let matchedEntries = scanLorebooks(options.lorebooks, input, {
+  const matchedEntries = scanLorebooks(options.lorebooks, input, {
     history: history.map(message => message.content), expand,
     activeLorebookIds: options.activeLorebookIds, maxDepth: options.maxDepth, random: options.random,
   })
   const order = resolveOrder(settings, options.characterId)
   const prompts = new Map(rows(settings.prompts).map(p => [p.identifier, p]))
   const messages: PromptMessage[] = []
-  const atDepth: { message: PromptMessage; depth: number; order: number; required?: boolean }[] = []
+  const atDepth: { message: PromptMessage; depth: number; order: number }[] = []
   const outlets = new Map<string, string[]>()
   const world = new Map<number, PromptMessage[]>()
-  const bundled = new Map<PromptMessage, typeof matchedEntries[number]>()
+  const bundled = new Set<PromptMessage>()
   for (const match of matchedEntries) {
     const { entry, score } = match
     const position = entry.position ?? 0
     const message = { role: role(entry.role), content: expand(entry.content!) }
-    if (match.bookId === options.budgetBookId && !entry.difficultyCot) bundled.set(message, match)
+    if (match.bookId === options.budgetBookId && position !== 7) bundled.add(message)
     if (position === 4) {
-      atDepth.push({ message, depth: entry.depth ?? 4, order: score, required: entry.difficultyCot === true })
+      atDepth.push({ message, depth: entry.depth ?? 4, order: score })
     } else if (position === 7) {
       const name = entry.outletName ?? ''
       if (!outlets.has(name)) outlets.set(name, [])
@@ -190,12 +190,11 @@ export function assemblePrompt(options: AssembleOptions) {
       chat.splice(Math.max(0, history.length - Math.max(0, item.depth)), 0, item.message)
     }
     messages.splice(historyIndex, 0, ...chat)
-  } else {
-    historyTokens = 0
-    for (const item of atDepth) {
-      if (item.required) messages.push(item.message)
-    }
-  }
+  } else historyTokens = 0
+
+  // Presets without a world/history slot must not silently drop matched built-in rules.
+  const placed = new Set(messages)
+  for (const message of bundled) if (!placed.has(message)) messages.push(message)
 
   const memory = options.memory?.(historyBudget / 8)
   if (memory) messages.push({ role: 'system', content: memory })
@@ -205,36 +204,25 @@ export function assemblePrompt(options: AssembleOptions) {
   messages.push({ role: 'system', content: '[当前变量状态]\n' + JSON.stringify(variables) +
     (options.variableGuide ? '\n' + options.variableGuide : '') +
     '\n\n[输出格式]\n' + expand(options.formatPrompt?.trim() || defaultFormat) })
-  // Keep the native card's large rulebook from squeezing out the latest dialogue.
-  // Budget after assembly so disabled prompts and unused positions cost nothing.
+  // Only history is expendable. If fixed content alone exceeds the estimate,
+  // report it instead of silently deleting rule entries or blocking the request.
+  let contextWarning = ''
   if (options.budgetBookId && (bundled.size || memory)) {
     const context = historyBudget / .8
     const reserve = Number(settings.openai_max_tokens ?? settings.max_tokens) || Math.floor(context * .1)
-    const fixed = messages.filter(m => !bundled.has(m) && !history.includes(m))
-    let remaining = context - reserve - fixed.reduce((n, m) => n + countTokens(m), 0)
+    const historySet = new Set(history)
+    const fixed = messages.reduce((n, m) => n + (historySet.has(m) ? 0 : countTokens(m)), 0)
+    const remaining = context - reserve - fixed
+    if (remaining < 0) contextWarning = '按保守估算，固定提示词和回复预留已超过预设上下文。已保留世界书，接口可能拒绝请求。'
     const omitted = new Set<PromptMessage>()
-    if (historyTokens) {
-      for (const m of history) {
-        if (historyTokens <= remaining) break
-        omitted.add(m)
-        historyTokens -= Math.ceil(countTokens(m))
-      }
-      remaining -= historyTokens
+    for (const m of history) {
+      if (historyTokens <= Math.max(0, remaining)) break
+      omitted.add(m)
+      historyTokens -= Math.ceil(countTokens(m))
     }
-    const priority = (m: PromptMessage) => {
-      const { entry } = bundled.get(m)!
-      if (String(entry.comment).includes('难度')) return 0
-      return entry.constant ? 2 : 1
-    }
-    for (const m of messages.filter(m => bundled.has(m)).sort((a, b) => priority(a) - priority(b))) {
-      const cost = countTokens(m)
-      if (cost <= remaining) remaining -= cost
-      else omitted.add(m)
-    }
-    const skipped = new Set([...omitted].map(m => bundled.get(m)))
-    matchedEntries = matchedEntries.filter(match => !skipped.has(match))
     for (let i = messages.length - 1; i >= 0; i--) if (omitted.has(messages[i])) messages.splice(i, 1)
   }
   const systemPrompt = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n')
-  return { messages, matchedEntries, systemPrompt, historyBudget, historyTokens }
+  const promptChars = messages.reduce((n, message) => n + message.content.length, 0)
+  return { messages, matchedEntries, systemPrompt, historyBudget, historyTokens, contextWarning, promptChars }
 }

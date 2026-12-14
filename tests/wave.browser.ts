@@ -25,7 +25,7 @@ export function testWave() {
   check(resolveOrder(preset.settings).filter(r => r.enabled).length === 88, 'wave order')
   check(!before.matchedEntries.some(m => m.entry.comment === '美食家系统'), 'keyword absent')
   check(after.matchedEntries.some(m => m.entry.comment === '美食家系统'), 'keyword present')
-  check(after.messages.at(-2)?.content === '打开美食家系统，听雪客、诸天_重置_3.8、5', 'card macros')
+  check(after.messages.some(m => m.role === 'user' && m.content === '打开美食家系统，听雪客、诸天_重置_3.8、5'), 'card macros')
   check(after.messages.every(m => m.content.trim() && !/\{\{(?:random|setvar|getvar|\/\/)/i.test(m.content)), 'preset macros')
   check(after.systemPrompt.includes('当前推进速度：随步而行'), 'preset variables resolved')
   check(after.systemPrompt.includes('{起点}') && after.systemPrompt.includes('{标准气象术语}'), 'clock and weather templates')

@@ -236,7 +236,8 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
       <button id="btn-apply-preset" type="submit" disabled={busy || loading || !library} className="primary">保存并应用</button>
     </div>
     {preview && <div className="preview">
-      <strong>触发 {preview.matchedEntries.length} 条 · 历史预算估算 {preview.historyTokens} / {preview.historyBudget}</strong>
+      <strong>触发 {preview.matchedEntries.length} 条 · 提示词共 {preview.promptChars.toLocaleString()} 字符 · 历史预算估算 {preview.historyTokens} / {preview.historyBudget}</strong>
+      {preview.contextWarning && <p role="status">{preview.contextWarning}</p>}
       <ol>{preview.messages.map((m, i) => <li key={i}><small>{m.role}</small><p>{m.content}</p></li>)}</ol>
     </div>}
   </form>
