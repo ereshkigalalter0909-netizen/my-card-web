@@ -20,7 +20,6 @@
   height: 100%;
   display: block;
   object-fit: cover;
-  object-position: 50% 56%;
   animation: scene-fade .65s ease-out both;
 }
 .scene-backdrop img:not(:last-child) {
@@ -82,7 +81,6 @@
     position: absolute;
     inset-block-start: 0;
     height: min(100%, max(760px, 100svh));
-    object-position: 50% 55%;
     mask-image: linear-gradient(180deg, #000 76%, transparent);
   }
   .scene-backdrop::after {

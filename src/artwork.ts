@@ -1,3 +1,5 @@
+import { sceneUrl } from './environment'
+
 // Keep the URLs identical to the CSS backgrounds, including version queries.
 const panelArt: Record<string, string[]> = {
   daofa: ['daofa-crane.png', 'daofa-swordsman.png'],
@@ -46,7 +48,7 @@ export function startArtworkWarmup() {
   }
   if (device.connection?.saveData || /2g/.test(device.connection?.effectiveType ?? '')) return
   const queue = [
-    '/scenes/reading-room-preview.jpg',
+    sceneUrl('屋内'),
     ornament('chapter-brocade.webp'),
     ornament('topbar-nacre-cloudwork.webp'),
     ornament('cangxuan-jian.webp'),
