@@ -49,6 +49,7 @@ async function run(job) {
   const render = async (source, depth) => {
     if (depth > 8 || ++calls > 512) throw Error('嵌套条目过多')
     const api = {
+      isOpening: !!job.opening,
       console:{log(){},warn(){},error(){}}, _: {get}, getChatMessages,
       SillyTavern: {getContext: () => ({chat:clone(chat)})},
       getvar: (key,opt) => get(vars,key,get(vars.stat_data,key,opt?.defaults)),
@@ -84,6 +85,15 @@ async function run(job) {
         }
       }
       vars = clone(vars)
+      if (job.after && item.environment && vars.当前环境 !== undefined) {
+        vars.stat_data.当前环境 = vars.当前环境
+        delete vars.当前环境
+      }
+      if (job.after && !item.environment) {
+        delete vars.当前环境
+        if (saved.stat_data.当前环境 === undefined) delete vars.stat_data.当前环境
+        else vars.stat_data.当前环境 = saved.stat_data.当前环境
+      }
       outputs.push(job.after ? '' : String(output ?? ''))
     } catch (err) {
       vars = saved

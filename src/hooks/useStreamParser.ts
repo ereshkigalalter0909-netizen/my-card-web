@@ -1,3 +1,4 @@
+import { scenePatch } from '../environment'
 import { useEffect, useRef, useState } from 'react'
 import type { ItemLocks } from '../alchemy'
 import { StreamTagParser, type StreamPreview } from '../sillytavern/stream-parser'
@@ -25,7 +26,7 @@ export function useStreamParser() {
       if (/[\uD800-\uDBFF]/.test(target.maintext[shown - 1])) shown++
       if (count < target.options.length) count++
       if (target.patch !== patch) {
-        variables = previewVariables(base, target.patch, locked)
+        variables = previewVariables(base, scenePatch(target.patch), locked)
         patch = target.patch
       }
       setStream({ input, replace, variables, thinking: target.thinking, text: target.maintext.slice(0, shown),

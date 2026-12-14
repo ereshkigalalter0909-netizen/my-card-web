@@ -1,3 +1,5 @@
+import { restoreScenes } from './environment'
+import { initializeScene, loadPromptLibrary } from './sillytavern/library'
 import { panelIntent } from './artwork'
 import { MemoryPanel } from './MemoryPanel'
 import { useSillytavern } from './hooks/useSillytavern'
@@ -99,7 +101,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   start: number; mode: DifficultyLevel; name: string; resume?: ChatSession; onChooseOpening: () => void
   onReturnMenu: () => void
 }) {
-  const [chat, setChat] = useState(() => resume ?? createCardChat(start, mode, name))
+  const [chat, setChat] = useState(() => resume ? restoreScenes(resume) : createCardChat(start, mode, name))
   const openingChat = useRef<ChatSession | null>(resume ? null : chat)
   const [toast, setToast] = useState('')
   const { api, setApi, stream, generating, generate, stop } = useSillytavern(chat, commit, setToast)
@@ -200,7 +202,15 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
       if (!current) return
       if (row?.config) setPresets(row.config)
       if (!openingChat.current) return
-      await saveChat(openingChat.current)
+      let initialChat = openingChat.current
+      try {
+        initialChat = await initializeScene(initialChat, await loadPromptLibrary())
+      } catch {
+        if (current) setToast('开局环境判定失败，暂用默认背景。')
+      }
+      if (!current) return
+      setChat(initialChat)
+      await saveChat(initialChat)
       openingChat.current = null
     }).catch(() => setToast('无法写入开篇存档，请检查浏览器存储权限。'))
       .finally(() => { if (current) setWriting(false) })
@@ -223,7 +233,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   }
 
   function activate(next: ChatSession) {
-    setChat(next)
+    setChat(restoreScenes(next))
     if (systemPage === 'alchemy') setSystemsOpen(false)
     setDraft('')
     setPreview(null)
@@ -448,7 +458,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
           <button id="btn-status-inventory" className="resource-link" onClick={() => openSystems(1)}>查看储物栏 <ArrowRight size={14} /></button>
         </section>
       </aside>
-            <div className="reader"><SceneBackdrop /><CloudThunderFrame /><FlyingSwordAccent />{!overlay && showFlash && <SwordFlash key={toast} />}
+            <div className="reader"><SceneBackdrop environment={chat.variables.cardData?.当前环境} pending={writing && !chat.variables.cardData?.当前环境} /><CloudThunderFrame /><FlyingSwordAccent />{!overlay && showFlash && <SwordFlash key={toast} />}
             <div ref={transcript} className="story-scroll" role="region" aria-label="对话记录" tabIndex={0}
               onScroll={e => {
                 const log = e.currentTarget

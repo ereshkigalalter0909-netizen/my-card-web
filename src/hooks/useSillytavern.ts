@@ -1,3 +1,4 @@
+import { scenePatch } from '../environment'
 import { ScriptError } from '../sillytavern/tavern'
 import { deepMerge } from '../sillytavern/stream-parser'
 import { useEffect, useRef, useState } from 'react'
@@ -35,11 +36,11 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
       const reply = await router.generate(prompt.messages, signal, session.progress, prompt.summary)
       await session.finish(reply)
       signal.throwIfAborted()
-      const combined = deepMerge(prompt.scriptPatch,reply.patch)
+      const combined = deepMerge(prompt.scriptPatch,scenePatch(reply.patch))
       const projected = previewVariables(base,combined,batch?.after)
       const post = await prompt.complete(projected.cardData ?? {...projected.state},reply.maintext)
       signal.throwIfAborted()
-      const patch = deepMerge(combined,post.patch)
+      const patch = deepMerge(combined,scenePatch(post.patch,post.patch.当前环境))
       const errors = [...prompt.scriptErrors,...post.errors]
       const before = base.variables.stats
       const promptInfo = prompt.presetName + ' · 世界书触发 ' + prompt.matchedEntries.length + ' 条 · 历史预算估算 ' + prompt.historyTokens + ' / ' + prompt.historyBudget

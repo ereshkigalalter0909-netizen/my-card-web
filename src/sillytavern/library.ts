@@ -1,3 +1,4 @@
+import { scenePatch, validScene } from '../environment'
 import { runScripts, type ScriptJob } from './tavern'
 import { deepMerge } from './stream-parser'
 import { card, cardBookId, wavePresetId } from '../card/state'
@@ -122,7 +123,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
     lorebooks: library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
     userName: state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
-    formatPrompt: roll ? '保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
+    formatPrompt: roll ? '当前环境由网页独立判定，不要在变量中输出当前环境。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   }
   return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings) }
@@ -147,7 +148,7 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
   matches.forEach(({bookId,entry},index) => {
     if (bookId !== cardBookId) return
     const source = entry.content ?? ''
-    const item = {source,name:String(entry.comment || entry.uid)}
+    const item = {source,environment:Number(entry.uid) === 210,name:String(entry.comment || entry.uid)}
     if (source.includes('==UserScript==')) events.push(item)
     else if (source.includes('<%')) { indices.push(index); job.items.push(item); return }
     else return
@@ -163,6 +164,7 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
     const match = matches[index]
     matches[index] = {...match,entry:{...match.entry,content:pre.outputs[i]}}
   })
+  pre.patch = scenePatch(pre.patch)
   const result = assemblePrompt({...options,matches,
     variables:deepMerge(options.variables ?? {},pre.patch)})
   return { ...result, ...info, scriptPatch:pre.patch, scriptErrors:pre.errors,
@@ -170,4 +172,20 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
     complete: (state: ScriptJob['state'], content: string) => runScripts({...job,after:true,items:events,state,
       history:[...job.history,{role:'assistant',content}]},signal),
   }
+}
+
+export async function initializeScene(chat: ChatSession, library: PromptLibrary) {
+  const state = chat.variables.cardData
+  if (!state || validScene(state.当前环境) || !library.worldBook || !library.activeLorebookIds.includes(cardBookId)) return chat
+  const entry = library.books.find(b=>b.id===cardBookId)?.entries.find(e=>Number(e.uid)===210)
+  if (!entry?.content || entry.disable || entry.excluded || !entry.content.includes('==UserScript==')) return chat
+  const result = await runScripts({
+    items:[{environment:true,name:'当前环境',source:entry.content}],book:[],state,dice:{},after:true,opening:true,
+    history:[{role:'assistant',content:chat.messages[0].parsed.maintext}],
+  })
+  if (result.errors.length) throw Error(result.errors[0])
+  const env = result.patch.当前环境
+  if (!validScene(env)) return chat
+  const variables = {...chat.variables,cardData:{...state,当前环境:env}}
+  return {...chat,variables,messages:[{...chat.messages[0],variablesAfter:structuredClone(variables)},...chat.messages.slice(1)]}
 }
