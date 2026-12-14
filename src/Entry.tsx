@@ -3,7 +3,9 @@ import { rememberChat } from './sillytavern/database'
 import { SavePicker } from './SavePicker'
 import type { ChatSession } from './sillytavern/chat'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { startArtworkWarmup } from './artwork'
+import { loadScene, startArtworkWarmup } from './artwork'
+import { validScene } from './environment'
+import { sceneFiles } from './scene-files'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import App from './App'
 import { EntryFrame } from './EntryFrame'
@@ -89,10 +91,14 @@ export default function Entry({ account, admin }: { account: string; admin: bool
       {screen === 'menu' && <form className="discord-account" action="/api/auth/logout" method="post">
         <span>Discord · {account}</span><button data-sound="back" type="submit">退出登录</button>
       </form>}
-      {screen === 'saves' && <SavePicker onBack={() => setScreen('menu')} onNew={newGame} onResume={chat => transition(() => {
-        setName(chat.variables.state.用户面板.姓名)
-        setStart({ start: chat.variables.opening, mode: chat.variables.difficulty, resume: chat })
-      })} />}
+      {screen === 'saves' && <SavePicker onBack={() => setScreen('menu')} onNew={newGame} onResume={chat => {
+        const scene = chat.variables.cardData?.当前环境
+        if (validScene(scene)) void loadScene(sceneFiles[scene]).catch(() => undefined)
+        transition(() => {
+          setName(chat.variables.state.用户面板.姓名)
+          setStart({ start: chat.variables.opening, mode: chat.variables.difficulty, resume: chat })
+        })
+      }} />}
     </>}
   </EntryFrame>
 }

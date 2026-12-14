@@ -1,4 +1,21 @@
-import { cachedSceneUrl } from './scene-files'
+import { sceneFiles } from './scene-files'
+
+// Share in-flight requests without keeping all twelve decoded bitmaps in memory.
+const loading = new Map<string, { image: HTMLImageElement; ready: Promise<void> }>()
+export function loadScene(url: string, priority: 'high' | 'low' = 'high') {
+  const pending = loading.get(url)
+  if (pending) {
+    if (priority === 'high') pending.image.fetchPriority = priority
+    return pending.ready
+  }
+  const image = new Image()
+  image.fetchPriority = priority
+  image.decoding = 'async'
+  image.src = url
+  const ready = image.decode().finally(() => loading.delete(url))
+  loading.set(url, { image, ready })
+  return ready
+}
 
 // Keep the URLs identical to the CSS backgrounds, including version queries.
 const panelArt: Record<string, string[]> = {
@@ -49,7 +66,6 @@ export function startArtworkWarmup() {
   }
   if (device.connection?.saveData || /2g/.test(device.connection?.effectiveType ?? '')) return
   const queue = [
-    cachedSceneUrl('屋内'),
     ornament('chapter-brocade.webp'),
     ornament('topbar-nacre-cloudwork.webp'),
     ornament('cangxuan-jian.webp'),
@@ -59,17 +75,23 @@ export function startArtworkWarmup() {
     queue.push(...['status-rail-nacre-reference.jpg', 'system-rail-nacre-reference.jpg',
       'system-rail-nacre-continuation.webp'].map(ornament))
   }
-  if ((device.deviceMemory ?? 8) > 2 && device.connection?.effectiveType !== '3g') {
+  const constrained = (device.deviceMemory ?? 8) <= 2 || device.connection?.effectiveType === '3g'
+  const scenes = constrained ? [sceneFiles.屋内] : Object.values(sceneFiles)
+  if (!constrained) {
     queue.push(...Object.values(panelArt).flat().map(ornament))
   }
   let stopped = false
   let scheduled = false
   function schedule() {
-    if (stopped || scheduled || document.hidden || !queue.length) return
+    if (stopped || scheduled || document.hidden || (!queue.length && !scenes.length)) return
     scheduled = true
     const run = async () => {
       if (!stopped && !document.hidden) {
-        await Promise.all(queue.splice(0, 2).map(url => warm(url)))
+        const scene = scenes.shift()
+        await Promise.all([
+          scene && loadScene(scene, 'low').catch(() => undefined),
+          ...queue.splice(0, scene ? 1 : 2).map(url => warm(url)),
+        ])
       }
       scheduled = false
       schedule()

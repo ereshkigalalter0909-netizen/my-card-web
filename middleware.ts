@@ -13,7 +13,12 @@ export default function middleware(request: Request) {
     return next({ headers: { 'Cache-Control': 'public, max-age=31536000, immutable' } })
   }
   const token = request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-zt_session=([^;]+)/)?.[1]
-  if (token && readSession(token, process.env.DISCORD_CLIENT_SECRET?.trim())) {
+  const session = token && readSession(token, process.env.DISCORD_CLIENT_SECRET?.trim())
+  if (session) {
+    if (/^\/assets\/scene-[\w-]+\.webp$/.test(path)) {
+      const ttl = Math.max(0, Math.floor((session.expires - Date.now()) / 1000))
+      return next({ headers: { 'Cache-Control': `private, max-age=${ttl}, immutable`, Vary: 'Cookie' } })
+    }
     // Revalidate gated assets against the current session before reusing them.
     return next({ headers: { 'Cache-Control': 'private, no-cache' } })
   }
