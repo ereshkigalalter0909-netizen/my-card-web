@@ -10,7 +10,7 @@ import type { ChatSession } from './sillytavern/chat'
 import { db } from './sillytavern/database'
 import { LoreReader } from './LoreReader'
 import { exportPreset, importLorebook, importPreset } from './sillytavern/importer'
-import { assembleChatPrompt, loadPromptLibrary, type PromptLibrary } from './sillytavern/library'
+import { prepareChatPrompt, loadPromptLibrary, type PromptLibrary } from './sillytavern/library'
 import { isRecord } from './session'
 
 function download(data: unknown, name: string) {
@@ -92,7 +92,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
   const [library, setLibrary] = useState<PromptLibrary>()
   const [status, setStatus] = useState('')
   const [loading, setLoading] = useState(false)
-  const [preview, setPreview] = useState<ReturnType<typeof assembleChatPrompt>>()
+  const [preview, setPreview] = useState<Awaited<ReturnType<typeof prepareChatPrompt>>>()
   const file = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -229,14 +229,18 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
     {status && <p role="status">{status}</p>}
     <div className="modal-actions">
       <button type="button" id="btn-preview-prompt" disabled={loading || !library}
-        onClick={e => {
+        onClick={async e => {
           const split = new FormData(e.currentTarget.form!).has('split')
-          if (library) setPreview(preview ? undefined : assembleChatPrompt(chat, draft, library, enabled, split))
+          try {
+            if (library) setPreview(preview ? undefined : await prepareChatPrompt(chat, draft, library, enabled, split))
+          } catch { setStatus('世界书脚本执行失败或超时') }
         }}>{preview ? '收起提示词' : '预览提示词'}</button>
       <button id="btn-apply-preset" type="submit" disabled={busy || loading || !library} className="primary">保存并应用</button>
     </div>
     {preview && <div className="preview">
       <strong>触发 {preview.matchedEntries.length} 条 · 提示词共 {preview.promptChars.toLocaleString()} 字符 · 历史预算估算 {preview.historyTokens} / {preview.historyBudget}</strong>
+      <p>{preview.scriptInfo}</p>
+      {preview.scriptErrors.map((e,i)=><p role="status" key={i}>{e}</p>)}
       {preview.contextWarning && <p role="status">{preview.contextWarning}</p>}
       <ol>{preview.messages.map((m, i) => <li key={i}><small>{m.role}</small><p>{m.content}</p></li>)}</ol>
     </div>}

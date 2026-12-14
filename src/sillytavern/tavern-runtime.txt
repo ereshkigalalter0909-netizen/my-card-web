@@ -1,0 +1,100 @@
+// Evaluated only inside a fresh QuickJS context. No host callbacks.
+async function run(job) {
+  const clone = value => JSON.parse(JSON.stringify(value))
+  let vars = { stat_data: clone(job.state), dice: job.dice }
+  const chat = job.history.map(({role, content}, message_id) => ({
+    message_id, message: content, mes: content, is_user: role === 'user', is_system: false
+  }))
+  const path = key => String(key).replace(/\[(\d+)\]/g, '.$1').split('.')
+  function get(obj, key, fallback) {
+    for (const part of path(key)) {
+      if (obj == null || !Object.hasOwn(obj, part)) return fallback
+      obj = obj[part]
+    }
+    return obj === undefined ? fallback : obj
+  }
+  function setvar(key, value) {
+    let dest = vars
+    const parts = path(key)
+    if (parts.some(k => ['__proto__','constructor','prototype'].includes(k))) throw Error('变量路径无效')
+    for (const part of parts.slice(0,-1)) dest = dest[part] ??= {}
+    return dest[parts.at(-1)] = value
+  }
+  function getChatMessages(range) {
+    const match = String(range).match(/^(-?\d+)(?:-(-?\d+))?$/)
+    if (!match) return []
+    const pos = n => +n < 0 ? chat.length + +n : +n
+    return clone(chat.slice(Math.max(0,pos(match[1])),Math.max(0,pos(match[2] ?? match[1])+1)))
+  }
+  const AsyncFunction = Object.getPrototypeOf(async function(){}).constructor
+  function compile(source) {
+    // Legacy world event template repeats a closing block after a commented opener.
+    source = source.replace(/(<%_\s*}\s*}\s*)\/\/ <%_ }\s*}\s*(?=\/\/=)/g, '$1')
+    let js = 'let __out="";\n', cursor = 0
+    const literal = s => { if (s) js += '__out+=' + JSON.stringify(s) + ';\n' }
+    for (const m of source.matchAll(/<%([_#=-]?)([\s\S]*?)([_-]?)%>/g)) {
+      const text = source.slice(cursor,m.index)
+      literal(m[1] === '_' ? text.trimEnd() : text)
+      if (m[1] === '-' || m[1] === '=') js += '__out+=(' + m[2] + '\n)??"";\n'
+      else if (m[1] !== '#') js += m[2] + '\n'
+      cursor = m.index + m[0].length
+      if (m[3]) cursor += source.slice(cursor).match(m[3] === '_' ? /^\s*/ : /^\r?\n?/)[0].length
+    }
+    literal(source.slice(cursor))
+    return js + 'return __out'
+  }
+  const book = new Map(job.book)
+  const active = new Set()
+  let events = [], timers = [], calls = 0
+  const render = async (source, depth) => {
+    if (depth > 8 || ++calls > 512) throw Error('嵌套条目过多')
+    const api = {
+      console:{log(){},warn(){},error(){}}, _: {get}, getChatMessages,
+      SillyTavern: {getContext: () => ({chat:clone(chat)})},
+      getvar: (key,opt) => get(vars,key,get(vars.stat_data,key,opt?.defaults)),
+      setvar, getVariables: () => clone(vars),
+      updateVariablesWith: async fn => { vars = (await fn(vars)) ?? vars },
+      getwi: async (id, name) => {
+        const text = book.get(String(name ?? id).trim()) ?? ''
+        if (text.includes('==UserScript==')) return ''
+        if (!text.includes('<%')) return text
+        if (active.has(text)) return ''
+        active.add(text)
+        try { return await render(text,depth+1) } finally { active.delete(text) }
+      },
+      tavern_events: {CHAT_COMPLETED:'chat_completed'},
+      eventOn: (name,fn) => { if(name === 'chat_completed') events.push(fn) },
+      setTimeout: (fn,ms,...args) => timers.push(() => fn(...args))
+    }
+    const js = job.after && !depth ? source : compile(source)
+    return new AsyncFunction(...Object.keys(api),js)(...Object.values(api))
+  }
+  const outputs = [], errors = []
+  for (const item of job.items) {
+    const saved = clone(vars)
+    events = []; timers = []; calls = 0
+    try {
+      active.clear(); active.add(item.source)
+      const output = await render(item.source,0)
+      if (job.after) {
+        for (const fn of events) await fn()
+        for (let i=0; i<timers.length; i++) {
+          if (i>=64) throw Error('延迟回调过多')
+          await timers[i]()
+        }
+      }
+      vars = clone(vars)
+      outputs.push(job.after ? '' : String(output ?? ''))
+    } catch (err) {
+      vars = saved
+      outputs.push('')
+      errors.push(item.name + ' · ' + String(err).slice(0,100))
+    }
+  }
+  const patch = {}
+  for (const [key,val] of Object.entries(vars)) if (key !== 'dice' && key !== 'stat_data') vars.stat_data[key] = val
+  for (const [key,val] of Object.entries(vars.stat_data)) {
+    if (JSON.stringify(job.state[key]) !== JSON.stringify(val)) patch[key] = val
+  }
+  return {outputs,errors,patch}
+}

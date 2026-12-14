@@ -10,6 +10,7 @@ interface MacroContext {
   variables?: Record<string, unknown>
 }
 export interface AssembleOptions extends MacroContext, Pick<ScanOptions, 'maxDepth' | 'random' | 'activeLorebookIds'> {
+  matches?: ReturnType<typeof scanLorebooks>
   preset: Pick<ChatPreset, 'settings'>
   lorebooks: readonly Lorebook[]
   history: readonly PromptMessage[]
@@ -98,7 +99,7 @@ function estimate(message: PromptMessage) {
   return encoder.encode(message.content).length + 4
 }
 
-export function assemblePrompt(options: AssembleOptions) {
+function prepareContext(options: AssembleOptions) {
   const { preset: { settings }, variables = {}, countTokens = estimate } = options
   const expand = (text: string) => replaceMacros(text, options)
   const size = Number(settings.openai_max_context ?? settings.max_context ?? settings.context_length ?? settings.max_length)
@@ -116,10 +117,21 @@ export function assemblePrompt(options: AssembleOptions) {
   }
   history.reverse()
   const input = expand(options.userInput)
-  const matchedEntries = scanLorebooks(options.lorebooks, input, {
+  const matchedEntries = options.matches ?? scanLorebooks(options.lorebooks, input, {
     history: history.map(message => message.content), expand,
     activeLorebookIds: options.activeLorebookIds, maxDepth: options.maxDepth, random: options.random,
   })
+  return { settings,variables,expand,historyBudget,history,historyTokens,input,matchedEntries,countTokens }
+}
+
+export function matchPromptEntries(options: AssembleOptions) {
+  return prepareContext(options).matchedEntries
+}
+
+export function assemblePrompt(options: AssembleOptions) {
+  const context = prepareContext(options)
+  const { settings,variables,expand,historyBudget,history,input,matchedEntries,countTokens } = context
+  let { historyTokens } = context
   const order = resolveOrder(settings, options.characterId)
   const prompts = new Map(rows(settings.prompts).map(p => [p.identifier, p]))
   const messages: PromptMessage[] = []
@@ -129,6 +141,7 @@ export function assemblePrompt(options: AssembleOptions) {
   const bundled = new Set<PromptMessage>()
   for (const match of matchedEntries) {
     const { entry, score } = match
+    if (!entry.content?.trim()) continue
     const position = entry.position ?? 0
     const message = { role: role(entry.role), content: expand(entry.content!) }
     if (match.bookId === options.budgetBookId && position !== 7) bundled.add(message)

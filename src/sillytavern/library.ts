@@ -1,10 +1,12 @@
+import { runScripts, type ScriptJob } from './tavern'
+import { deepMerge } from './stream-parser'
 import { card, cardBookId, wavePresetId } from '../card/state'
 import type { DifficultyLevel } from '../session'
 import { adjudicate, forDifficulty, renderRule } from '../dice'
 import { db, presetId, presetRow } from './database'
 import type { ChatSession } from './chat'
 import type { ChatPreset, Lorebook } from './importer'
-import { assemblePrompt, type PromptMessage } from './prompt-assembler'
+import { assemblePrompt, matchPromptEntries, type AssembleOptions, type PromptMessage } from './prompt-assembler'
 import type { Presets } from '../session'
 import { publishedWorld } from './published'
 import { memoryPrompt, summaryForNext } from './memory'
@@ -84,7 +86,7 @@ export function sampling(settings: ChatPreset['settings']) {
   }
 }
 
-// Keep Tavern templates as prompt text. Only resolve the built-in dice bindings.
+// The synchronous inspection path can resolve dice bindings without starting a worker.
 export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: Record<string, string> = {}) {
   if (book.id !== cardBookId) return book
   const entries = forDifficulty(book.entries, difficulty).map(entry => {
@@ -95,7 +97,7 @@ export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: R
   return { ...book, entries }
 }
 
-export function assembleChatPrompt(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook, split = false, inventoryMessage?: string, reroll = false) {
+function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook, split = false, inventoryMessage?: string, reroll = false, live = false) {
   const history: PromptMessage[] = []
   for (const { parsed } of chat.messages) {
     if (parsed.action !== null) history.push({ role: 'user', content: parsed.title })
@@ -112,16 +114,60 @@ export function assembleChatPrompt(chat: ChatSession, input: string, library: Pr
       '正文后依次输出以下标签。' + (summary ? '' : '本轮不要输出总结。') +
       '\n<option>每行一个可选行动，给出两到四个</option>\n' + summary +
       '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
-  const result = assemblePrompt({
+  const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
     dicePrompt: roll?.prompt,
     inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
-    lorebooks: library.books.map(book => storyBook(book, difficulty, roll?.fields)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
+    lorebooks: library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
     userName: state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
-    formatPrompt: roll ? '世界书中的酒馆模板按当前变量、最近对话和本轮判定理解，不要复述脚本。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
+    formatPrompt: roll ? '保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
+  }
+  return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings) }
+}
+
+export function assembleChatPrompt(...args: Parameters<typeof optionsFor>) {
+  const {options,...info} = optionsFor(...args)
+  return { ...assemblePrompt(options), ...info }
+}
+
+export async function prepareChatPrompt(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook,
+    split = false, inventoryMessage?: string, reroll = false, signal?: AbortSignal) {
+  const {options,...info} = optionsFor(chat,input,library,enabled,split,inventoryMessage,reroll,true)
+  const matches = matchPromptEntries(options)
+  const job: ScriptJob = {
+    items: [], book: [], dice: info.roll?.dice ?? {}, after: false,
+    state: chat.variables.cardData ?? options.variables ?? {},
+    history: [...options.history, {role:'user',content:input}],
+  }
+  const events: ScriptJob['items'] = []
+  const indices: number[] = []
+  matches.forEach(({bookId,entry},index) => {
+    if (bookId !== cardBookId) return
+    const source = entry.content ?? ''
+    const item = {source,name:String(entry.comment || entry.uid)}
+    if (source.includes('==UserScript==')) events.push(item)
+    else if (source.includes('<%')) { indices.push(index); job.items.push(item); return }
+    else return
+    matches[index] = {...matches[index],entry:{...entry,content:''}}
   })
-  return { ...result, roll, summary, presetName: preset.name, sampling: sampling(preset.settings) }
+  if (indices.length || events.length) {
+    for (const e of options.lorebooks.find(b=>b.id === cardBookId)?.entries ?? []) {
+      if (e.comment && e.content) job.book.push([String(e.comment).trim(),e.content])
+    }
+  }
+  const pre = await runScripts(job,signal)
+  indices.forEach((index,i) => {
+    const match = matches[index]
+    matches[index] = {...match,entry:{...match.entry,content:pre.outputs[i]}}
+  })
+  const result = assemblePrompt({...options,matches,
+    variables:deepMerge(options.variables ?? {},pre.patch)})
+  return { ...result, ...info, scriptPatch:pre.patch, scriptErrors:pre.errors,
+    scriptInfo: '模板 ' + indices.length + ' 条 · 回复后脚本 ' + events.length + ' 条',
+    complete: (state: ScriptJob['state'], content: string) => runScripts({...job,after:true,items:events,state,
+      history:[...job.history,{role:'assistant',content}]},signal),
+  }
 }

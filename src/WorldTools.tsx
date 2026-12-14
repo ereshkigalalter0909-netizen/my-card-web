@@ -3,7 +3,7 @@ import { FlaskConical, ImagePlus } from 'lucide-react'
 import { card, cardBookId, wavePresetId } from './card/state'
 import { difficulties, type DifficultyLevel } from './session'
 import { createCardChat } from './sillytavern/chat'
-import { assembleChatPrompt } from './sillytavern/library'
+import { prepareChatPrompt } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
 import rawPreset from './card/preset.json?raw'
 
@@ -22,7 +22,7 @@ export function TriggerFields({ row, patch }: Props) {
   return <>
     {difficulty ? <p className="we-warning">该条目按开局难度自动启用。修改标题前缀会影响匹配。</p> :
       /<%|<script|==UserScript==|<UpdateVariable>|\{\{(?:setvar|setglobalvar|getvar)::/i.test(row.content) &&
-      <p>命中后随提示词发送。酒馆脚本作为文本传递，不在浏览器中执行。</p>}
+      <p>内置世界书模板在发送前隔离执行，回复完成事件在生成成功后运行。测试预览不会写入存档。</p>}
     <div className="we-pair">
       <label>触发方式<select value={row.constant ? 'always' : 'search'} onChange={e => patch({ constant: e.target.value === 'always' })}>
         <option value="search">关键词匹配</option><option value="always">常驻</option>
@@ -74,11 +74,13 @@ export function WorldPreview({ entries, row, select }: { entries: Row[]; row: Ro
   const [opening, setOpening] = useState(0)
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('简单')
   const [input, setInput] = useState(row.key[0] ?? '')
-  const [result, setResult] = useState<{ source: Row[]; prompt: ReturnType<typeof assembleChatPrompt> }>()
+  const [result, setResult] = useState<{ source: Row[]; prompt: Awaited<ReturnType<typeof prepareChatPrompt>> }>()
   const prompt = result?.source === entries ? result.prompt : undefined
-  function run() {
+  const [error,setError] = useState('')
+  async function run() {
+    setError('')
     const chat = createCardChat(opening, difficulty, '听雪客')
-    const prompt = assembleChatPrompt(chat, input, {
+    const prompt = await prepareChatPrompt(chat, input, {
       presets: [preset], activePresetId: wavePresetId, activeLorebookIds: [cardBookId],
       books: [{ ...book, entries }], worldBook: true,
     })
@@ -95,8 +97,11 @@ export function WorldPreview({ entries, row, select }: { entries: Row[]; row: Ro
       </select></label>
     </div>
     <label>模拟输入<textarea value={input} rows={3} onChange={e => { setInput(e.target.value); setResult(undefined) }} /></label>
-    <button className="we-gold" onClick={run}><FlaskConical size={16}/>测试触发</button>
+    <button className="we-gold" onClick={()=>run().catch(()=>{setResult(undefined); setError('脚本执行失败或超时')})}><FlaskConical size={16}/>测试触发</button>
+    {error && <p role="alert">{error}</p>}
     {prompt && <>
+      <p>{prompt.scriptInfo}</p>
+      {prompt.scriptErrors.map((e,i)=><p className="we-warning" key={i}>{e}</p>)}
       <strong>触发 {prompt.matchedEntries.length} 条 · 当前条目{prompt.matchedEntries.some(m => m.entry.uid === row.uid) ? '已命中' : '未命中'} · 提示词共 {prompt.promptChars.toLocaleString()} 字符</strong>
       {prompt.contextWarning && <p className="we-warning">{prompt.contextWarning}</p>}
       <details><summary>查看完整提示词</summary>{prompt.messages.map((m,i) => <details key={i}>

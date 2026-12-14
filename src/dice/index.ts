@@ -51,7 +51,7 @@ export function adjudicate(difficulty: DifficultyLevel, input: string, data: Rec
     userRealm: String(player?.修为境界 ?? '凡人'), userHp: String(player?.生命 ?? 100), userMp: String(player?.灵力 ?? 100),
     presentStr: names.join('、') || '无（空场/暗处窥伺）', exemptReason: roll.exemptReason ?? '',
   }
-  return { prompt, label, fields, value: roll.rollResult ?? 0 }
+  return { prompt, label, fields, dice: { ...roll, difficulty: mode, playerTier: tier }, value: roll.rollResult ?? 0 }
 }
 
 // Only interpolate known data. Never execute code from a published Tavern template.

@@ -1,8 +1,10 @@
+import { ScriptError } from '../sillytavern/tavern'
+import { deepMerge } from '../sillytavern/stream-parser'
 import { useEffect, useRef, useState } from 'react'
 import { planBatch } from '../alchemy'
 import { createApiRouter, localApiSettings } from '../sillytavern/api-router'
-import { appendAssistantReply, branchChat, type ChatSession } from '../sillytavern/chat'
-import { assembleChatPrompt, loadPromptLibrary } from '../sillytavern/library'
+import { appendAssistantReply, previewVariables, branchChat, type ChatSession } from '../sillytavern/chat'
+import { prepareChatPrompt, loadPromptLibrary } from '../sillytavern/library'
 import { useStreamParser } from './useStreamParser'
 
 export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, notice: string, branch: boolean) => Promise<void>, notify: (message: string) => void) {
@@ -27,15 +29,22 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
     try {
       const library = await loadPromptLibrary()
       signal.throwIfAborted()
-      const prompt = assembleChatPrompt(base, input, library, library.worldBook, api.secondary?.enabled, batch?.message, replace)
+      const prompt = await prepareChatPrompt(base, input, library, library.worldBook, api.secondary?.enabled, batch?.message, replace, signal)
+      signal.throwIfAborted()
       const router = createApiRouter(api, { sampling: prompt.sampling, parser: session.parser })
       const reply = await router.generate(prompt.messages, signal, session.progress, prompt.summary)
       await session.finish(reply)
       signal.throwIfAborted()
+      const combined = deepMerge(prompt.scriptPatch,reply.patch)
+      const projected = previewVariables(base,combined,batch?.after)
+      const post = await prompt.complete(projected.cardData ?? {...projected.state},reply.maintext)
+      signal.throwIfAborted()
+      const patch = deepMerge(combined,post.patch)
+      const errors = [...prompt.scriptErrors,...post.errors]
       const before = base.variables.stats
       const promptInfo = prompt.presetName + ' · 世界书触发 ' + prompt.matchedEntries.length + ' 条 · 历史预算估算 ' + prompt.historyTokens + ' / ' + prompt.historyBudget
       const next = appendAssistantReply(base, Math.max(0, previous.id) + 1, reply.raw,
-        { title: input, action, dice: prompt.roll?.value ?? 0, rollLabel: prompt.roll?.label, before, promptInfo }, before, { ...reply, sum: '' }, batch)
+        { title: input, action, dice: prompt.roll?.value ?? 0, rollLabel: prompt.roll?.label, before, promptInfo }, before, { ...reply, patch, sum: '', warnings: [...reply.warnings,...errors.map(e=>'世界书脚本异常 · '+e)] }, batch)
       // Keep editable memory out of persistent world variables.
       if (prompt.summary && reply.sum.trim()) next.messages[next.messages.length - 1].memorySummary = reply.sum.trim()
       const warnings = next.messages.at(-1)?.parsed.warnings ?? []
@@ -45,6 +54,7 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
     } catch (error) {
       const status = error instanceof Error && /^HTTP \d+$/.test(error.message) ? '（' + error.message + '）' : ''
       if (signal.aborted) notify('已停止生成，本轮未保存。')
+      else if (error instanceof ScriptError) notify(error.message)
       else if (error instanceof DOMException && error.name === 'TimeoutError') notify('接口连续 10 分钟没有返回数据，本轮未保存。')
       else notify('请求失败或响应中断' + status + '，本轮未保存。')
     } finally {
