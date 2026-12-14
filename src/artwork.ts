@@ -1,4 +1,4 @@
-import { sceneUrl } from './scene-files'
+import { cachedSceneUrl } from './scene-files'
 
 // Keep the URLs identical to the CSS backgrounds, including version queries.
 const panelArt: Record<string, string[]> = {
@@ -49,7 +49,7 @@ export function startArtworkWarmup() {
   }
   if (device.connection?.saveData || /2g/.test(device.connection?.effectiveType ?? '')) return
   const queue = [
-    sceneUrl('屋内'),
+    cachedSceneUrl('屋内'),
     ornament('chapter-brocade.webp'),
     ornament('topbar-nacre-cloudwork.webp'),
     ornament('cangxuan-jian.webp'),

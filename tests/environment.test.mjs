@@ -8,7 +8,7 @@ test('UID 210 selects a single committed environment from narration and opening 
   t.after(()=>server.close())
   const load=name=>server.ssrLoadModule('/src/'+name+'.ts')
   const {scenePatch,restoreScenes,validScene}=await load('environment')
-  const {sceneFiles,sceneUrl,sceneFallback}=await load('scene-files')
+  const {sceneFiles,sceneUrl,cachedSceneUrl}=await load('scene-files')
   const {cardBookId,card}=await load('card/state')
   const {createCardChat}=await load('sillytavern/chat')
   const {initializeScene,prepareChatPrompt}=await load('sillytavern/library')
@@ -17,9 +17,9 @@ test('UID 210 selects a single committed environment from narration and opening 
     presets:[{id:'test',settings:{}}],activePresetId:'test'}
   assert.equal(new Set(Object.values(sceneFiles)).size,12)
   for(const [scene,file] of Object.entries(sceneFiles)){
-    assert.match(file,/^[a-z0-9]+\.webp$/)
+    assert.match(file,/^[a-z0-9]+\.(webp|png)$/)
     assert.equal(sceneUrl(scene),'https://files.catbox.moe/'+file)
-    assert.equal(sceneFallback(scene),'/scenes/catbox/'+file)
+    assert.equal(cachedSceneUrl(scene),'/scenes/catbox/'+file.split('.')[0]+'.webp')
   }
   for(const [i,story] of card.stories.entries()){
     const start=await initializeScene(createCardChat(i,'简单','测试'),library)
