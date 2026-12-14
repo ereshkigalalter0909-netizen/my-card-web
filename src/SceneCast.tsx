@@ -27,6 +27,13 @@ function CastImage({ name, src, thumbnail = false }: { name: string; src?: strin
     referrerPolicy="no-referrer" onError={() => setFailed(src)} />
 }
 
+export function CharacterPortrait({ name, opening }: { name: string; opening: number }) {
+  const portraits = usePublishedPortraits()
+  const [saved] = useState(() => readPortrait(portraitKey(opening, name)))
+  const src = saved ?? portraits.get(name.trim()) ?? linkedPortraits.get(name.trim())
+  return <CastImage name={name} src={src} />
+}
+
 function CastFace({ name, storageKey, selectedImage, fallback }: {
   name: string; storageKey: string; selectedImage?: string | null; fallback?: string
 }) {

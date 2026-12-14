@@ -4,7 +4,7 @@
 .portrait-frame {
   position: relative;
   width: 100%;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: var(--portrait-ratio);
   padding: 0 0 15px;
   border: 1px solid #d5be7760;
   border-radius: 2px;
@@ -60,8 +60,8 @@
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 3 / 4;
-  width: min(100%, 41dvh, 300px);
+  aspect-ratio: var(--portrait-ratio);
+  width: min(100%, 37dvh, 300px);
   margin: auto;
   background: #161318;
   outline: 1px solid #c1a16a;

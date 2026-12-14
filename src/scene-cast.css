@@ -15,7 +15,7 @@
   }
 }
 .cast-sheet {
-  width: min(86cqw, 53cqh, 440px);
+  width: min(86cqw, 48cqh, calc(63cqh - 86px), 440px);
   display: grid;
   gap: clamp(7px, 1.6cqh, 16px);
   color: #e8d1a0;
@@ -72,7 +72,7 @@
   overflow: hidden;
   flex: none;
   height: clamp(36px, 8cqh, 76px);
-  aspect-ratio: 4 / 5;
+  aspect-ratio: var(--portrait-ratio);
   padding: 0;
   border: 1px solid #a58955;
   border-radius: 2px;
@@ -94,7 +94,9 @@
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 538 / 625;
+  aspect-ratio: var(--portrait-ratio);
+  width: 100%;
+  min-width: 0;
   border: 1px solid #d2b47570;
   background: #0e1014a3;
 }
@@ -164,6 +166,7 @@
 .cast-caption svg { grid-area: 1 / 2 / 3 / 3; }
 .cast-caption:hover { color: #ffe1a3; }
 @container cast (height < 420px) {
+  .cast-sheet { width: min(86cqw, calc(68cqh - 78px)); }
   .cast-roster { display: flex; align-items: center; padding-block: 4px; gap: 6px; }
   .cast-roster h3 { flex: none; letter-spacing: 0; }
   .cast-roster h3 span, .cast-roster h3::after { display: none; }
@@ -172,6 +175,6 @@
   .cast-caption span:last-of-type { font-size: 11px; }
 }
 @container cast (height < 330px) {
-  .cast-sheet { width: min(86cqw, max(145px, 50cqh)); }
-  .cast-art { aspect-ratio: auto; height: calc(100cqh - 154px); }
+  .cast-sheet { width: min(86cqw, 148px); }
+  .cast-art { width: min(100%, max(60px, calc((100cqh - 154px) * 13 / 19))); margin-inline: auto; }
 }

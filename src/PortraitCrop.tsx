@@ -5,7 +5,7 @@ import { RotateCcw, X, ZoomIn, ZoomOut } from 'lucide-react'
 export type Crop = { x: number; y: number; zoom: number }
 export type PortraitSource = { source: Blob | string; crop?: Crop }
 const center = { x: 0, y: 0, zoom: 1 }
-const width = 360, height = 480
+const width = 364, height = 532
 const clamp = (n: number, limit: number) => Math.min(limit, Math.max(-limit, n))
 
 export function PortraitCrop({ draft, cancel, confirm }: {
@@ -38,7 +38,7 @@ export function PortraitCrop({ draft, cancel, confirm }: {
     }
   }, [draft.source])
 
-  // Preview and JPEG share a 360 × 480 coordinate system, independent of viewport size.
+  // Preview and JPEG share the same 13:19 coordinates, regardless of viewport size.
   const scale = image ? Math.max(width / image.naturalWidth, height / image.naturalHeight) : 1
   const w = image ? image.naturalWidth * scale : width
   const h = image ? image.naturalHeight * scale : height
@@ -50,8 +50,9 @@ export function PortraitCrop({ draft, cancel, confirm }: {
       return { x, y, zoom: z }
     })
   }
-  const left = (width - w*crop.zoom)/2 + crop.x
-  const top = (height - h*crop.zoom)/2 + crop.y
+  // Old 3:4 crops may have offsets outside the new frame.
+  const left = (width - w*crop.zoom)/2 + clamp(crop.x, Math.max(0, (w*crop.zoom - width)/2))
+  const top = (height - h*crop.zoom)/2 + clamp(crop.y, Math.max(0, (h*crop.zoom - height)/2))
   function apply() {
     if (!image) return
     try {

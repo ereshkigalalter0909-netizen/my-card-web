@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@400;500;600;700;800&display=swap');
 
 :root {
+  --portrait-ratio: 13 / 19;
   --lacquer: #5c161b;
   --lacquer-deep: #2a0a0d;
   --teal: #12262b;

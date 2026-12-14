@@ -30,6 +30,9 @@
   overflow: hidden;
 }
 .item-detail-art img { width: 100%; height: 100%; object-fit: contain; min-width: 0; }
+.item-detail-art[data-person="true"] { width: 100%; aspect-ratio: var(--portrait-ratio); }
+.item-detail-art[data-person="true"] img { position: absolute; inset: 0; }
+.item-detail-art[data-person="true"] > span { font-size: 4em; }
 .item-detail-art-empty { display: grid; justify-items: center; gap: 16px; color: #bfa779; }
 .item-detail-art-empty > svg { width: clamp(42px, 7vw, 88px); height: auto; opacity: .73; }
 .item-detail-art-empty span { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; letter-spacing: .13em; }
@@ -53,6 +56,6 @@
 @media (max-width: 680px) {
   .overlay.item-detail-dialog { width: calc(100vw - 20px); max-height: calc(100dvh - 24px); }
   .item-detail { grid-template-columns: minmax(0, 1fr); }
-  .item-detail-art { width: clamp(125px, 41vw, 175px); justify-self: center; }
+  .item-detail .item-detail-art { width: clamp(125px, 41vw, 175px); justify-self: center; }
   .item-detail-dialog .overlay-body { padding: 14px; }
 }
