@@ -23,6 +23,7 @@ import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
 import { SceneBackdrop } from './SceneBackdrop'
 import { MortalAtlas } from './MortalAtlas'
+import { CompanionTabs } from './CompanionTabs'
 import { SceneCast } from './SceneCast'
 import { SystemProfile } from './SystemProfile'
 import { AlchemyRoom } from './AlchemyRoom'
@@ -377,10 +378,11 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
       </nav>
       <section className="system-content" ref={ledgerContent} aria-label={active.name}>
         {active.key === 'hongchen' ? <HongchenLedger state={state} surface={surface} items={items} rows={visibleItems} sortControls={sortControls} onInspect={showDetail} /> : <>
-          <div className="system-heading"><div><span className="eyebrow">{String(panel + 1).padStart(2, '0')} / 07</span><h3>{active.name}</h3><p>{panel === 5 ? shop.已激活系统 + ' · 天命与纪要' : panel === 4 ? state.宗门面板.宗门名称 + ' · 诸天声望 ' + state.宗门面板.诸天声望 : active.subtitle}</p></div><active.icon size={36} strokeWidth={1} /></div>
+          {panel === 3 ? <CompanionTabs insects={insects} onChange={setInsects} subtitle={active.subtitle}
+            beastCount={state.灵兽面板.length} guCount={state.蛊.length} /> :
+            <div className="system-heading"><div><span className="eyebrow">{String(panel + 1).padStart(2, '0')} / 07</span><h3>{active.name}</h3><p>{panel === 5 ? shop.已激活系统 + ' · 天命与纪要' : panel === 4 ? state.宗门面板.宗门名称 + ' · 诸天声望 ' + state.宗门面板.诸天声望 : active.subtitle}</p></div><active.icon size={36} strokeWidth={1} /></div>}
           <div className="ledger-tools">
             {sortControls}
-            {panel === 3 && <div className="ledger-sort" role="group" aria-label="灵兽分区"><button aria-pressed={!insects} onClick={() => setInsects(false)}>灵兽 · {state.灵兽面板.length}</button><button aria-pressed={insects} onClick={() => setInsects(true)}>蛊虫 · {state.蛊.length}</button></div>}
             {panel === 1 && <div className="bag-actions">
               {variables.cardData && <button className="resource-link" id="btn-bag-alchemy" disabled={busy} onClick={() => openSystemPage('alchemy')}><Flame size={16} />炼丹房<ArrowRight size={14} /></button>}
               <label className="filter">物品分类<select id={`select-${surface}-bag`} value={bagFilter} onChange={e => setBagFilter(e.target.value)}>{['全部', '丹药', '草药', '灵药', '材料', '未装备法宝', '红尘杂物'].map(value => <option key={value}>{value}</option>)}</select></label>

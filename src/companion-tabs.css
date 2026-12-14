@@ -1,0 +1,51 @@
+.companion-heading { flex: none; padding: 2px 3px 12px; }
+.companion-heading p { margin: 12px 0 0; color: #c3b1a3; font-size: clamp(12px, 1vw, 16px); }
+.companion-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, clamp(380px, 30vw, 580px));
+  gap: clamp(9px, 1.1vw, 20px);
+}
+.companion-tabs button {
+  --wash: #254342;
+  --edge: #9f875e;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(6px, .85vw, 16px);
+  padding: 0 6px;
+  min-height: clamp(54px, 4.4vw, 78px);
+  color: #f8d899;
+  border: 1px solid var(--edge);
+  border-radius: 2px;
+  background: radial-gradient(ellipse at 45% 110%, #f3bd5e1a, transparent 72%),
+    linear-gradient(110deg, #130f14, var(--wash) 44%, #100e12b3), var(--wash);
+  box-shadow: inset 0 0 0 3px #130b0e88, inset 0 0 0 4px #d3aa6836;
+  transition: border-color .18s, filter .18s;
+}
+.companion-tabs .gu-tab { --wash: #862724; --edge: #d29858; }
+.companion-tabs svg { width: clamp(30px, 2.6vw, 46px); filter: drop-shadow(0 1px 2px #150703); }
+.companion-tabs span { color: #fff2d3; font: 400 clamp(23px, 1.9vw, 36px)/1.2 var(--brush); white-space: nowrap; }
+.companion-tabs small { font: 600 clamp(13px, 1vw, 17px)/1 var(--serif); border-left: 1px solid #c99a576e; padding-left: .7em; }
+.companion-tabs button[aria-pressed="true"] {
+  border-color: #f6d289;
+  box-shadow: inset 0 0 0 3px #130b0e99, inset 0 0 0 4px #debb737a, inset 0 -10px 20px #ffc7641a;
+}
+.companion-tabs button[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  background: #ffdf96;
+  border: 1px solid #5d361e;
+  transform: rotate(45deg);
+  box-shadow: 0 0 7px #e8a95699;
+}
+.companion-tabs button:is(:hover, :focus-visible) { filter: brightness(1.18); border-color: #ffe4a3; }
+@container ledger (width < 340px) {
+  .companion-tabs button { gap: 4px; padding: 0 4px; }
+  .companion-tabs svg { width: 25px; }
+  .companion-tabs small { padding-left: .4em; }
+}
