@@ -1,0 +1,177 @@
+import type { LorebookEntry } from './sillytavern/importer'
+import type { ZhutianGameState } from './gameState'
+import type { Place } from './atlas'
+
+type Source = '在场' | '存档' | '人物志' | '区域关联' | '事件'
+export type Association = { place: Place; source: Source }
+export type AtlasIndex = {
+  byPerson: Map<string, Association[]>
+  landmarks: Map<string, Place>
+}
+
+// Only read quoted data from the known declarations. Opening the atlas must not
+// run a worldbook script, trigger a story event, or write into the save.
+function pairs(text: string, key: string) {
+  const block = text.match(new RegExp('\\b' + key + '\\s*=\\s*\\{([^}]*)\\}'))?.[1] ?? ''
+  const result = new Map<string,string>()
+  for (const [,k,v] of block.matchAll(/['"]([^'"\r\n]+)['"]\s*:\s*['"]([^'"\r\n]+)['"]/g)) result.set(k,v)
+  return result
+}
+function names(text = '') {
+  return [...text.matchAll(/['"]([^'"\r\n]+)['"]/g)].map(m=>m[1])
+}
+
+const alternatives: Record<string,string> = {
+  中州:'中州神陆',东荒:'东荒妖域',南疆西星:'西星山村',大雍:'天启城',北源:'北原',
+  王家:'北原王家',北境主城:'凛极神垣',天家祖宅:'凛极神垣',天家:'凛极神垣',归墟:'归墟魔渊',
+  百花谷:'合欢宗',红尘万丈楼:'合欢宗',大爱盟:'天地一家大爱盟',天庭:'天庭福地',
+  龙门大典:'登仙台',张家:'张家城',绝壁之渊:'西星山村',
+  张家商队:'张家城',万尸葬仙渊:'阴罗宗',万尸渊:'阴罗宗',深渊漩涡:'深渊龙宫',
+  九龙拉棺:'九龙葬仙陵',紫禁城:'天启城',倒悬龙阁:'龙眼据点',白虎圣地:'白虎都城',
+}
+export function landmarksFor(places:Place[]) {
+  const sites=new Map(places.map(p=>[p.name,p]))
+  for (const [alias,name] of Object.entries(alternatives)) {
+    const p=sites.get(name)
+    if(p) sites.set(alias,p)
+  }
+  return sites
+}
+export function findSite(text:string, landmarks:Map<string,Place>, major:boolean) {
+  let found:Place|undefined, length=0
+  for (const [key,p] of landmarks) {
+    if (major===p.major && key.length>length && text.includes(key)) {
+      found=p
+      length=key.length
+    }
+  }
+  return found
+}
+
+export function atlasIndex(places:Place[], entries:LorebookEntry[], state:ZhutianGameState, flags:Record<string,unknown>, leads: {sites:string[];people?:string[]}[]): AtlasIndex {
+  const bodies=new Map(entries.map(e=>[String(e.comment ?? '').trim(),e.content]))
+  const script=(title:string)=>bodies.get(title) ?? ''
+  const events=script('世界事件触发器'), zones=script('区域加载'), cast=script('动态内容控制权')
+  const aliases=pairs(cast,'NAME_ALIAS')
+  const landmarks=landmarksFor(places)
+  const byPerson=new Map<string,Association[]>()
+  const add=(site:string, raw:string, source:Source)=>{
+    const place=landmarks.get(site)
+    const name=aliases.get(raw.trim()) ?? raw.trim()
+    if (!place || !name || name==='无' || name==='四大仙僵' || landmarks.has(name)) return
+    if (source!=='在场' && String(flags[name+'_死亡'])==='true') return
+    const links=byPerson.get(name) ?? []
+    if (links.some(x=>x.place===place || x.source==='在场' || x.source==='存档')) return
+    links.push({place,source})
+    byPerson.set(name,links)
+  }
+
+  // #27 includes sub-locations and actual people in the same dictionary.
+  const titled=pairs(zones,'SPECIAL_TITLE_MAP')
+  const characters=pairs(cast,'CHAR_WI_MAP')
+  const known=new Set([...characters.keys(),'张仇','张重阳'])
+  for(const e of entries) if(e.character) known.add(e.character.trim())
+  for (const [key,target] of titled) {
+    const site=target.replace(/^(凡界|地点)[_-]/,'')
+    const place=landmarks.get(site)
+    if (!place || place.major || landmarks.has(key)) continue
+    if (known.has(key)) continue
+    landmarks.set(key,place)
+  }
+
+  const regional=new Map<string,string>()
+  const w=state.世界定位
+  if (w.当前界域==='凡界') {
+    const parts=[w.当前场景,w.当前区域,w.当前大域]
+    const resolve=(s:string[])=>s.map(part=>findSite(part,landmarks,false)).find(Boolean)
+      ?? s.map(part=>findSite(part,landmarks,true)).find(Boolean)
+    const here=resolve(parts)
+    if(here) for(const person of state.在场人物) add(here.name,person.姓名,'在场')
+    for(const person of w.区域人物) {
+      if (/^(灵界|冥界|魔界|仙界)/.test(person.当前位置)) continue
+      const site=resolve([person.当前位置])
+      if(site) add(site.name,person.姓名,'存档')
+      else if(here) regional.set(aliases.get(person.姓名) ?? person.姓名,here.region)
+    }
+  }
+
+  // Location paths with a character suffix. Two-component paths also name
+  // towns, sects and trials, so do not infer a person just from their format.
+  for (const e of entries) {
+    const path=String(e.comment??'').trim().split(/[-_]/)
+    const title=path.pop() ?? ''
+    const region=path[0]?.split('/')[0]
+    if (!region || !/^(中州|北原|南疆|西漠|东荒|四海|东瀛|凡界|天命神教|神锻天宫)$/.test(region)) continue
+    const site=path.at(-1)
+    if (!site || /试炼|秘境|事件|剧情/.test(title)) continue
+    const target=site==='天剑山' && region==='中州'?'天剑圣地':site
+    if (e.character && !landmarks.get(target)?.major) add(target,e.character,'人物志')
+    else if (path.length>1 || ['天命神教','神锻天宫'].includes(target)) {
+      for (const n of title.split('/')[0].split('、')) add(target,n,'人物志')
+    }
+  }
+
+  // #62 holds the actual regional cast bindings, including short-title NPCs.
+  // Each record contains literal arrays. Never interpret arbitrary expressions.
+  const zoneTable=cast.match(/\bzoneToChars\s*=\s*\[([\s\S]*?)\]\s*;/)?.[1] ?? ''
+  for (const [row] of zoneTable.matchAll(/\{[^{}]*\}/g)) {
+    if (/lingOnly["']?\s*:\s*true/.test(row)) continue
+    const sect=row.match(/\bsect['"]?\s*:\s*['"]([^'"]+)['"]/)?.[1] ?? ''
+    if (/^(灵界|冥界|魔界|仙界)/.test(sect)) continue
+    const patterns=names(row.match(/\bpattern['"]?\s*:\s*\[([^\]]+)\]/)?.[1])
+    const people=names(row.match(/\bchars['"]?\s*:\s*\[([^\]]+)\]/)?.[1])
+    const sites=patterns.filter(p=>landmarks.has(p))
+    if (!sites.length && landmarks.has(sect) && !landmarks.get(sect)?.major) sites.push(sect)
+    for (const site of sites) for (const name of people) add(site,name,'区域关联')
+  }
+  for(const [key,target] of titled) {
+    if (known.has(key)) add(target.replace(/^(凡界|地点)[_-]/,''),key,'区域关联')
+  }
+  for (const [sect,name] of pairs(events,'RECRUIT_MAP')) add(sect,name,'区域关联')
+  for (const name of names(events.match(/\bALL_REPS\s*=\s*\[([^\]]+)\]/)?.[1])) add('登仙台',name,'事件')
+  const competitors=pairs(events,'TOURNAMENT_CHAR_MAP')
+  for(const [name,path] of competitors) {
+    add('中州论道台',name,'事件')
+    const site=path.split('-').at(-2)
+    if(site) add(site,name,'事件')
+  }
+  for (const name of names(events.match(/\btournamentChars\s*=\s*\[([^\]]+)\]/)?.[1])) add('中州论道台',name,'事件')
+
+  // Explicit named groups in location profiles, outside the NPC loader.
+  const groups:[string,string,string[]][]=[
+    ['中州-天剑山-苏媚儿','合欢宗',['苏媚儿']],
+    ['南疆-古月阴荒','西星山村',['古月阴荒']],
+    ['北原-薇薇','南疆',['薇薇']], ['北原-薇薇','中州神陆',['薇薇']],
+    ['阴罗宗、四大仙僵、将臣、赢勾、旱魃、后卿','阴罗宗',['将臣','赢勾','旱魃','后卿']],
+    ['明皓仙子、毓秀仙子、丰雅仙子、三相星影','天庭福地',['明皓仙子','毓秀仙子','丰雅仙子']],
+    ['天地一家大爱盟','天地一家大爱盟',['古月阴荒','胡天语','吴子胥','武庸','梦求真']],
+    ['北原-雪明城','雪明城',['天蝶']], ['北原-冽风关','冽风关',['天宁']],
+    ['北原-素华剑宗','素华剑宗',['陆虚舟','裴清婉']],
+    ['西漠-鎏沙梵天城','鎏沙梵天城',['昙鸾菩萨','敦煌王','妙成天']],
+    ['西漠-烬漠城','烬漠城',['穆罕木德·阿兹尔','石苍','骆长风']],
+    ['清和仙都','清和仙都',['上官晦月','青凝','云清','苍木']],
+    ['东荒-天澜城','天澜城',['云沧澜','吕婉']],
+    ['东荒-灵淼城','灵淼城',['敖戬','凌沧海']],
+    ['东荒-青梧城','青梧城',['冷月如','苏玄舟']],
+    ['东荒-安和城','安和城',['水千柔']],
+  ]
+  for (const [title,site,people] of groups) {
+    const body=script(title)
+    for (const name of people) if(body.includes(name)) add(site,name,'区域关联')
+  }
+  // A short title may give only the domain. Keep it there unless there is a finer link.
+  for (const [name,title] of characters) {
+    if(byPerson.has(aliases.get(name) ?? name)) continue
+    const [domain,location]=title.split('-')
+    if(landmarks.get(domain)?.kind==='R') add(landmarks.has(location)?location:domain,name,'区域关联')
+  }
+  for (const lead of leads) for (const site of lead.sites) {
+    for (const name of lead.people ?? []) add(site,name,'事件')
+  }
+  // A name-only save entry is evidence for the region, not a reason to lose
+  // more precise worldbook associations or pin someone to the player's scene.
+  for(const [name,region] of regional) {
+    if (!byPerson.get(name)?.some(link=>link.place.region===region)) add(region,name,'存档')
+  }
+  return {byPerson,landmarks}
+}

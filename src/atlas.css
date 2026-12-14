@@ -12,7 +12,7 @@
   border: 1px solid #cfa459b3; outline: 2px solid #e7bb6938; outline-offset: 3px;
   box-shadow: 0 0 0 12px #1a1009bc, inset 0 0 75px #150c07ad;
 }
-.atlas-land { position:absolute; inset:0 auto auto 0; background: url(/ornaments/atlas-realms.webp) center / 100% 100%; pointer-events:none; will-change:transform }
+.atlas-land { position:absolute; inset:0 auto auto 0; background: url(/ornaments/atlas-realms.webp?v=2) center / 100% 100%; pointer-events:none; will-change:transform }
 .atlas-mist {
   position:absolute; inset:-12%; pointer-events:none;
   background: radial-gradient(ellipse 28% 6% at 12% 27%, #fff1c240, transparent),
@@ -24,7 +24,7 @@
   position:absolute; translate:-50% -50%; pointer-events:auto; white-space:nowrap;
   padding:3px 10px 4px; font:600 14px/1.4 var(--serif); letter-spacing:.05em;
   background:linear-gradient(90deg,transparent,#211509df 12% 88%,transparent);
-  color:#ffedc0; text-shadow:0 1px 3px #150d04; filter:drop-shadow(0 2px 2px #26100055)
+  color:#ffedc0; text-shadow:0 1px 3px #150d04; box-shadow:0 1px 4px #2610004a
 }
 .atlas-label::before { content:''; display:inline-block; width:6px; height:6px; transform:rotate(45deg); margin:0 7px 2px 0; background:#eccb86; border:1px solid #ffe7b6; box-shadow:0 0 0 2px #813623 }
 .mortal-atlas .atlas-label[data-major=true] {
@@ -74,16 +74,14 @@
 
 .atlas-layers { position:absolute;inset:0;width:100%;height:100% }
 
-.mortal-atlas[open] {background:linear-gradient(#170f09bf,#170f09c9), url(/ornaments/atlas-realms.webp) center / cover}
+.mortal-atlas[open] {background:linear-gradient(#170f09bf,#170f09c9), url(/ornaments/atlas-realms.webp?v=2) center / cover}
 .atlas-board {backdrop-filter:blur(15px)}
 .atlas-land {box-shadow:0 0 0 2px #d2a764,0 8px 40px #0c0703}
 .atlas-board:focus-visible {outline:2px solid #ffd68a;outline-offset:-8px}
 
-.atlas-land::before {
-  content:''; position:absolute; inset:0; background:url(/ornaments/atlas-detail.webp) center / 100% 100%;
-  opacity:0;transition:opacity .35s ease-in-out;
-}
-.atlas-land[data-detail=true]::before {opacity:1}
+.atlas-plate { position:absolute; inset:0; width:100%; height:100%; max-width:none; opacity:0; transition:opacity .32s ease-in-out }
+.atlas-preview { background:url(/ornaments/atlas-detail.webp?v=2) center / 100% 100% }
+.atlas-plate[data-show=true] {opacity:1}
 .atlas-land[data-detail=false] .atlas-layers {opacity:0}
 .atlas-layers {transition:opacity .35s}
 .mortal-atlas .atlas-land[data-detail=false] .atlas-label {
@@ -96,4 +94,40 @@
 @media(max-width:650px){
   .mortal-atlas .atlas-land[data-detail=false] .atlas-label {font-size:16px;padding-inline:4px;letter-spacing:0}
 }
-@media(prefers-reduced-motion:reduce){.atlas-land::before,.atlas-layers{transition:none}}
+@media(prefers-reduced-motion:reduce){.atlas-plate,.atlas-layers{transition:none}}
+.atlas-head select+button {border-left:1px solid #bd93585c;gap:5px;padding:0 10px}
+.atlas-head button[aria-expanded=true] {color:#ffd48b;background:#bc904229}
+.atlas-finder {
+  position:absolute;top:77px;left:24px;width:min(286px,calc(100vw - 40px));
+  border:1px solid #b6975f;background:linear-gradient(115deg,#291811fa,#121715fc);
+  box-shadow:0 8px 24px #15070475;padding:12px;display:flex;flex-direction:column;
+  max-height:min(480px,calc(100dvh - 160px));font:500 14px/1.6 var(--serif);
+}
+.atlas-finder input {font:inherit;padding:6px 10px;background:#130e0b;color:#ffedc0;border:1px solid #bd93587c}
+.atlas-finder>div {overflow:auto;overscroll-behavior:contain;margin-top:6px}
+.atlas-finder>div>div {border-bottom:1px solid #b3945c38;padding:6px 3px}
+.atlas-finder b,.atlas-who strong {color:#ffda91}
+.atlas-finder button {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;text-align:left;padding:2px 7px}
+.atlas-finder button:hover {background:#cba35027}
+.atlas-finder small {color:#cda56e}
+.atlas-card .atlas-who {display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;margin:8px 0}
+.atlas-faces {max-height:175px;overflow:auto;padding:3px}
+.atlas-faces button {flex-shrink:0}
+@media(max-width:650px){
+  .atlas-head {max-width:calc(100% - 36px)}
+  .atlas-head button {white-space:nowrap;padding-inline:8px}
+  .atlas-head select {min-width:0}
+  .atlas-finder {left:18px}
+  .atlas-faces {max-height:114px}
+  .atlas-card {padding:12px 14px}
+  .atlas-card h3 {margin:8px 0 3px;padding-top:5px}
+  .atlas-card h2 {margin:0}
+  .atlas-card p {margin:4px 0}
+  .atlas-card .atlas-who {margin:5px 0}
+}
+@media(min-width:651px),(max-height:480px) {
+  .atlas-card[data-flip=true] {right:auto;left:24px}
+}
+@media(max-width:650px) and (min-height:481px) {
+  .atlas-card[data-flip=true] {bottom:auto;top:80px}
+}

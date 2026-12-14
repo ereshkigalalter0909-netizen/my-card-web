@@ -1,3 +1,4 @@
+import { atlasIndex, findSite, landmarksFor, type Association } from './atlas-lore.ts'
 import data from './atlas-places.json' with { type: 'json' }
 import type { ZhutianGameState } from './gameState'
 import type { LorebookEntry } from './sillytavern/importer'
@@ -5,22 +6,21 @@ import type { LorebookEntry } from './sillytavern/importer'
 export const places = (data as [string,string,string,number,number,string][]).map(([region,kind,name,x,y,description]) =>
   ({region,kind,name,x,y,description, major: kind === 'R' || kind === 'S'}))
 export type Place = typeof places[number]
-const aliases: Record<string,string> = { 中州神陆:'中州', 东荒妖域:'东荒', 西星山村:'南疆西星' }
-function mentions(text: string, p: Place) {
-  return text.includes(p.name) || !!aliases[p.name] && text.includes(aliases[p.name])
-}
-export function locate(state: ZhutianGameState) {
+
+const standardLandmarks=landmarksFor(places)
+export function locate(state: ZhutianGameState, landmarks=standardLandmarks) {
   const w = state.世界定位
   if (w.当前界域 !== '凡界') return
-  const parts = [w.当前场景,w.当前区域,w.当前大域]
-  for (const major of [false,true]) for (const part of parts) {
-    const match = places.find(p => p.major === major && mentions(part,p))
+  for (const major of [false,true]) for (const part of [w.当前场景,w.当前区域,w.当前大域]) {
+    const match = findSite(part,landmarks,major)
     if (match) return match
   }
 }
 
 type Lead = {uid:number; sites:string[]; title:string; hint:string; flag?:string; people?:string[]}
 const leads: Lead[] = [
+  {uid:18, sites:['登仙台'],title:'龙门之跃',hint:'结成金丹之后，前往登仙台参加招新大典，听取各宗门的邀请，决定归属。'},
+  {uid:267, sites:['凛极神垣','阴罗宗'],title:'天家血仇',people:['天婵变'],hint:'拜访北境主城的天婵变，调查阴罗宗四大仙僵与天家旧案。'},
   {uid:263, sites:['九龙葬仙陵','东明皇朝'],title:'九龙葬仙陵',people:['古月阴荒'],hint:'循东明皇朝地底的线索入陵，探清血河与九龙大阵的关系。'},
   {uid:264, sites:['碧血洞','十万大山'],title:'碧血洞',people:['古月阴荒'],hint:'与古月阴荒深入十万大山，寻找藏于桃源的衣冠冢。'},
   {uid:265, sites:['荡魔谷'],title:'荡魔谷',people:['古月阴荒'],hint:'趁百年之期入谷，查验镇魔阵眼，提防封印下的异动。'},
@@ -30,46 +30,47 @@ const leads: Lead[] = [
   {uid:18, sites:['神锻天宫'],title:'神锻逼婚',people:['林微月','罗元'],hint:'万仙大会落幕后，林微月以灵蚕传来血书。距神锻天宫大婚只余七日。'},
   {uid:230, sites:['常夜幕府','鸣神风暴'],title:'雷海孤岛的叹息',people:['月咏'],flag:'东瀛_专属事件状态',hint:'在东瀛遇见月咏，探明鸣神风暴的根源，寻找解除海岛封锁的办法。'},
 ]
-export function atlasDetails(place: Place, state: ZhutianGameState, entries: LorebookEntry[], flags: Record<string,unknown>) {
-  const here = locate(state)
-  const nearby = (p: Place) => p === place || place.kind === 'R' && place.name === p.region
+
+export function indexAtlas(state:ZhutianGameState, entries:LorebookEntry[], flags:Record<string,unknown>) {
+  const sect=state.用户面板.所属势力
+  const rules=[...leads]
+  const home=sect && findSite(sect,standardLandmarks,false)
+  if (home) rules.push({uid:18,sites:[home.name],title:'真传序列夺位战',flag:'event_yuanying_comp_state',hint:'初入元婴，宗门演武钟响。参加真传序列大比，争夺核心洞府与神通传承。'})
+  const active=rules.filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.title)))
+  return {...atlasIndex(places,entries,state,flags,active),active}
+}
+
+export function atlasDetails(place: Place, state: ZhutianGameState, entries: LorebookEntry[], flags: Record<string,unknown>, index=indexAtlas(state,entries,flags)) {
+  const {landmarks,byPerson,active}=index
+  const here = locate(state,landmarks)
+  const nearby = (p: Place) => p === place || (place.kind === 'R' && place.name === p.region)
+    || (place.kind==='S' && p.region==='四海' && p.name.startsWith(place.name))
   const sites = places.filter(nearby)
-  const matches = (text: string) => sites.some(p => mentions(text,p))
-  const people = new Set<string>()
+  const matches = (text: string) => sites.some(p=>text.includes(p.name)) ||
+    [...landmarks].some(([key,p])=>nearby(p) && text.includes(key))
+  const linked=(lead:Lead)=>sites.some(p=>lead.sites.includes(p.name))
+  const people = new Map<string,Association>()
+  for (const [name,links] of byPerson) {
+    const match=links.find(link=>nearby(link.place))
+    if(match) people.set(name,match)
+  }
   const tasks = new Map<string,{status:string; hint:string}>()
-  const w = state.世界定位
-  if (here && nearby(here)) {
-    state.在场人物.forEach(person => people.add(person.姓名))
-    if (w.当前事件 && !['无','暂无'].includes(w.当前事件)) tasks.set(w.当前事件,{status:'当前事件',hint:w.当前场景 + ' · ' + w.当前区域})
+  const w=state.世界定位
+  if (here && nearby(here) && w.当前事件 && !['无','暂无'].includes(w.当前事件)) {
+    tasks.set(w.当前事件,{status:'当前事件',hint:w.当前场景 + ' · ' + w.当前区域})
   }
-  if (w.当前界域 === '凡界') for (const person of w.区域人物) {
-    if (matches(person.当前位置) || (place.kind === 'R' && here && nearby(here))) people.add(person.姓名)
-  }
-  // Worldbook title paths are location associations, not proof of physical presence.
-  for (const entry of entries) {
-    const path = String(entry.comment ?? '').split(/[-_]/)
-    if (!/^(中州|北原|南疆|西漠|东荒|四海|东瀛|凡界|天命神教)/.test(path[0])) continue
-    const last = path.pop()?.split('/')[0]
-    const court = path.includes('大雍') && sites.some(p=>p.name==='天启城')
-    if (!last || !(matches(path.join('-')) || court)) continue
-    const person = entry.character || (path.length >= 2 || path[0] === '天命神教' ? last : '')
-    if (person && !/试炼|秘境|事件|剧情/.test(person) && !places.some(p=>p.name===person)) people.add(person)
-  }
-  if (sites.some(p=>p.name==='西星山村') && entries.some(e=>e.comment==='南疆-古月阴荒')) people.add('古月阴荒')
   const quests = [...state.剧情标记.天命主线,...state.剧情标记.红尘支线]
-  const sect = state.用户面板.所属势力
-  const rules = [...leads]
-  if (sect && matches(sect)) rules.push({uid:18,sites:[place.name],title:'真传序列夺位战',flag:'event_yuanying_comp_state',hint:'初入元婴，宗门演武钟响。参加真传序列大比，争夺核心洞府与神通传承。'})
-  for (const lead of rules) {
-    if (!lead.sites.some(matches) || !entries.some(e=>Number(e.uid)===lead.uid && e.content?.includes(lead.title))) continue
-    lead.people?.forEach(name => people.add(name))
+  for (const lead of active) {
+    if (!linked(lead)) continue
     const phase = lead.flag ? Number(flags[lead.flag]) : 0
-    if (!quests.some(q=>q.标题.includes(lead.title))) tasks.set(lead.title,{status:phase===2?'已完成':phase===1?'进行中':'线索',hint:lead.hint})
+    if (!quests.some(q=>q.标题.includes(lead.title)) && !tasks.has(lead.title)) {
+      tasks.set(lead.title,{status:phase===2?'已完成':phase===1?'进行中':'线索',hint:lead.hint})
+    }
   }
   for (const q of quests) {
-    if (matches(q.标题 + ' ' + q.提示) || rules.some(r=>r.sites.some(matches) && q.标题.includes(r.title))) {
+    if (matches(q.标题 + ' ' + q.提示) || active.some(r=>linked(r) && q.标题.includes(r.title))) {
       tasks.set(q.标题,{status:q.状态,hint:q.提示 || q.奖励 || '暂无更多描述'})
     }
   }
-  return { people:[...people], tasks:[...tasks] }
+  return { people:[...people.keys()], associations:people, tasks:[...tasks] }
 }

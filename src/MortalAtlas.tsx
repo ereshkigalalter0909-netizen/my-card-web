@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowLeft, Crosshair, Maximize, Minus, Plus, X } from 'lucide-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, Crosshair, Maximize, Minus, Plus, Search, X } from 'lucide-react'
 import { CharacterPortrait } from './SceneCast'
 import type { ZhutianGameState } from './gameState'
 import { activeBook } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
-import { atlasDetails, locate, places, type Place } from './atlas'
+import { atlasDetails, indexAtlas, locate, places, type Place } from './atlas'
 import './atlas.css'
 
 const W=1672, H=941
@@ -23,7 +23,11 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   const [entries,setEntries] = useState<LorebookEntry[]>()
   const [error,setError] = useState(false)
   const [selected,select] = useState<Place>()
-  const here = locate(state)
+  const [finding,setFinding]=useState(false)
+  const [person,setPerson]=useState('')
+  const index=useMemo(()=>indexAtlas(state,entries??[],flags),[state,entries,flags])
+  const here = locate(state,index.landmarks)
+  const info=useMemo(()=>selected && atlasDetails(selected,state,entries??[],flags,index),[selected,state,entries,flags,index])
   const [size,resize] = useState({w:0,h:0})
   const [camera,setCamera] = useState({...center,zoom:0})
   const pointers = useRef(new Map<number,Point>())
@@ -31,8 +35,8 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   const {w,h}=size
   const fit = Math.min(w/W,h/H)
   const threshold = Math.max(.72,fit*1.4)
-  const near = Math.max(1.93,fit*2.25)
-  const limit = Math.max(3.6,fit*3)
+  const near = Math.max(2.05,Math.min(4480/W,fit*2.25),threshold*1.18)
+  const limit = Math.max(3.6,fit*2.3)
   function view(current: typeof camera) {
     const scale = clamp(current.zoom || fit,fit,limit)
     function offset(position:number,length:number,extent:number) {
@@ -42,6 +46,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     return {scale,left:offset(current.x,w,W),top:offset(current.y,h,H)}
   }
   const {scale,left,top} = view(camera)
+  const cardSide=selected && (w>650 || h<=480 ? selected.x*scale+left>w-325 : selected.y*scale+top>h*.48)
   const detail = scale >= threshold
   if (!detail && selected && !selected.major) select(undefined)
   function move(from:Point,to:Point,factor:number) {
@@ -59,7 +64,9 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     const mid={x:w/2,y:h/2}
     move(mid,mid,factor)
   }
-  function focus(p:Place) {
+  function focus(p:Place,who='') {
+    setFinding(false)
+    setPerson(who)
     select(p)
     const zoom=Math.max(scale,near)
     setCamera({x:p.x+(w>650?110:0)/zoom,y:p.y+(w<=650?100:0)/zoom,zoom})
@@ -101,7 +108,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     visible.push(p)
   }
   return <dialog ref={modal} className="mortal-atlas" aria-label="凡界舆图"
-    onCancel={e=>{e.preventDefault();if(selected)select(undefined);else onClose()}}>
+    onCancel={e=>{e.preventDefault();if(finding)setFinding(false);else if(selected)select(undefined);else onClose()}}>
     <div className="atlas-board" ref={board} tabIndex={0} aria-label="拖动舆图，滚轮或双指缩放"
       onKeyDown={e=>{
         const delta:Record<string,number[]>={ArrowLeft:[-100,0],ArrowRight:[100,0],ArrowUp:[0,-100],ArrowDown:[0,100]}
@@ -110,6 +117,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       }}
       onPointerDown={e=>{
         if(e.button!==0)return
+        if(finding)setFinding(false)
         if(!points.size)dragged.current=false
         points.set(e.pointerId,{x:e.clientX,y:e.clientY})
         if(points.size>1)dragged.current=true
@@ -128,7 +136,8 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       onPointerUp={e=>points.delete(e.pointerId)} onPointerCancel={e=>points.delete(e.pointerId)}
       onClickCapture={e=>{if(e.detail && dragged.current)e.stopPropagation()}}
       onClick={e=>{if(e.target===e.currentTarget)select(undefined)}}>
-      <div className="atlas-land" data-detail={detail} style={{width:W*scale,height:H*scale,transform:'translate3d('+left+'px,'+top+'px,0)'}}>
+      <div className="atlas-land" data-detail={detail} style={{width:W*scale,height:H*scale,transform:'translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)'}}>
+        <AtlasArt detail={detail} width={w} height={h} />
         <svg aria-hidden="true" className="atlas-layers" viewBox="0 0 1672 941" preserveAspectRatio="none">
           <defs>
             <g id="atlas-vapour" stroke="#a06c41" strokeWidth=".8" fill="#f6dfb0">
@@ -136,20 +145,20 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
               <path fill="none" d="M12 34Q73 32 84 37C117 45 127 16 100 20C83 22 102 36 109 27M50 29C80 32 90 27 76 22M92 15Q125 4 129 25Q134 35 162 31L210 30M138 20Q156 14 161 24Q150 28 135 25M56 34Q86 32 96 36"/>
             </g>
           </defs>
-          <g transform={'translate('+driftX*.035+' '+driftY*.026+')'} opacity=".46">
+          <g transform={'translate('+driftX*.035+' '+driftY*.026+')'} opacity=".14">
             <use href="#atlas-vapour" x="395" y="219"/>
             <use href="#atlas-vapour" x="1044" y="348" />
             <use href="#atlas-vapour" x="170" y="698" />
           </g>
-          <g transform={'translate('+driftX*.085+' '+driftY*.075+') scale(1.35)'} opacity=".38">
+          <g transform={'translate('+driftX*.085+' '+driftY*.075+') scale(1.35)'} opacity=".12">
             <use href="#atlas-vapour" x="779" y="475"/>
             <use href="#atlas-vapour" x="-58" y="105"/>
             <use href="#atlas-vapour" x="376" y="599"/>
           </g>
         </svg>
         {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+top>-30 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
-          data-here={detail && here===p} style={{left:p.x*scale,top:p.y*scale}}
-          onClick={()=>{if(!detail || w<=650 || left+p.x*scale>w-320)focus(p);else select(p)}}>{p.name}</button>)}
+          data-here={detail && here===p} style={{left:Math.round(p.x*scale),top:Math.round(p.y*scale)}}
+          onClick={()=>{if(!detail || w<=650 || left+p.x*scale>w-320)focus(p);else {setPerson('');select(p)}}}>{p.name}</button>)}
       </div>
       <div className="atlas-mist" style={{transform:'translate3d('+(left+w/2)*.038+'px,'+(top+h/2)*.045+'px,0)'}}/>
     </div>
@@ -161,21 +170,67 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
           {places.filter(p=>p.region===r).map(p=><option key={p.name}>{p.name}</option>)}
         </optgroup>)}
       </select>
+      <button aria-expanded={finding} onClick={()=>{setFinding(!finding);select(undefined)}}><Search size={15}/>寻人</button>
     </header>
+    {finding && <AtlasFinder index={index} onPick={focus} loading={!entries&&!error} />}
     <div className="atlas-controls">
       {here && <button title="我的位置" onClick={()=>focus(here)}><Crosshair/></button>}
       <button title="放大" onClick={()=>zoomBy(detail ? 1.3 : near/scale)}><Plus/></button>
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
-      <button title="查看全图" onClick={()=>{select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
+      <button title="查看全图" onClick={()=>{setFinding(false);select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
     </div>
-    {selected && <AtlasCard key={selected.name} place={selected} opening={opening} close={()=>select(undefined)}
-      info={atlasDetails(selected,state,entries??[],flags)} loading={!entries && !error} error={error}/>}
+    {selected && info && <AtlasCard key={selected.name+person} initial={person} flip={!!cardSide} place={selected} opening={opening} close={()=>select(undefined)}
+      info={info} loading={!entries && !error} error={error}/>}
   </dialog>
 }
 
-function AtlasCard({place,opening,info,close,loading,error}:{place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
-  const [name,setName]=useState('')
-  return <aside className="atlas-card" aria-label="地点详情">
+function AtlasArt({detail,width,height}:{detail:boolean;width:number;height:number}) {
+  // Only load high-resolution plates inside the atlas. The lighter CSS copies
+  // stay visible on slow connections or if the large file can't be decoded.
+  const [nearReady,setNearReady]=useState(false)
+  const [farReady,setFarReady]=useState(false)
+  const wide=Math.min(width,height*W/H)*window.devicePixelRatio > 1550
+  const saveData=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData
+  return <>
+    {wide && !saveData && <img className="atlas-plate" alt="" decoding="async" draggable={false}
+      src="/ornaments/atlas-realms-hd.webp" fetchPriority={detail?'low':'high'}
+      onLoad={()=>setFarReady(true)} data-show={farReady}/>}
+    <div className="atlas-plate atlas-preview" data-show={detail} />
+    {(detail || nearReady || (width>0 && !saveData)) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
+      src="/ornaments/atlas-detail-hd.webp" fetchPriority={detail?'high':'low'}
+      onLoad={()=>setNearReady(true)} data-show={detail && nearReady}/>}
+  </>
+}
+
+function AtlasFinder({index,onPick,loading}:{index:ReturnType<typeof indexAtlas>;onPick:(p:Place,n:string)=>void;loading:boolean}) {
+  const [query,setQuery]=useState('')
+  const matches=[...index.byPerson].filter(([name])=>name.includes(query.trim()))
+  return <section className="atlas-finder" aria-label="寻人">
+    <input autoFocus type="search" placeholder="输入人物姓名" aria-label="人物姓名" value={query}
+      onChange={e=>setQuery(e.target.value)}/>
+    <div>
+      {matches.map(([name,links])=><div key={name}>
+        <b>{name}</b>
+        {links.map(({place,source})=><button key={place.name} onClick={()=>onPick(place,name)}>
+          <span>{place.name}</span><small>{source}</small>
+        </button>)}
+      </div>)}
+      {!matches.length && <p>{loading?'正在翻阅世界书…':'暂无相关人物'}</p>}
+    </div>
+  </section>
+}
+
+function AtlasCard({place,initial,flip,opening,info,close,loading,error}:{initial:string;flip:boolean;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
+  const [name,setName]=useState(initial)
+  const active=info.associations.has(name)?name:info.people[0]
+  const location=info.associations.get(active)
+  const faces=useRef<HTMLDivElement>(null)
+  useLayoutEffect(()=>{
+    const group=faces.current
+    const chosen=group?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if(initial && group && chosen) group.scrollTop=chosen.offsetTop-group.offsetTop
+  },[initial])
+  return <aside className="atlas-card" data-flip={flip} aria-label="地点详情">
     <button className="atlas-close" aria-label="关闭地点详情" onClick={close}><X size={16}/></button>
     <small>苍玄界　／　{place.region}</small>
     <h2 className="ink-title">{place.name}</h2>
@@ -183,9 +238,9 @@ function AtlasCard({place,opening,info,close,loading,error}:{place:Place;opening
     <h3>关联人物　{info.people.length}</h3>
     {error && <p>世界书暂未载入，仅显示存档记录。</p>}
     {loading && <p>正在翻阅世界书…</p>}
-    <div className="atlas-faces">{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===(name || info.people[0])} onClick={()=>setName(n)}>
+    <div className="atlas-faces" ref={faces}>{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===active} onClick={()=>setName(n)}>
       <CharacterPortrait opening={opening} name={n}/></button>)}</div>
-    {info.people.length>0 && <p>{name || info.people[0]}</p>}
+    {location && <p className="atlas-who"><strong>{active}</strong> <small>{location.source} · {location.place.name}</small></p>}
     <h3>任务与见闻　{info.tasks.length}</h3>
     {info.tasks.map(([title,t])=><details key={title}><summary>{title} <small>{t.status}</small></summary><p>{t.hint}</p></details>)}
     {!loading && !info.tasks.length && <p>暂无当地任务记录</p>}
