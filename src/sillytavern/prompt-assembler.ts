@@ -16,6 +16,7 @@ export interface AssembleOptions extends MacroContext, Pick<ScanOptions, 'maxDep
   characterId?: string | number
   formatPrompt?: string
   inventoryMessage?: string
+  dicePrompt?: string
   memory?: (budget: number) => string
   variableGuide?: string
   budgetBookId?: string
@@ -122,7 +123,7 @@ export function assemblePrompt(options: AssembleOptions) {
   const order = resolveOrder(settings, options.characterId)
   const prompts = new Map(rows(settings.prompts).map(p => [p.identifier, p]))
   const messages: PromptMessage[] = []
-  const atDepth: { message: PromptMessage; depth: number; order: number }[] = []
+  const atDepth: { message: PromptMessage; depth: number; order: number; required?: boolean }[] = []
   const outlets = new Map<string, string[]>()
   const world = new Map<number, PromptMessage[]>()
   const bundled = new Map<PromptMessage, typeof matchedEntries[number]>()
@@ -130,9 +131,9 @@ export function assemblePrompt(options: AssembleOptions) {
     const { entry, score } = match
     const position = entry.position ?? 0
     const message = { role: role(entry.role), content: expand(entry.content!) }
-    if (match.bookId === options.budgetBookId) bundled.set(message, match)
+    if (match.bookId === options.budgetBookId && !entry.difficultyCot) bundled.set(message, match)
     if (position === 4) {
-      atDepth.push({ message, depth: entry.depth ?? 4, order: score })
+      atDepth.push({ message, depth: entry.depth ?? 4, order: score, required: entry.difficultyCot === true })
     } else if (position === 7) {
       const name = entry.outletName ?? ''
       if (!outlets.has(name)) outlets.set(name, [])
@@ -189,11 +190,17 @@ export function assemblePrompt(options: AssembleOptions) {
       chat.splice(Math.max(0, history.length - Math.max(0, item.depth)), 0, item.message)
     }
     messages.splice(historyIndex, 0, ...chat)
-  } else historyTokens = 0
+  } else {
+    historyTokens = 0
+    for (const item of atDepth) {
+      if (item.required) messages.push(item.message)
+    }
+  }
 
   const memory = options.memory?.(historyBudget / 8)
   if (memory) messages.push({ role: 'system', content: memory })
   if (input) messages.push({ role: 'user', content: input })
+  if (options.dicePrompt) messages.push({ role: 'system', content: options.dicePrompt })
   if (options.inventoryMessage) messages.push({ role: 'system', content: options.inventoryMessage })
   messages.push({ role: 'system', content: '[当前变量状态]\n' + JSON.stringify(variables) +
     (options.variableGuide ? '\n' + options.variableGuide : '') +

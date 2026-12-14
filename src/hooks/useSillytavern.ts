@@ -27,7 +27,7 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
     try {
       const library = await loadPromptLibrary()
       signal.throwIfAborted()
-      const prompt = assembleChatPrompt(base, input, library, library.worldBook, api.secondary?.enabled, batch?.message)
+      const prompt = assembleChatPrompt(base, input, library, library.worldBook, api.secondary?.enabled, batch?.message, replace)
       const router = createApiRouter(api, { sampling: prompt.sampling, parser: session.parser })
       const reply = await router.generate(prompt.messages, signal, session.progress, prompt.summary)
       await session.finish(reply)
@@ -35,7 +35,7 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
       const before = base.variables.stats
       const promptInfo = prompt.presetName + ' · 世界书触发 ' + prompt.matchedEntries.length + ' 条 · 历史预算估算 ' + prompt.historyTokens + ' / ' + prompt.historyBudget
       const next = appendAssistantReply(base, Math.max(0, previous.id) + 1, reply.raw,
-        { title: input, action, dice: 0, before, promptInfo }, before, { ...reply, sum: '' }, batch)
+        { title: input, action, dice: prompt.roll?.value ?? 0, rollLabel: prompt.roll?.label, before, promptInfo }, before, { ...reply, sum: '' }, batch)
       // Keep editable memory out of persistent world variables.
       if (prompt.summary && reply.sum.trim()) next.messages[next.messages.length - 1].memorySummary = reply.sum.trim()
       const warnings = next.messages.at(-1)?.parsed.warnings ?? []

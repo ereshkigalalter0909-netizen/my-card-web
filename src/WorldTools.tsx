@@ -19,7 +19,7 @@ const book = { id: cardBookId, name: card.bookName, updatedAt: 0 }
 
 export function TriggerFields({ row, patch }: Props) {
   const [sample] = storyBook({ ...book, entries: [row] }, '简单').entries
-  const difficulty = /^(简单|困难|真实修仙|恶仙)难度/.test(row.comment)
+  const difficulty = /^(简单|困难|真实修仙|恶仙)难度|^宝宝难度cot|^cot\s*2\s*(全员恶仙|真实难度专属)/i.test(row.comment)
   return <>
     {difficulty ? <p className="we-warning">该条目按开局难度自动启用。修改标题前缀会影响匹配。</p> :
       !row.disable && !sample && <p className="we-warning">此条目含旧版脚本或协议，游戏会跳过它。可改为纯文字设定。</p>}

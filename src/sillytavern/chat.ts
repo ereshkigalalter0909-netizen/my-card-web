@@ -16,7 +16,7 @@ export type Variables = {
   cardData?: Record<string, unknown>
 }
 
-type Decision = { title: string; action: number | null; dice: number; before: Stats; promptInfo?: string; alchemy?: Recipe }
+type Decision = { title: string; action: number | null; dice: number; rollLabel?: string; before: Stats; promptInfo?: string; alchemy?: Recipe }
 export type ParsedReply = Decision & Pick<ParsedTags, 'maintext' | 'options' | 'sum'> &
   Partial<Pick<ParsedTags, 'thinking' | 'varsRaw' | 'patch' | 'warnings'>>
 export type ChatMessage = {

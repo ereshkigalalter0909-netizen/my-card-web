@@ -173,6 +173,7 @@ function validChat(row: unknown) {
         (p.alchemy !== undefined && !validRecipe(p.alchemy)) ||
         (p.thinking !== undefined && typeof p.thinking !== 'string') ||
         (p.promptInfo !== undefined && typeof p.promptInfo !== 'string') ||
+        (p.rollLabel !== undefined && typeof p.rollLabel !== 'string') ||
         !isStats(p.before) || typeof p.sum !== 'string' || !Array.isArray(p.options) ||
         !p.options.every(o => typeof o === 'string') || !Number.isSafeInteger(p.dice) ||
         (message.id <= 0 ? p.action !== null : !(typeof p.action === 'number' && [0, 1, 2, 3].includes(p.action)))) return false

@@ -1,5 +1,6 @@
 import { card, cardBookId, wavePresetId } from '../card/state'
-import { difficulties } from '../session'
+import type { DifficultyLevel } from '../session'
+import { adjudicate, forDifficulty, renderRule } from '../dice'
 import { db, presetId, presetRow } from './database'
 import type { ChatSession } from './chat'
 import type { ChatPreset, Lorebook } from './importer'
@@ -85,15 +86,16 @@ export function sampling(settings: ChatPreset['settings']) {
 
 // The original card includes executable Tavern EJS and an incompatible MVU output
 // protocol. Keep the source entries exportable, but send only static narrative text.
-export function storyBook(book: Lorebook, difficulty: string) {
+export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: Record<string, string> = {}) {
   if (book.id !== cardBookId) return book
-  const modes = ['简单难度','困难难度','真实修仙难度','恶仙难度']
-  const entries = book.entries.flatMap(entry => {
+  const entries = forDifficulty(book.entries, difficulty).flatMap(entry => {
     const name = String(entry.comment)
-    const mode = modes.findIndex(m => name.startsWith(m))
-    if (mode >= 0) {
-      const content = entry.content?.replace(/<%[\s\S]*?%>/g, '').trim()
-      return [{ ...entry, content, disable: difficulty !== difficulties[mode], constant: true }]
+    if (entry.difficultyCot || name === '<判定协议>') {
+      if (entry.disable || /<script|==UserScript==/i.test(entry.content ?? '')) return []
+      return [{ ...entry, content: renderRule(entry.content ?? '', fields) }]
+    }
+    if (/^(简单|困难|真实修仙|恶仙)难度/.test(name)) {
+      return [{ ...entry, content: entry.content?.replace(/<%[\s\S]*?%>/g, '').trim() }]
     }
     if (entry.disable || /<%|<script|==UserScript==|<UpdateVariable>|\{\{(?:setvar|setglobalvar|getvar)::/i.test(entry.content ?? '') ||
         /mvu_update|变量列表|文风思考|^cot |^stat_data|🤜|✋/i.test(name)) return []
@@ -102,13 +104,15 @@ export function storyBook(book: Lorebook, difficulty: string) {
   return { ...book, entries }
 }
 
-export function assembleChatPrompt(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook, split = false, inventoryMessage?: string) {
+export function assembleChatPrompt(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook, split = false, inventoryMessage?: string, reroll = false) {
   const history: PromptMessage[] = []
   for (const { parsed } of chat.messages) {
     if (parsed.action !== null) history.push({ role: 'user', content: parsed.title })
     history.push({ role: 'assistant', content: parsed.maintext })
   }
   const { state, stats, difficulty } = chat.variables
+  const roll = enabled && library.activeLorebookIds.includes(cardBookId)
+    ? adjudicate(difficulty, input, chat.variables.cardData ?? { ...state }, reroll) : undefined
   const preset = library.presets.find(item => item.id === library.activePresetId) ?? library.presets[0]
   const summary = summaryForNext(chat)
   const format = split
@@ -119,13 +123,14 @@ export function assembleChatPrompt(chat: ChatSession, input: string, library: Pr
       '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
   const result = assemblePrompt({
     preset, budgetBookId: cardBookId,
+    dicePrompt: roll?.prompt,
     inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
-    lorebooks: library.books.map(book => storyBook(book, difficulty)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
+    lorebooks: library.books.map(book => storyBook(book, difficulty, roll?.fields)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
     userName: state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
     formatPrompt: format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   })
-  return { ...result, summary, presetName: preset.name, sampling: sampling(preset.settings) }
+  return { ...result, roll, summary, presetName: preset.name, sampling: sampling(preset.settings) }
 }

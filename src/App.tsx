@@ -477,7 +477,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
                 <Thought text={parsed.thinking} />
                 <StoryBody text={maintext} />
                 <details className="reasoning"><summary id={`toggle-turn-${id}-reasoning`}>本层天机推演<ChevronDown size={15} /></summary>
-                  <p>{dice ? `天道骰 ${dice} / 20` : '模型叙事'} · 生命 {before.health} → {after.health} · 灵力 {before.spirit} → {after.spirit} · 修为 {before.progress} → {after.progress}</p>
+                  <p>{parsed.rollLabel ?? (dice ? `天道骰 ${dice} / 20` : '模型叙事')} · 生命 {before.health} → {after.health} · 灵力 {before.spirit} → {after.spirit} · 修为 {before.progress} → {after.progress}</p>
                   {!dice && parsed.sum !== maintext && <p>本层总结 · {parsed.sum}</p>}
                   {parsed.promptInfo && <p>{parsed.promptInfo}</p>}
                 </details>

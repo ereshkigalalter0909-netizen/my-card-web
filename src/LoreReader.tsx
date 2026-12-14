@@ -2,6 +2,9 @@ import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, BookOpen, Search } from 'lucide-react'
 import type { Lorebook } from './sillytavern/importer'
 import './lore-reader.css'
+import { forDifficulty } from './dice'
+import { cardBookId } from './card/state'
+import type { DifficultyLevel } from './session'
 
 function highlight(text: string, term: string) {
   if (!term) return text
@@ -9,13 +12,13 @@ function highlight(text: string, term: string) {
   return parts.map((part, i) => i % 2 ? <mark key={i}>{part}</mark> : part)
 }
 
-export const LoreReader = memo(function LoreReader({ books }: { books: Lorebook[] }) {
+export const LoreReader = memo(function LoreReader({ books, difficulty }: { books: Lorebook[]; difficulty: DifficultyLevel }) {
   const article = useRef<HTMLElement>(null)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('全部')
   const [choice, setChoice] = useState('')
   const term = query.trim().toLowerCase()
-  const rows = useMemo(() => books.flatMap(book => book.entries.map((entry, index) => {
+  const rows = useMemo(() => books.flatMap(book => (book.id === cardBookId ? forDifficulty(book.entries, difficulty) : book.entries).map((entry, index) => {
     const title = String(entry.comment || String(entry.key ?? '') || '条目 ' + (entry.uid ?? index + 1))
     const keys = [entry.key, entry.keysecondary].flat().filter(Boolean).join('、')
     const folder = typeof entry.folder === 'string' ? entry.folder : ''
@@ -25,7 +28,7 @@ export const LoreReader = memo(function LoreReader({ books }: { books: Lorebook[
       mode: entry.disable ? '禁用' : entry.constant ? '常驻' : '关键词',
       search: [title, keys, folder, body].join('\n').toLowerCase(),
     }
-  })), [books])
+  })), [books, difficulty])
   const results = rows.filter(row => (filter === '全部' || filter === row.mode) && row.search.includes(term))
   const current = results.find(row => row.id === choice) ?? results[0]
   useLayoutEffect(() => {

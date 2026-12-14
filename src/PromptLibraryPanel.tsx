@@ -192,7 +192,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
           onChange={e => { setEnabled(e.target.checked); setPreview(undefined) }} />启用世界书匹配</label>
           <button type="button" disabled={loading} onClick={() => file.current?.click()}>导入文件</button>
         </div>
-        <p className="muted">可同时勾选多本书。内置书按开局难度匹配，仅读取兼容的文本条目。</p>
+        <p className="muted">可同时勾选多本书。内置书启用后，CoT 与骰子按当前存档匹配。当前为{chat.variables.difficulty === '简单' ? '简单（宝宝模式） · 固定大成功' : chat.variables.difficulty + ' · 自适应判定'}。</p>
         {library.books.map(book => <div key={book.id} className="lore-volume">
             <label className="checkbox">
               <input type="checkbox" name="activeLorebookIds" value={book.id} disabled={loading || !enabled}
@@ -213,7 +213,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
               } catch { setStatus('删除失败。') } finally { setLoading(false) }
             }}>删除</button>}
         </div>)}
-        <LoreReader books={library.books} />
+        <LoreReader books={library.books} difficulty={chat.variables.difficulty} />
       </section>
       <section hidden={tab !== '叙事预设'}>
         <div className="slot">
