@@ -25,14 +25,16 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   const [selected,select] = useState<Place>()
   const here = locate(state)
   const [size,resize] = useState({w:0,h:0})
-  const [camera,setCamera] = useState({...(here ?? center),zoom:0})
+  const [camera,setCamera] = useState({...center,zoom:0})
   const pointers = useRef(new Map<number,Point>())
   const dragged = useRef(false)
   const {w,h}=size
   const fit = Math.min(w/W,h/H)
-  const limit = Math.max(3.5,fit*3)
+  const threshold = Math.max(.72,fit*1.4)
+  const near = Math.max(1.93,fit*2.25)
+  const limit = Math.max(3.6,fit*3)
   function view(current: typeof camera) {
-    const scale = clamp(current.zoom || Math.max(1.55,w/W*1.22,h/H*1.25),fit,limit)
+    const scale = clamp(current.zoom || fit,fit,limit)
     function offset(position:number,length:number,extent:number) {
       if (extent*scale <= length) return (length-extent*scale)/2
       return clamp(length/2-position*scale,length-extent*scale,0)
@@ -40,6 +42,8 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     return {scale,left:offset(current.x,w,W),top:offset(current.y,h,H)}
   }
   const {scale,left,top} = view(camera)
+  const detail = scale >= threshold
+  if (!detail && selected && !selected.major) select(undefined)
   function move(from:Point,to:Point,factor:number) {
     setCamera(current=>{
       const previous=view(current)
@@ -57,7 +61,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   }
   function focus(p:Place) {
     select(p)
-    const zoom=Math.max(scale,1.35)
+    const zoom=Math.max(scale,near)
     setCamera({x:p.x+(w>650?110:0)/zoom,y:p.y+(w<=650?100:0)/zoom,zoom})
   }
   useLayoutEffect(()=>{
@@ -83,14 +87,14 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     return ()=>el.removeEventListener('wheel',wheel)
   })
   const points=pointers.current
-  const driftX=(left+W*scale/2-w/2)/scale
-  const driftY=(top+H*scale/2-h/2)/scale
+  const driftX=scale ? (left+W*scale/2-w/2)/scale : 0
+  const driftY=scale ? (top+H*scale/2-h/2)/scale : 0
   const visible: Place[]=[]
   // Reserve label space in screen pixels, including when the map is zoomed out.
   for(const p of new Set([selected,here,...places.filter(p=>p.major),...places.filter(p=>p.kind==='A'),...places])) {
-    if (!p) continue
+    if (!p || (!detail && !p.major) || (detail && p.major && p!==selected && p!==here)) continue
     if (p!==selected && p!==here) {
-      const minScale = p.major ? 0 : p.kind === 'A' ? .95 : ['C','T'].includes(p.kind) ? 1.16 : 1.65
+      const minScale = p.major ? 0 : p.kind === 'A' ? threshold : ['C','T'].includes(p.kind) ? threshold*1.12 : threshold*1.43
       if (scale < minScale || scale <= fit+.001 && !p.major) continue
       if(visible.some(q=>Math.abs(q.y-p.y)*scale < (q.major?47:36) && Math.abs(q.x-p.x)*scale < (q.name.length+p.name.length)*8+42))continue
     }
@@ -124,7 +128,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       onPointerUp={e=>points.delete(e.pointerId)} onPointerCancel={e=>points.delete(e.pointerId)}
       onClickCapture={e=>{if(e.detail && dragged.current)e.stopPropagation()}}
       onClick={e=>{if(e.target===e.currentTarget)select(undefined)}}>
-      <div className="atlas-land" style={{width:W*scale,height:H*scale,transform:'translate3d('+left+'px,'+top+'px,0)'}}>
+      <div className="atlas-land" data-detail={detail} style={{width:W*scale,height:H*scale,transform:'translate3d('+left+'px,'+top+'px,0)'}}>
         <svg aria-hidden="true" className="atlas-layers" viewBox="0 0 1672 941" preserveAspectRatio="none">
           <defs>
             <g id="atlas-vapour" stroke="#a06c41" strokeWidth=".8" fill="#f6dfb0">
@@ -144,8 +148,8 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
           </g>
         </svg>
         {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+top>-30 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
-          data-here={here===p} style={{left:p.x*scale,top:p.y*scale}}
-          onClick={()=>{if(w<=650 || left+p.x*scale>w-320)focus(p);else select(p)}}>{p.name}</button>)}
+          data-here={detail && here===p} style={{left:p.x*scale,top:p.y*scale}}
+          onClick={()=>{if(!detail || w<=650 || left+p.x*scale>w-320)focus(p);else select(p)}}>{p.name}</button>)}
       </div>
       <div className="atlas-mist" style={{transform:'translate3d('+(left+w/2)*.038+'px,'+(top+h/2)*.045+'px,0)'}}/>
     </div>
@@ -160,9 +164,9 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     </header>
     <div className="atlas-controls">
       {here && <button title="我的位置" onClick={()=>focus(here)}><Crosshair/></button>}
-      <button title="放大" onClick={()=>zoomBy(1.3)}><Plus/></button>
+      <button title="放大" onClick={()=>zoomBy(detail ? 1.3 : near/scale)}><Plus/></button>
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
-      <button title="查看全图" onClick={()=>{select(undefined);setCamera({...center,zoom:fit})}}><Maximize/></button>
+      <button title="查看全图" onClick={()=>{select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
     </div>
     {selected && <AtlasCard key={selected.name} place={selected} opening={opening} close={()=>select(undefined)}
       info={atlasDetails(selected,state,entries??[],flags)} loading={!entries && !error} error={error}/>}

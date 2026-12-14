@@ -12,7 +12,7 @@
   border: 1px solid #cfa459b3; outline: 2px solid #e7bb6938; outline-offset: 3px;
   box-shadow: 0 0 0 12px #1a1009bc, inset 0 0 75px #150c07ad;
 }
-.atlas-land { position:absolute; inset:0 auto auto 0; background: url(/ornaments/mortal-atlas.webp) center / 100% 100%; pointer-events:none; will-change:transform }
+.atlas-land { position:absolute; inset:0 auto auto 0; background: url(/ornaments/atlas-realms.webp) center / 100% 100%; pointer-events:none; will-change:transform }
 .atlas-mist {
   position:absolute; inset:-12%; pointer-events:none;
   background: radial-gradient(ellipse 28% 6% at 12% 27%, #fff1c240, transparent),
@@ -74,7 +74,26 @@
 
 .atlas-layers { position:absolute;inset:0;width:100%;height:100% }
 
-.mortal-atlas[open] {background:linear-gradient(#170f09bf,#170f09c9), url(/ornaments/mortal-atlas.webp) center / cover}
+.mortal-atlas[open] {background:linear-gradient(#170f09bf,#170f09c9), url(/ornaments/atlas-realms.webp) center / cover}
 .atlas-board {backdrop-filter:blur(15px)}
 .atlas-land {box-shadow:0 0 0 2px #d2a764,0 8px 40px #0c0703}
 .atlas-board:focus-visible {outline:2px solid #ffd68a;outline-offset:-8px}
+
+.atlas-land::before {
+  content:''; position:absolute; inset:0; background:url(/ornaments/atlas-detail.webp) center / 100% 100%;
+  opacity:0;transition:opacity .35s ease-in-out;
+}
+.atlas-land[data-detail=true]::before {opacity:1}
+.atlas-land[data-detail=false] .atlas-layers {opacity:0}
+.atlas-layers {transition:opacity .35s}
+.mortal-atlas .atlas-land[data-detail=false] .atlas-label {
+  background:radial-gradient(ellipse,#281409aa,transparent 71%);
+  font-size:clamp(19px,2.35vw,43px);
+  text-shadow:0 1px 3px #130c03,0 0 8px #200e02,1px 1px 1px #221410;
+  letter-spacing:.12em;
+}
+.atlas-land[data-detail=false] .atlas-label:hover {color:#fff4d3;outline:none;scale:1.08}
+@media(max-width:650px){
+  .mortal-atlas .atlas-land[data-detail=false] .atlas-label {font-size:16px;padding-inline:4px;letter-spacing:0}
+}
+@media(prefers-reduced-motion:reduce){.atlas-land::before,.atlas-layers{transition:none}}
