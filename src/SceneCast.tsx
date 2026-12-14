@@ -14,13 +14,25 @@ type Props = {
 
 const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
 const preview = '/portraits/scene-preview.jpg'
+const linkedPortraits = new Map([
+  ['月姬', 'https://img.cdn1.vip/i/6b205e3693eaa_1797283382.webp'],
+])
+
+function CastImage({ name, src, thumbnail = false }: { name: string; src?: string | null; thumbnail?: boolean }) {
+  const [failed, setFailed] = useState<string>()
+  const initial = name.trim()[0]
+  if (!src || failed === src) return thumbnail ? initial : <span className="ink-title">{initial}</span>
+  const face = src === preview ? 'preview-face' : src === linkedPortraits.get(name.trim()) ? 'linked-face' : undefined
+  return <img className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
+    referrerPolicy="no-referrer" onError={() => setFailed(src)} />
+}
 
 function CastFace({ name, storageKey, selectedImage, fallback }: {
   name: string; storageKey: string; selectedImage?: string | null; fallback?: string
 }) {
   const [saved] = useState(() => selectedImage === undefined ? readPortrait(storageKey) : null)
   const src = selectedImage ?? saved ?? fallback
-  return src ? <img className={src === preview ? 'preview-face' : undefined} src={src} alt="" /> : name[0]
+  return <CastImage name={name} src={src} thumbnail />
 }
 
 export function SceneCast(props: Props) {
@@ -50,7 +62,8 @@ function CastSheet({ people, opening, index, select, onInspect }: Props & { inde
   const person = people[index]
   const { portrait, input, choose, reset, feedback } = usePortrait(portraitKey(opening, person.姓名), 'scene')
   const portraits = usePublishedPortraits()
-  const fallback = (name: string, i: number) => portraits.get(name.trim()) ?? (i === 0 ? preview : undefined)
+  const fallback = (name: string, i: number) =>
+    portraits.get(name.trim()) ?? linkedPortraits.get(name.trim()) ?? (i === 0 ? preview : undefined)
   const image = portrait ?? fallback(person.姓名, index)
   return <div className="cast-sheet">
     <div className="cast-roster">
@@ -65,7 +78,7 @@ function CastSheet({ people, opening, index, select, onInspect }: Props & { inde
     <div className="cast-profile">
       <CloudThunderFrame />
       <div className="cast-art">
-        {image ? <img src={image} alt={person.姓名 + '的立绘'} /> : <span className="ink-title">{person.姓名[0]}</span>}
+        <CastImage key={person.姓名} name={person.姓名} src={image} />
         <div className="cast-tools">
           {portrait && <button type="button" title="恢复默认立绘" aria-label="恢复默认立绘" onClick={reset}><RotateCcw size={15} /></button>}
           <button type="button" title="更换立绘" aria-label="更换立绘" onClick={choose}><Camera size={16} /></button>

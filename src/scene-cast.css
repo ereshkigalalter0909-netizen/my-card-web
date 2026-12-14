@@ -86,6 +86,7 @@
 }
 .cast-faces img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
 .cast-faces .preview-face { transform: scale(1.55); transform-origin: 46% 32%; }
+.cast-faces .linked-face { object-position: 50% 0; transform: scale(2.15); transform-origin: 50% 10%; }
 .cast-profile { padding: var(--inset); }
 .scene-cast .cast-profile .cloud-corners { inset: 3px; opacity: .8; color: #dfb866; }
 .cast-profile .cloud-corners svg { width: var(--inset); }
