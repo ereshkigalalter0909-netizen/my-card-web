@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync, existsSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {createServer} from 'vite'
 
 test('UID 210 selects a single committed environment from narration and opening location',async t=>{
   const server=await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null}})
   t.after(()=>server.close())
   const load=name=>server.ssrLoadModule('/src/'+name+'.ts')
-  const {scenePatch,restoreScenes,validScene,sceneFiles}=await load('environment')
+  const {scenePatch,restoreScenes,validScene}=await load('environment')
+  const {sceneFiles,sceneUrl,sceneFallback}=await load('scene-files')
   const {cardBookId,card}=await load('card/state')
   const {createCardChat}=await load('sillytavern/chat')
   const {initializeScene,prepareChatPrompt}=await load('sillytavern/library')
@@ -15,7 +16,11 @@ test('UID 210 selects a single committed environment from narration and opening 
   const library={books:[{id:cardBookId,entries}],worldBook:true,activeLorebookIds:[cardBookId],
     presets:[{id:'test',settings:{}}],activePresetId:'test'}
   assert.equal(new Set(Object.values(sceneFiles)).size,12)
-  for(const file of Object.values(sceneFiles))assert.ok(existsSync('public/scenes/'+file))
+  for(const [scene,file] of Object.entries(sceneFiles)){
+    assert.match(file,/^[a-z0-9]+\.webp$/)
+    assert.equal(sceneUrl(scene),'https://files.catbox.moe/'+file)
+    assert.equal(sceneFallback(scene),'/scenes/catbox/'+file)
+  }
   for(const [i,story] of card.stories.entries()){
     const start=await initializeScene(createCardChat(i,'简单','测试'),library)
     const scene=start.variables.cardData.当前环境

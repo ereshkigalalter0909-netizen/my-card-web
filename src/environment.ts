@@ -1,14 +1,7 @@
 import { isRecord } from './session'
 import type { ChatSession, Variables } from './sillytavern/chat'
 
-export const sceneFiles = {
-  屋内:'rainy-study.webp', 荒地:'wasteland.webp', 山林:'forest-path.webp',
-  闹市:'market-street.webp', 雪地:'snow-pavilion.webp', 洞窟:'cavern-pagoda.webp',
-  墓穴:'sealed-tomb.webp', 沙漠:'desert-tower.webp', 宗门:'mountain-sect.webp',
-  酒馆:'roadside-inn.webp', 山村:'riverside-village.webp', 海上:'sea-voyage.webp',
-}
-export type Environment = keyof typeof sceneFiles
-export const sceneUrl = (scene: Environment) => '/scenes/' + sceneFiles[scene]
+import { sceneFiles, type Environment } from './scene-files'
 export function validScene(value: unknown): value is Environment {
   return typeof value === 'string' && Object.hasOwn(sceneFiles,value)
 }

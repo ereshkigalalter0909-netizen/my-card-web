@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+public/scenes/catbox/
 *.local
 
 # Local configuration and credentials

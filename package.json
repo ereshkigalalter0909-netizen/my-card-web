@@ -12,6 +12,7 @@
     "test:auth": "node --test tests/discord.test.ts",
     "test:world": "node --test tests/world.test.ts",
     "build": "tsc -b && vite build",
+    "postbuild": "node scripts/cache-scenes.mjs",
     "lint": "oxlint",
     "preview": "vite preview"
   },

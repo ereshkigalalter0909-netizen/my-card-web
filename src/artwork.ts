@@ -1,4 +1,4 @@
-import { sceneUrl } from './environment'
+import { sceneUrl } from './scene-files'
 
 // Keep the URLs identical to the CSS backgrounds, including version queries.
 const panelArt: Record<string, string[]> = {
@@ -23,6 +23,7 @@ async function warm(url: string, urgent = false) {
   const image = new Image()
   images.set(url, image)
   image.decoding = 'async'
+  image.referrerPolicy = 'no-referrer'
   image.fetchPriority = urgent ? 'high' : 'low'
   image.src = url
   try {
