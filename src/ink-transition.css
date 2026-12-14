@@ -14,7 +14,7 @@
   outline: none;
   touch-action: none;
   overscroll-behavior: none;
-  cursor: pointer;
+  cursor: default;
 }
 .ink-curtain::backdrop { background: transparent; }
 .ink-curtain-title {
@@ -40,6 +40,7 @@
 }
 .ink-unlock:not([hidden]) {
   position: absolute;
+  cursor: pointer;
   inset: 0;
   width: 100%;
   height: 100%;

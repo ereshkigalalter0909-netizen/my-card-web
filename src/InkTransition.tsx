@@ -32,7 +32,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
   const curtain = useRef<HTMLDialogElement>(null)
   const matte = useRef<HTMLVideoElement>(null)
   const prompt = useRef<HTMLButtonElement>(null)
-  const skip = useRef<Change>(() => {})
+  const skipOnEscape = useRef<Change>(() => {})
   useLayoutEffect(() => {
     if (!change) return
     const dialog = curtain.current!
@@ -103,7 +103,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       await fallback.finished.catch(() => {})
       complete()
     }
-    skip.current = complete
+    skipOnEscape.current = complete
     dialog.showModal()
     video.onended = complete
     video.onerror = fade
@@ -134,6 +134,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     start(false)
     return () => {
       stopped = true
+      skipOnEscape.current = () => {}
       setInkPlaying(false)
       unlock.onclick = null
       unlock.hidden = true
@@ -152,9 +153,8 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
     }
   }, [change, finish])
 
-  return <dialog className="ink-curtain" ref={curtain} aria-label="水墨过场，点击或按 Esc 跳过"
-    onClick={() => skip.current()} onCancel={e => { e.preventDefault(); skip.current() }}
-    onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) skip.current() }}>
+  return <dialog className="ink-curtain" ref={curtain} aria-label="水墨过场，按 Esc 跳过"
+    onCancel={e => { e.preventDefault(); skipOnEscape.current() }}>
     <svg width="0" height="0" aria-hidden="true">
       <filter id="ink-density" colorInterpolationFilters="sRGB" x="0" y="0" width="100%" height="100%">
         <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1 0 0 0 1"/>
