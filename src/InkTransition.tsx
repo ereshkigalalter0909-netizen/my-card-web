@@ -13,7 +13,6 @@ const titleStart = blackout - .8 // Half a second before black at 1.6x playback.
 const revealAt = 5
 // The matte still has 300 ms of black after playback resumes.
 const titleHoldMs = 2100
-const tint = water ? '204, 222, 223' : '240, 229, 207'
 
 // This stays mounted across both the authentication boundary and the game menu.
 export function InkStage({ children }: { children: ReactNode }) {
@@ -56,7 +55,7 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
       switchScene()
       finish()
     }
-    // Drive the paper tint and the cut with the actual media clock, even on slow devices.
+    // Keep the scene visible through the matte until the cut.
     function tick() {
       if (stopped) return
       const t = video.currentTime
@@ -68,12 +67,11 @@ function InkCurtain({ change, finish }: { change?: Change; finish: Change }) {
           const progress = (t - titleStart) / (blackout - titleStart)
           dialog.style.setProperty('--title-opacity', String(.28 * progress ** 2))
         }
-        // Establish the pool before the rebound, keeping text behind the wash.
-        const wash = Math.min(1, t / (water ? .28 : .9))
-        // Back the cut with pure black even if video compression lifts the blacks.
-        dialog.style.backgroundColor = t < blackout
-          ? 'rgba(' + tint + ', ' + wash * wash * (3 - 2 * wash) + ')'
-          : t < revealAt ? '#000' : 'transparent'
+        // Only the alternate water preview has a tinted base.
+        const wash = Math.min(1, t / .28)
+        dialog.style.backgroundColor = t >= blackout && t < revealAt ? '#000'
+          : water && t < blackout ? 'rgba(204, 222, 223, ' + wash * wash * (3 - 2 * wash) + ')'
+            : 'transparent'
         if (!water && t >= blackout && resumeTimer === undefined) {
           video.pause()
           dialog.style.backgroundColor = '#000'
