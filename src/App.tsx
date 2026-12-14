@@ -8,9 +8,9 @@ import { cardCatalog } from './card/state'
 import { SoundToggle } from './SoundToggle'
 import { FullscreenToggle } from './FullscreenToggle'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowLeft, ArrowRight, Archive, BookOpen, ChevronDown, Compass, Feather, Flame, History, MapPin, RotateCcw, Send, Settings2, Sparkles, Sword, X, Zap } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowRight, Archive, BookOpen, Bug, ChevronDown, Compass, Feather, Flame, History, MapPin, RotateCcw, Send, Settings2, Sparkles, Sword, X, Zap } from 'lucide-react'
 import { goods, openings, openingWorlds, panels } from './demoContent'
-import { daoStates, defaultPresets, type DifficultyLevel, type Stats } from './session'
+import { daoStates, defaultPresets, isRecord, type DifficultyLevel, type Stats } from './session'
 import { createCardChat, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
 import { db, presetId, rememberChat, saveChat } from './sillytavern/database'
 import { PromptLibraryPanel } from './PromptLibraryPanel'
@@ -22,6 +22,7 @@ import { sortedRows, type Sort } from './ledgerSort'
 import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
 import { SceneBackdrop } from './SceneBackdrop'
+import { MortalAtlas } from './MortalAtlas'
 import { SceneCast } from './SceneCast'
 import { SystemProfile } from './SystemProfile'
 import { AlchemyRoom } from './AlchemyRoom'
@@ -113,6 +114,8 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   const modelOptions = stream?.options ?? chat.messages.at(-1)!.parsed.options
   const [writing, setWriting] = useState(true)
   const busy = writing || !!stream
+  const [atlasOpen, setAtlasOpen] = useState(false)
+  const [insects, setInsects] = useState(false)
   const [panel, setPanel] = useState(0)
   const [systemPage, setSystemPage] = useState<'ledger' | 'profile' | 'alchemy'>('ledger')
   const [systemsOpen, setSystemsOpen] = useState(false)
@@ -141,7 +144,8 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   const { 世界定位: location, 用户面板: player } = state
   const shop = state["MudShooter的小卖部"]
   const detailOffer = goods.find(good => good.id === detailOfferId)
-  const active = panels[panel]
+  const showGu = panel === 3 && insects
+  const active = showGu ? { key: 'gu', name: '蛊虫', icon: Bug, subtitle: '灵兽 · 已炼化的灵蛊及其功用' } : panels[panel]
   const currentSort = panelSorts[active.key]
   const showFlash = /天道骰|境界突破|已抽得/.test(toast)
 
@@ -150,7 +154,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     if (!content) return
     content.scrollTop = 0
     content.querySelector('.ledger-entries')?.scrollTo(0, 0)
-  }, [panel, bagFilter, currentSort])
+  }, [panel, showGu, bagFilter, currentSort])
 
   useLayoutEffect(() => {
     if (systemsOpen) {
@@ -293,6 +297,8 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   }
 
   function openSystems(index: number) {
+    if (panels[index].key === 'atlas') return setAtlasOpen(true)
+    setInsects(false)
     openSystemPage('ledger')
     setPanel(index)
   }
@@ -359,7 +365,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   }
 
   function systemContent(surface: string) {
-    const items = panelRows(state, catalog?.arts)[panel]
+    const items = panelRows(state, catalog?.arts)[showGu ? 2 : panel]
     const filteredItems = panel !== 1 || bagFilter === '全部' ? items : items.filter(item => item[0] === bagFilter)
     const visibleItems = sortedRows(filteredItems, currentSort)
     const sortControls = <PanelSort panel={active.key} value={currentSort}
@@ -374,6 +380,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
           <div className="system-heading"><div><span className="eyebrow">{String(panel + 1).padStart(2, '0')} / 07</span><h3>{active.name}</h3><p>{panel === 5 ? shop.已激活系统 + ' · 天命与纪要' : panel === 4 ? state.宗门面板.宗门名称 + ' · 诸天声望 ' + state.宗门面板.诸天声望 : active.subtitle}</p></div><active.icon size={36} strokeWidth={1} /></div>
           <div className="ledger-tools">
             {sortControls}
+            {panel === 3 && <div className="ledger-sort" role="group" aria-label="灵兽分区"><button aria-pressed={!insects} onClick={() => setInsects(false)}>灵兽 · {state.灵兽面板.length}</button><button aria-pressed={insects} onClick={() => setInsects(true)}>蛊虫 · {state.蛊.length}</button></div>}
             {panel === 1 && <div className="bag-actions">
               {variables.cardData && <button className="resource-link" id="btn-bag-alchemy" disabled={busy} onClick={() => openSystemPage('alchemy')}><Flame size={16} />炼丹房<ArrowRight size={14} /></button>}
               <label className="filter">物品分类<select id={`select-${surface}-bag`} value={bagFilter} onChange={e => setBagFilter(e.target.value)}>{['全部', '丹药', '草药', '灵药', '材料', '未装备法宝', '红尘杂物'].map(value => <option key={value}>{value}</option>)}</select></label>
@@ -530,7 +537,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
             <div><span className="eyebrow">{systemPage === 'profile' ? '修仙系统' : `${location.当前界域} · ${location.当前区域}`}</span><h2 id="systems-page-title" ref={systemsTitle} tabIndex={-1}>{systemPage === 'profile' ? shop.已激活系统 : systemPage === 'alchemy' ? '炼丹房' : '修仙图录'}</h2></div>
             {systemPage === 'alchemy' && <button className="systems-back alchemy-bag" {...panelIntent('xumi')} onClick={() => openSystems(1)}>储物栏 <ArrowRight size={15} /></button>}
           </div>
-          <div className="systems-page-scroll" data-panel={systemPage === 'ledger' ? panels[panel].key : systemPage}>
+          <div className="systems-page-scroll" data-panel={systemPage === 'ledger' ? active.key : systemPage}>
             <CloudThunderFrame />
             {systemPage === 'alchemy' ? <AlchemyRoom raw={chat.variables.cardData} pending={chat.pendingAlchemy} busy={busy} onQueue={queueAlchemy} /> :
               systemPage === 'profile' ? <SystemProfile description={variables.cardData ? state.剧情标记.天命主线[0]?.提示 : undefined} shop={shop} busy={busy} learnedArt={stats.learnedArt} onInspect={showOffer} onRedeem={redeemSystemOffer} /> : systemContent('systems')}
@@ -540,6 +547,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     </div>
 
     <WaveMountainBackdrop />
+    {atlasOpen && <MortalAtlas flags={isRecord(variables.cardData?.剧情标记) ? variables.cardData.剧情标记 : {}} state={state} opening={opening} onClose={() => setAtlasOpen(false)} />}
     <dialog ref={dialog} className={overlay === 'detail' ? 'overlay modal item-detail-dialog' : overlay && ['archive', 'shop'].includes(overlay) ? 'overlay drawer' : 'overlay modal'} aria-labelledby="overlay-title" data-overlay={overlay}
       onCancel={e => {
         e.preventDefault()

@@ -24,7 +24,7 @@ const bundle = cardBookId + '/' + wavePresetId
 
 let original: Lorebook | undefined
 let defaultPreset: ChatPreset | undefined
-async function activeBook(): Promise<Lorebook> {
+export async function activeBook(): Promise<Lorebook> {
   const release = await publishedWorld()
   const base = { id: cardBookId, name: card.bookName, updatedAt: 0 }
   if (release) return { ...base, name: card.bookName + ' · V' + release.version, entries: release.entries }

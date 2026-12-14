@@ -21,8 +21,8 @@ export function loadScene(url: string, priority: 'high' | 'low' = 'high') {
 const panelArt: Record<string, string[]> = {
   daofa: ['daofa-crane.png', 'daofa-swordsman.png'],
   xumi: ['xumi-gourd.png', 'xumi-twin-swords.png'],
-  gu: ['gu-cicada.png'],
-  lingshou: ['lingshou-guardian.png', 'lingshou-jiang-long.png?v=2'],
+  atlas: ['mortal-atlas.webp'],
+  lingshou: ['gu-cicada.png', 'lingshou-guardian.png', 'lingshou-jiang-long.png?v=2'],
   hongchen: ['hongchen-silhouette.png'],
   profile: ['system-immortals.png'],
   alchemy: ['bronze-furnace.svg'],

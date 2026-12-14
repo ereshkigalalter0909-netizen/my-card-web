@@ -1,0 +1,189 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowLeft, Crosshair, Maximize, Minus, Plus, X } from 'lucide-react'
+import { CharacterPortrait } from './SceneCast'
+import type { ZhutianGameState } from './gameState'
+import { activeBook } from './sillytavern/library'
+import type { LorebookEntry } from './sillytavern/importer'
+import { atlasDetails, locate, places, type Place } from './atlas'
+import './atlas.css'
+
+const W=1672, H=941
+type Point = {x:number;y:number}
+const center = {x:W/2,y:H/2}
+const clamp = (n:number,min:number,max:number) => Math.max(min,Math.min(max,n))
+function gesture(points: Map<number,Point>) {
+  const [a,b] = [...points.values()]
+  return b ? {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)} : {...a,d:0}
+}
+type Props = {state:ZhutianGameState;opening:number;flags:Record<string,unknown>;onClose:()=>void}
+
+export function MortalAtlas({state,opening,flags,onClose}:Props) {
+  const modal = useRef<HTMLDialogElement>(null)
+  const board = useRef<HTMLDivElement>(null)
+  const [entries,setEntries] = useState<LorebookEntry[]>()
+  const [error,setError] = useState(false)
+  const [selected,select] = useState<Place>()
+  const here = locate(state)
+  const [size,resize] = useState({w:0,h:0})
+  const [camera,setCamera] = useState({...(here ?? center),zoom:0})
+  const pointers = useRef(new Map<number,Point>())
+  const dragged = useRef(false)
+  const {w,h}=size
+  const fit = Math.min(w/W,h/H)
+  const limit = Math.max(3.5,fit*3)
+  function view(current: typeof camera) {
+    const scale = clamp(current.zoom || Math.max(1.55,w/W*1.22,h/H*1.25),fit,limit)
+    function offset(position:number,length:number,extent:number) {
+      if (extent*scale <= length) return (length-extent*scale)/2
+      return clamp(length/2-position*scale,length-extent*scale,0)
+    }
+    return {scale,left:offset(current.x,w,W),top:offset(current.y,h,H)}
+  }
+  const {scale,left,top} = view(camera)
+  function move(from:Point,to:Point,factor:number) {
+    setCamera(current=>{
+      const previous=view(current)
+      const zoom=clamp(previous.scale*factor,fit,limit)
+      return {
+        x:(from.x-previous.left)/previous.scale+(w/2-to.x)/zoom,
+        y:(from.y-previous.top)/previous.scale+(h/2-to.y)/zoom,
+        zoom,
+      }
+    })
+  }
+  function zoomBy(factor:number) {
+    const mid={x:w/2,y:h/2}
+    move(mid,mid,factor)
+  }
+  function focus(p:Place) {
+    select(p)
+    const zoom=Math.max(scale,1.35)
+    setCamera({x:p.x+(w>650?110:0)/zoom,y:p.y+(w<=650?100:0)/zoom,zoom})
+  }
+  useLayoutEffect(()=>{
+    const dialog=modal.current!, node=board.current!
+    dialog.showModal()
+    const observer=new ResizeObserver(()=>resize({w:node.clientWidth,h:node.clientHeight}))
+    observer.observe(node)
+    return ()=>{observer.disconnect();dialog.close()}
+  },[])
+  useEffect(()=>{
+    let open=true
+    void activeBook().then(book=>{if(open)setEntries(book.entries)}).catch(()=>{if(open)setError(true)})
+    return ()=>{open=false}
+  },[])
+  useEffect(()=>{
+    const el=board.current!
+    const wheel=(e:WheelEvent)=>{
+      e.preventDefault()
+      const pos={x:e.clientX,y:e.clientY}
+      move(pos,pos,Math.exp(-clamp(e.deltaY,-180,180)*.0018))
+    }
+    el.addEventListener('wheel',wheel,{passive:false})
+    return ()=>el.removeEventListener('wheel',wheel)
+  })
+  const points=pointers.current
+  const driftX=(left+W*scale/2-w/2)/scale
+  const driftY=(top+H*scale/2-h/2)/scale
+  const visible: Place[]=[]
+  // Reserve label space in screen pixels, including when the map is zoomed out.
+  for(const p of new Set([selected,here,...places.filter(p=>p.major),...places.filter(p=>p.kind==='A'),...places])) {
+    if (!p) continue
+    if (p!==selected && p!==here) {
+      const minScale = p.major ? 0 : p.kind === 'A' ? .95 : ['C','T'].includes(p.kind) ? 1.16 : 1.65
+      if (scale < minScale || scale <= fit+.001 && !p.major) continue
+      if(visible.some(q=>Math.abs(q.y-p.y)*scale < (q.major?47:36) && Math.abs(q.x-p.x)*scale < (q.name.length+p.name.length)*8+42))continue
+    }
+    visible.push(p)
+  }
+  return <dialog ref={modal} className="mortal-atlas" aria-label="凡界舆图"
+    onCancel={e=>{e.preventDefault();if(selected)select(undefined);else onClose()}}>
+    <div className="atlas-board" ref={board} tabIndex={0} aria-label="拖动舆图，滚轮或双指缩放"
+      onKeyDown={e=>{
+        const delta:Record<string,number[]>={ArrowLeft:[-100,0],ArrowRight:[100,0],ArrowUp:[0,-100],ArrowDown:[0,100]}
+        const d=delta[e.key]
+        if(d){e.preventDefault();move({x:d[0],y:d[1]},{x:0,y:0},1)}
+      }}
+      onPointerDown={e=>{
+        if(e.button!==0)return
+        if(!points.size)dragged.current=false
+        points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+        if(points.size>1)dragged.current=true
+        ;(e.target as Element).setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={e=>{
+        const old=points.get(e.pointerId)
+        if(!old || (!dragged.current && Math.hypot(old.x-e.clientX,old.y-e.clientY)<5))return
+        dragged.current=true
+        const before=gesture(points)
+        points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+        const after=gesture(points)
+        move(before,after,before.d?after.d/before.d:1)
+      }}
+      onLostPointerCapture={e=>points.delete(e.pointerId)}
+      onPointerUp={e=>points.delete(e.pointerId)} onPointerCancel={e=>points.delete(e.pointerId)}
+      onClickCapture={e=>{if(e.detail && dragged.current)e.stopPropagation()}}
+      onClick={e=>{if(e.target===e.currentTarget)select(undefined)}}>
+      <div className="atlas-land" style={{width:W*scale,height:H*scale,transform:'translate3d('+left+'px,'+top+'px,0)'}}>
+        <svg aria-hidden="true" className="atlas-layers" viewBox="0 0 1672 941" preserveAspectRatio="none">
+          <defs>
+            <g id="atlas-vapour" stroke="#a06c41" strokeWidth=".8" fill="#f6dfb0">
+              <path d="M0 34Q20 31 41 29C30 22 54 16 66 23C60 13 78 8 91 15C101 0 137 0 140 15C151 10 174 14 169 23Q199 30 243 28C185 40 124 33 101 41C69 50 57 37 0 34Z"/>
+              <path fill="none" d="M12 34Q73 32 84 37C117 45 127 16 100 20C83 22 102 36 109 27M50 29C80 32 90 27 76 22M92 15Q125 4 129 25Q134 35 162 31L210 30M138 20Q156 14 161 24Q150 28 135 25M56 34Q86 32 96 36"/>
+            </g>
+          </defs>
+          <g transform={'translate('+driftX*.035+' '+driftY*.026+')'} opacity=".46">
+            <use href="#atlas-vapour" x="395" y="219"/>
+            <use href="#atlas-vapour" x="1044" y="348" />
+            <use href="#atlas-vapour" x="170" y="698" />
+          </g>
+          <g transform={'translate('+driftX*.085+' '+driftY*.075+') scale(1.35)'} opacity=".38">
+            <use href="#atlas-vapour" x="779" y="475"/>
+            <use href="#atlas-vapour" x="-58" y="105"/>
+            <use href="#atlas-vapour" x="376" y="599"/>
+          </g>
+        </svg>
+        {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+top>-30 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
+          data-here={here===p} style={{left:p.x*scale,top:p.y*scale}}
+          onClick={()=>{if(w<=650 || left+p.x*scale>w-320)focus(p);else select(p)}}>{p.name}</button>)}
+      </div>
+      <div className="atlas-mist" style={{transform:'translate3d('+(left+w/2)*.038+'px,'+(top+h/2)*.045+'px,0)'}}/>
+    </div>
+    <header className="atlas-head">
+      <button onClick={onClose} aria-label="收起地图"><ArrowLeft size={18}/><span className="ink-title">凡界舆图</span></button>
+      <select aria-label="寻访地点" value={selected?.name??''} onChange={e=>{const p=places.find(p=>p.name===e.target.value);if(p)focus(p);else select(undefined)}}>
+        <option value="">寻访地点</option>
+        {[...new Set(places.map(p=>p.region))].map(r=><optgroup key={r} label={r}>
+          {places.filter(p=>p.region===r).map(p=><option key={p.name}>{p.name}</option>)}
+        </optgroup>)}
+      </select>
+    </header>
+    <div className="atlas-controls">
+      {here && <button title="我的位置" onClick={()=>focus(here)}><Crosshair/></button>}
+      <button title="放大" onClick={()=>zoomBy(1.3)}><Plus/></button>
+      <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
+      <button title="查看全图" onClick={()=>{select(undefined);setCamera({...center,zoom:fit})}}><Maximize/></button>
+    </div>
+    {selected && <AtlasCard key={selected.name} place={selected} opening={opening} close={()=>select(undefined)}
+      info={atlasDetails(selected,state,entries??[],flags)} loading={!entries && !error} error={error}/>}
+  </dialog>
+}
+
+function AtlasCard({place,opening,info,close,loading,error}:{place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
+  const [name,setName]=useState('')
+  return <aside className="atlas-card" aria-label="地点详情">
+    <button className="atlas-close" aria-label="关闭地点详情" onClick={close}><X size={16}/></button>
+    <small>苍玄界　／　{place.region}</small>
+    <h2 className="ink-title">{place.name}</h2>
+    <p>{place.description}</p>
+    <h3>关联人物　{info.people.length}</h3>
+    {error && <p>世界书暂未载入，仅显示存档记录。</p>}
+    {loading && <p>正在翻阅世界书…</p>}
+    <div className="atlas-faces">{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===(name || info.people[0])} onClick={()=>setName(n)}>
+      <CharacterPortrait opening={opening} name={n}/></button>)}</div>
+    {info.people.length>0 && <p>{name || info.people[0]}</p>}
+    <h3>任务与见闻　{info.tasks.length}</h3>
+    {info.tasks.map(([title,t])=><details key={title}><summary>{title} <small>{t.status}</small></summary><p>{t.hint}</p></details>)}
+    {!loading && !info.tasks.length && <p>暂无当地任务记录</p>}
+  </aside>
+}
