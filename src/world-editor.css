@@ -9,6 +9,30 @@
   color: #f6e9d0;
   font: 14px/1.6 var(--sans);
 }
+.we-actions { flex-wrap: wrap; }
+.we-import {
+  margin: auto;
+  width: min(510px, 94vw);
+  max-height: 90dvh;
+  padding: clamp(16px, 4vw, 30px);
+  border: 1px solid #a88352;
+  background: linear-gradient(145deg, #2b1c20, #15191e 65%, #142325);
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.we-import::backdrop { background: #050307ba; backdrop-filter: blur(4px); }
+.we-import p { margin: 10px 0; color: #d3c2ac; }
+.we-import strong, .we-import summary { color: var(--accent); }
+.we-import .we-warning { color: #ffa789; }
+.we-import .we-actions { justify-content: flex-end; margin-top: 20px; }
+.we-changes { margin-top: 12px; max-height: 32dvh; overflow: auto; background: #0b0a0e66; }
+.we-changes details { border-bottom: 1px solid var(--edge); padding: 8px 14px; }
+.we-changes summary { cursor: pointer; }
+.we-changes p { margin: 4px 0 4px 16px; }
+@media (max-width: 510px) {
+  .we-header .we-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .we-import .we-actions button { padding: 7px; }
+}
 .we-loading { align-items: center; justify-content: center; gap: 20px; }
 .we :where(button, input:not([type=checkbox]), select, textarea) {
   color: inherit;

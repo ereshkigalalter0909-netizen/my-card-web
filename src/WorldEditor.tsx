@@ -1,5 +1,7 @@
+import { readReplacement } from './world-import'
+import { maxBytes } from '../server/world-entries.ts'
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, BookOpen, Check, Copy, Download, History, Plus, Save, Search, Send, Trash2 } from 'lucide-react'
+import { ArrowLeft, BookOpen, Check, Copy, Download, Upload, History, Plus, Save, Search, Send, Trash2 } from 'lucide-react'
 import { CangxuanBrandSeal, CloudThunderFrame } from './ImperialMotifs'
 import { card, cardBookId } from './card/state'
 import { exportLorebook } from './sillytavern/importer'
@@ -61,6 +63,9 @@ function Editor({ source, onBack }: { source: Source; onBack: () => void }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+  const picker = useRef<HTMLInputElement>(null)
+  const confirmImport = useRef<HTMLDialogElement>(null)
+  const [pending, setPending] = useState<ReturnType<typeof readReplacement> & {filename:string}>()
   const list = useRef<HTMLDivElement>(null)
   const row = entries.find(e => e.uid === selected) ?? entries[0]
   const releases = versions.filter(v => v.version >= 0)
@@ -132,6 +137,25 @@ function Editor({ source, onBack }: { source: Source; onBack: () => void }) {
       setMessage('已载入 V' + version + '，请核对后发布。')
     })
   }
+  function importFile(file: File) {
+    void perform(async () => {
+      if (file.size > maxBytes) throw Error('世界书文件不能超过 12 MB。')
+      const preview = readReplacement(await file.text(), entries)
+      setPending({...preview, filename:file.name})
+      confirmImport.current?.showModal()
+    })
+  }
+  function replaceEntries() {
+    if (!pending) return
+    const {next,added,changed,filename} = pending
+    change(next)
+    select((added[0] ?? changed[0] ?? next[0]).uid)
+    resetFilters()
+    setTab(0)
+    setNote(('导入替换 · ' + filename).slice(0,120))
+    setMessage('已载入 ' + next.length + ' 条，尚未保存。核对后可保存草稿或发布。')
+    confirmImport.current?.close()
+  }
   function upload(file: File) {
     void perform(async () => {
       if (file.size > 12 * 1024 * 1024) throw Error('图片不能超过 12 MB。')
@@ -149,11 +173,38 @@ function Editor({ source, onBack }: { source: Source; onBack: () => void }) {
       <button disabled={busy} onClick={() => { if (!dirty || window.confirm('还有未保存的修改，确定离开？')) onBack() }}><ArrowLeft size={15}/>返回</button>
       <CangxuanBrandSeal/><div><h1>世界书管理</h1><small>{card.bookName} · 已发布 V{live.version}</small></div>
       <div className="we-actions">
+        <input hidden type="file" accept=".json,application/json" ref={picker} onChange={e=>{
+          const file = e.currentTarget.files?.[0]
+          e.currentTarget.value = ''
+          if (file) importFile(file)
+        }}/>
+        <button disabled={busy} onClick={()=>picker.current?.click()}><Upload size={15}/>导入替换</button>
         <button onClick={() => download(entries)}><Download size={15}/>导出</button>
         <button disabled={busy || !dirty} onClick={() => store(false)}><Save size={15}/>保存草稿</button>
         <button className="we-gold" disabled={busy || (!dirty && versions[0].version >= 0)} onClick={() => store(true)}><Send size={15}/>发布</button>
       </div>
     </header>
+    <dialog className="we-import" ref={confirmImport} aria-labelledby="we-import-heading" onClose={()=>setPending(undefined)}>
+      {pending && <>
+        <h2 id="we-import-heading">替换整本世界书</h2>
+        <p>{pending.filename}</p>
+        <strong>当前 {entries.length} 条 → 导入后 {pending.next.length} 条</strong>
+        <div className="we-changes">
+          {([['新增',pending.added],['修改',pending.changed],['移除',pending.removed]] as const).map(([label,rows])=>
+            <details key={label} open={rows.length > 0 && rows.length <= 5}>
+              <summary>{label} {rows.length} 条</summary>
+              {rows.map(e=><p key={e.uid}>#{e.uid}　{title(e)}</p>)}
+            </details>)}
+        </div>
+        {dirty && <p className="we-warning">当前有未保存的修改，替换后会丢失。建议先导出备份。</p>}
+        <p>按条目编号比对。确认后仅替换编辑器内容，保存草稿或发布需另行操作。请只导入可信来源的脚本。</p>
+        <div className="we-actions">
+          <button onClick={()=>download(entries)}>导出当前备份</button>
+          <button autoFocus onClick={()=>confirmImport.current?.close()}>取消</button>
+          <button className="we-gold" onClick={replaceEntries}>确认替换</button>
+        </div>
+      </>}
+    </dialog>
     <fieldset className="we-layout" disabled={busy}>
       <aside className="we-pane we-directory">
         <h2><BookOpen size={21}/>条目目录 <small>{visible.length} / {entries.length}</small><button onClick={() => add(false)}><Plus size={15}/>新增</button></h2>
