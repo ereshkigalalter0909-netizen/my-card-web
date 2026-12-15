@@ -106,8 +106,17 @@
   background: linear-gradient(#0d26258f,#182323cc), url('/ornaments/atlas-realms.webp?v=2') 60% center / cover;
 }
 .folio-art.unknown {
-  background: url('/ornaments/codex-unknown.png') center / cover no-repeat,
-    radial-gradient(ellipse at 55% 40%,#9f9276,#594e40 62%,#30261e);
+  --silhouette: url('/ornaments/codex-unknown.png');
+  background: radial-gradient(ellipse at 55% 40%,#9f9276,#594e40 62%,#30261e);
+}
+.folio-art.unknown[data-sex="女"] { --silhouette: url('/ornaments/codex-female.png'); }
+.folio-art.unknown[data-sex="男"] { --silhouette: url('/ornaments/codex-male.png'); }
+.folio-art.unknown::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: black;
+  mask: var(--silhouette) center / cover no-repeat;
 }
 .folio-art.unknown span, .folio-art small {
   position: absolute;

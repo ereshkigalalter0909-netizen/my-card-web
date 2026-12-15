@@ -4,10 +4,11 @@ import type { ChatSession } from './sillytavern/chat'
 import { canonical, chapters, encounters, illustrations, mortalRoster, type Encounter, type Episode, type Profile } from './codex'
 import './codex.css'
 
-function Portrait({name, known}: {name:string; known:boolean}) {
+function Portrait({person, known}: {person:Profile; known:boolean}) {
+  const {name, sex} = person
   const [failed, setFailed] = useState(false)
   const url = known && illustrations[name]
-  if (!known) return <span className="folio-art unknown">
+  if (!known) return <span className="folio-art unknown" data-sex={sex}>
     <span><LockKeyhole size={12} />未解锁</span>
   </span>
   return <span className="folio-art">
@@ -21,7 +22,7 @@ function Biography({person, met, play}: {person:Profile; met:Encounter; play:(ep
   const memories = record?.羁绊记忆?.filter(line => line && line !== '无')
   const stories = chapters(person, met)
   return <div className="folio-detail">
-    <Portrait name={person.name} known />
+    <Portrait person={person} known />
     <article>
       <small>{person.region}　／　{person.place}</small>
       <h3>{person.name}</h3>
@@ -110,7 +111,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
       </div>
       <div className="folio-grid" key={sex + Number(metOnly) + search}>
         {list.map(p => <button key={p.name} disabled={!seen.has(p.name)} onClick={() => select(p)}>
-          <Portrait name={p.name} known={seen.has(p.name)} />
+          <Portrait person={p} known={seen.has(p.name)} />
           <span className="folio-name">{p.name}</span>
         </button>)}
         {!list.length && <p>{metOnly ? '本档尚未结识符合条件的人物' : '名录中未找到此人'}</p>}
