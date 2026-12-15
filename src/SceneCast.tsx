@@ -3,6 +3,7 @@ import { Camera, ChevronRight, MapPin, RotateCcw, UserRound } from 'lucide-react
 import type { ZhutianGameState } from './gameState'
 import { CloudThunderFrame } from './ImperialMotifs'
 import { readPortrait, usePortrait } from './usePortrait'
+import { linkedPortraits } from './linkedPortraits'
 import { usePublishedPortraits } from './sillytavern/published'
 import './scene-cast.css'
 
@@ -14,9 +15,6 @@ type Props = {
 
 const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
 const preview = '/portraits/scene-preview.jpg'
-const linkedPortraits = new Map([
-  ['月姬', 'https://img.cdn1.vip/i/6b205e3693eaa_1797283382.webp'],
-])
 
 function CastImage({ name, src, thumbnail = false }: { name: string; src?: string | null; thumbnail?: boolean }) {
   const [failed, setFailed] = useState<string>()

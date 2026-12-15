@@ -15,8 +15,6 @@ export type Encounter = { peak?:number; record?:Person; first:string }
 export type CodexEntry = { name:string; first:string; peak?:number; floor?:number; profile?:Profile }
 export type Episode = { title:string; lines:[{speaker?:string; text:string; backdrop?:string}, ...{speaker?:string; text:string; backdrop?:string}[]] }
 
-// Independent of scene avatars. Add approved art URLs and authored scenes by canonical name.
-export const illustrations: Record<string,string> = {}
 export const episodes: Record<string,Partial<Record<Level,Episode>>> = {}
 
 const aliases = new Map(Object.entries({

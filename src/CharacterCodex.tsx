@@ -1,17 +1,18 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
-import { canonical, chapters, encounters, illustrations, mortalRoster, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
+import { canonical, chapters, encounters, mortalRoster, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
+import { linkedPortraits } from './linkedPortraits'
 import { collectionList, realms, sections, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
 import './codex.css'
 
 function Portrait({person, known}: {person:Profile; known:boolean}) {
   const {name, sex} = person
   const [failed, setFailed] = useState(false)
-  const url = known && illustrations[name]
   if (!known) return <span className="folio-art unknown" data-sex={sex}>
     <span><LockKeyhole size={12} />未解锁</span>
   </span>
+  const url = linkedPortraits.get(name)
   return <span className="folio-art">
     {url && !failed ? <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> :
       <><b aria-hidden="true">{name[0]}</b><small>{failed ? '立绘加载失败' : '立绘待补'}</small></>}
