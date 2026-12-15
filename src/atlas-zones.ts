@@ -1,5 +1,3 @@
-import type { Place } from './atlas'
-
 // Traced against the overview plate at 1366 × 770, with its top at y=40.
 // Adjacent regions share the same ridge or coast in reverse order.
 const edge = (points:string) => points.split(' ')
@@ -50,33 +48,18 @@ function contour(points:string[]) {
 }
 export const domainPaths = Object.fromEntries(Object.entries(maps).map(([name,points])=>[name,contour(points)]))
 
-// Width to the left/right and height above/below the pin, in detail-plate units.
-// Gate pins lie below the rooftops, while mountains spread along their ridges.
-type Reach = [number,number,number,number]
-const landmarks:Record<string,Reach>={
-  天启城:[102,100,68,22], 百毒城:[122,116,64,46], 洛水城:[110,118,49,38],
-  凛极神垣:[102,85,56,24], 鎏沙梵天城:[94,81,54,33], 天澜城:[101,73,50,33],
-  清和仙都:[88,90,55,31], 十万大山:[90,165,87,92], 万仞剑山:[65,63,38,150],
-  青酆山:[78,65,25,86], 龙脊山脉:[101,86,53,42], 天河:[42,100,72,42],
-  生命之森:[102,86,64,54], 墨家机关城:[86,91,88,27], 风雪神山:[84,99,32,68],
-}
-const sizes:Record<string,Reach>={M:[81,88,56,58],C:[61,60,42,29],P:[76,77,50,39],T:[53,56,41,30]}
-
-export function localPath(place: Place, sites: Place[]) {
-  const {x,y,name}=place
-  const [l,r,t,b]=landmarks[name] ?? sizes[place.kind] ?? [44,48,35,31]
-  const neighbors=sites.filter(q=>!q.major && q!==place && Math.hypot(q.x-x,q.y-y)<2*Math.max(l,r,t,b))
-  const points=[]
-  for(let i=0;i<96;i++){
-    const a=i*Math.PI/48, dx=Math.cos(a), dy=Math.sin(a)
-    const shape=1/Math.hypot(dx/(dx<0?l:r),dy/(dy<0?t:b))
-    let radius=shape*(.92+.05*Math.cos(5*a+x)+.03*Math.sin(9*a+y))
-    // Stop at the bisector so adjacent places never claim each other's pins.
-    for(const q of neighbors){
-      const u=q.x-x,v=q.y-y, dot=dx*u+dy*v
-      if(dot>0) radius=Math.min(radius,(u*u+v*v)/(2*dot))
-    }
-    points.push((x+dx*radius).toFixed(2)+','+(y+dy*radius).toFixed(2))
-  }
-  return 'M'+points.join(' ')+'Z'
+// Small cloud scrolls follow the tangent of a shared border, in overview coordinates.
+type Scroll = [number, number, number]
+const peaks:Scroll = [507,127,-22]
+const pass:Scroll = [605,253,15]
+const bend:Scroll = [383,350,-10]
+const delta:Scroll = [689,472,-4]
+const hills:Scroll = [995,577,11]
+const bay:Scroll = [931,802,-1]
+const cliffs:Scroll = [156,605,-23]
+const gulf:Scroll = [1264,268,157]
+export const scrolls:Record<string,Scroll[]>={
+  北原:[peaks,pass], 北海:[peaks], 西漠:[bend,cliffs], 中州神陆:[pass,bend,delta],
+  南疆:[delta,hills,cliffs,bay], 南海:[bay], 东荒妖域:[gulf,hills], 东海:[gulf],
+  灵域:[[144,96,-5]], 东瀛:[[1199,538,-67]], 西海:[[31,387,-68]],
 }

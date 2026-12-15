@@ -6,12 +6,11 @@ import { activeBook } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
 import { atlasDetails, indexAtlas, locate, places, type Place } from './atlas'
 import { atlasPixels, atlasTiles } from './atlas-tiles'
-import { domainPaths, localPath } from './atlas-zones'
+import { domainPaths, scrolls } from './atlas-zones'
 import './atlas.css'
 
 const W=1672, H=941
 const domains=places.filter(p=>p.major).map(p=>({p,d:domainPaths[p.name]}))
-const localities=places.filter(p=>!p.major).map(p=>({p,d:localPath(p,places)}))
 type Point = {x:number;y:number}
 // Clearance below a gate for the market stalls, docks or terrace in the painting.
 const frontage:Record<string,number> = {百毒城:26, 洛水城:23, 鎏沙梵天城:18, 天澜城:15, 清和仙都:13}
@@ -54,7 +53,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   }
   const {scale,left,top} = view(camera)
   const detail = scale >= threshold
-  const lit=hover && hover.major!==detail ? hover : undefined
+  const lit=detail ? undefined : hover
   function highlight(p:Place,kind:string) {
     if(kind!=='touch' && !pointers.current.size) setHover(p)
   }
@@ -160,7 +159,6 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     }
     visible.push(p)
   }
-  if (lit && !visible.includes(lit)) visible.push(lit)
   return <dialog ref={modal} className="mortal-atlas" aria-label="凡界舆图"
     onCancel={e=>{e.preventDefault();if(finding)setFinding(false);else if(selected)select(undefined);else onClose()}}>
     <div className="atlas-board" ref={board} tabIndex={0} aria-label="拖动舆图，滚轮或双指缩放"
@@ -217,15 +215,32 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
             <use href="#atlas-vapour" x="376" y="599"/>
           </g>
         </svg>
-        <svg aria-hidden="true" className="atlas-zones" viewBox={detail?'0 0 1672 941':'0 40 1366 770'} preserveAspectRatio="none">
-          {(detail?localities:domains).map(({p,d})=><path key={p.name} d={d}
-            data-site={p.name} data-lit={lit===p} vectorEffect="non-scaling-stroke"
-            onPointerEnter={e=>highlight(p,e.pointerType)} onPointerLeave={()=>setHover(undefined)}
-            onClick={e=>{if(e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType==='touch')select(undefined);else pickLabel(p)}}/>)}
-        </svg>
+        {!detail && <svg aria-hidden="true" className="atlas-zones" viewBox="0 40 1366 770" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="atlas-gilding" x2="100%" y2="28%" spreadMethod="reflect" gradientUnits="userSpaceOnUse" gradientTransform="scale(.09)">
+              <stop stopColor="#bf772b"/>
+              <stop offset=".42" stopColor="#ffdf83"/>
+              <stop offset=".58" stopColor="#fff3ba"/>
+              <stop offset="1" stopColor="#da9433"/>
+            </linearGradient>
+            <g id="atlas-scroll" stroke="#ffe098" strokeLinecap="round" fill="none">
+              <path d="M-41 0 C-21 0 -23 -9 -8 -9 C6 -9 2 -19 14 -16 C23 -14 19 -4 13 -6 C8 -7 12 -13 15 -10 M-27 0 Q-20 -6 -9 -6 C5 -6 1 -13 9 -14 M18 -6 C28 -9 25 -1 42 0 M-10 0 Q-1 10 9 0" />
+              <path d="M-5 0 Q0 -2 2 -6 Q4 -2 9 0 Q4 2 2 5 Q0 2 -5 0" fill="#ffc95c"/>
+              <circle cx="-13" cy="-3" r="1"/><circle cx="25" cy="-10" r=".8"/>
+            </g>
+          </defs>
+          {domains.map(({p,d})=><g className="atlas-domain" key={p.name} data-lit={lit===p}>
+            <path className="atlas-boundary" d={d} data-site={p.name}
+              onPointerEnter={e=>highlight(p,e.pointerType)} onPointerLeave={()=>setHover(undefined)}
+              onClick={e=>{if(e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType==='touch')select(undefined);else pickLabel(p)}}/>
+            <path d={d} stroke="#632e0c" strokeWidth="2.9"/>
+            <path d={d} stroke="url(#atlas-gilding)" strokeWidth="1.65"/>
+            {scrolls[p.name]?.map(([x,y,angle])=><use key={x} href="#atlas-scroll" transform={`translate(${x} ${y}) rotate(${angle})`}/>)}
+          </g>)}
+        </svg>}
         {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+offsetY(p)+top>-46 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
-          data-lit={lit===p} onPointerEnter={e=>highlight(p,e.pointerType)} onPointerLeave={()=>setHover(undefined)}
-          onFocus={e=>{if(e.currentTarget.matches(':focus-visible')) setHover(p)}} onBlur={()=>setHover(undefined)}
+          data-lit={lit===p} onPointerEnter={detail?undefined:e=>highlight(p,e.pointerType)} onPointerLeave={detail?undefined:()=>setHover(undefined)}
+          onFocus={e=>{if(!detail && e.currentTarget.matches(':focus-visible')) setHover(p)}} onBlur={()=>setHover(undefined)}
           data-here={detail && here===p} style={{left:Math.round(labelX(p)),top:Math.round(labelY(p))}}
           onClick={()=>pickLabel(p)}>{!p.major && <span className="atlas-pin" style={{height:offsetY(p)}} aria-hidden="true" />}{p.name}</button>)}
       </div>

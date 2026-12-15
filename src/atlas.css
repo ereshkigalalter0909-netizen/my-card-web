@@ -126,27 +126,24 @@
   text-shadow:0 1px 3px #130c03,0 0 8px #200e02,1px 1px 1px #221410;
   letter-spacing:.12em;
 }
-.atlas-zones {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
-.atlas-zones path {
-  fill:transparent;stroke:#ffe28b;stroke-width:1.6;
-  stroke-linejoin:round;pointer-events:fill;cursor:pointer;opacity:0;
+.atlas-zones {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.atlas-domain {
+  fill:none;stroke-linejoin:round;opacity:0;
   transition:opacity .32s ease-out,filter .32s ease-out;
 }
-.atlas-zones path[data-lit=true] {
+.atlas-boundary {stroke:url(#atlas-gilding);stroke-width:4.4;pointer-events:fill;cursor:pointer}
+.atlas-domain[data-lit=true] {
   opacity:1;transition-duration:.18s;
-  filter:drop-shadow(0 0 1.5px #ffb329) drop-shadow(0 0 4px #ffac16);
+  filter:drop-shadow(0 0 2px #ffab28bd);
 }
 .mortal-atlas .atlas-label {transition:color .2s,text-shadow .2s,scale .2s,box-shadow .2s}
 .mortal-atlas .atlas-land .atlas-label[data-lit=true] {
   z-index:3;color:#fff6d9;scale:1.07;text-shadow:0 1px 3px #270d01,0 0 9px #ecaf47;
 }
-.mortal-atlas .atlas-land[data-detail=true] .atlas-label[data-lit=true]:not([aria-pressed=true]) {
-  background:linear-gradient(90deg,transparent,#48200df5 12% 88%,transparent);
-  box-shadow:inset 0 1px #f5cd81,inset 0 -1px #e6b463,0 0 12px #f8b64555;
-}
-@media (pointer:coarse) {.atlas-zones path {pointer-events:none}}
+
+@media (pointer:coarse) {.atlas-boundary {pointer-events:none}}
 @media (prefers-reduced-motion:reduce) {
-  .atlas-zones path,.mortal-atlas .atlas-label {transition:none}
+  .atlas-domain,.mortal-atlas .atlas-label {transition:none}
   .mortal-atlas .atlas-land .atlas-label[data-lit=true] {scale:1}
 }
 @media(max-width:650px){
