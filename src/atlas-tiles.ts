@@ -5,8 +5,10 @@ const cols=8, rows=6, stepX=928, stepY=696
 const tiles = Array.from({length:cols*rows},(_,i)=>{
   const col=i%cols, row=Math.floor(i/cols)
   const x=col*stepX, y=row*stepY
+  // Only the two cloud tiles changed. Keep the other 46 cached for this session.
+  const revision=col===4 && (row===1 || row===2) ? '?v=4' : ''
   return {
-    src:`/ornaments/atlas-v3/${row}-${col}.webp`,
+    src:`/ornaments/atlas-v3/${row}-${col}.webp${revision}`,
     x,y,w:col===cols-1?atlasPixels.w-x:stepX+2,h:row===rows-1?atlasPixels.h-y:stepY+2,
   }
 })

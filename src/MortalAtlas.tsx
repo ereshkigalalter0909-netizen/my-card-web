@@ -222,7 +222,7 @@ function AtlasArt({detail,width,height}:{detail:boolean;width:number;height:numb
       onLoad={()=>setFarReady(true)} data-show={farReady}/>}
     <div className="atlas-plate atlas-preview" data-show={detail} />
     {(detail || nearReady) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src="/ornaments/atlas-detail-hd.webp?v=3" fetchPriority={detail?'high':'low'}
+      src="/ornaments/atlas-detail-hd.webp?v=4" fetchPriority={detail?'high':'low'}
       onLoad={()=>setNearReady(true)} data-show={detail && nearReady}/>}
   </>
 }

@@ -10,6 +10,12 @@ import {atlasPixels, atlasTiles} from '../src/atlas-tiles.ts'
 const {w,h}=atlasPixels
 const all=atlasTiles(0,0,w,h,w,h)
 
+test('the repainted cloud area cannot reuse the old immutable tiles',()=>{
+  const clouds=all.filter(t=>t.x<=4414 && t.x+t.w>4012 && t.y<=1520 && t.y+t.h>1347)
+  assert.equal(clouds.length,2)
+  for(const {src} of clouds) assert.ok(!/^\/ornaments\/atlas-v3\/\d-\d\.webp$/.test(src),src)
+})
+
 test('every tile is present and matches its position in the high-resolution panorama',()=>{
   assert.equal(new Set(all.map(t=>t.src)).size,48)
   let area=0

@@ -13,6 +13,36 @@ test('map coordinates and unique keys',()=>{
   assert.equal(new Set(places.map(p=>p.name)).size,places.length)
   assert.ok(places.every(p=>p.x>0 && p.x<1672 && p.y>0 && p.y<941 && p.description))
 })
+test('old books and saves cannot restore the two immortal factions to the mortal atlas',()=>{
+  const oldBook=[
+    {comment:'区域加载',content:"var SPECIAL_TITLE_MAP = {'监天塔':'凡界-天启城','大爱盟':'天地一家大爱盟'};"},
+    {comment:'动态内容控制权',content:`var CHAR_WI_MAP = {'星宿仙尊':'中州-天庭-星宿仙尊'};
+      var zoneToChars = [{sect:'天庭福地',pattern:['中州','监天塔'],chars:['龙公']},
+        {sect:'天地一家大爱盟',pattern:['大爱盟'],chars:['胡天语']}];`},
+    {comment:'天地一家大爱盟',content:'古月阴荒，胡天语，吴子胥'},
+    {comment:'南疆-古月阴荒',content:'古月阴荒'},
+    {comment:'世界事件触发器',uid:18,content:'真传序列夺位战'},
+  ]
+  const legacy={...state,用户面板:{所属势力:'天庭'},剧情标记:{天命主线:[],红尘支线:[
+    {标题:'旧盟邀约',提示:'前往中州神陆·天地一家大爱盟',状态:'进行中'},
+    {标题:'传信',提示:'把天庭的消息送往西星山村',状态:'进行中'},
+  ]},世界定位:{...state.世界定位,
+    当前大域:'中州神陆',当前区域:'天庭福地',当前场景:'监天塔',当前事件:'天庭旧事',
+    区域人物:[{姓名:'胡天语',当前位置:'中州·大爱盟'}]}}
+  const index=indexAtlas(legacy,oldBook,{})
+  for(const name of ['天庭','天庭福地','监天塔','大爱盟','天地一家大爱盟']) assert.ok(!index.landmarks.has(name),name)
+  assert.equal(locate(legacy,index.landmarks),undefined)
+  assert.deepEqual([...index.byPerson.keys()],['古月阴荒'])
+  assert.equal(index.byPerson.get('古月阴荒')[0].place.name,'西星山村')
+  assert.deepEqual(index.active,[])
+  const central=places.find(p=>p.name==='中州神陆')
+  assert.deepEqual(atlasDetails(central,legacy,oldBook,{},index).tasks,[])
+  const village=places.find(p=>p.name==='西星山村')
+  assert.equal(atlasDetails(village,legacy,oldBook,{},index).tasks[0][0],'传信')
+  const local=indexAtlas({...state,世界定位:{...state.世界定位,区域人物:legacy.世界定位.区域人物}},oldBook,{})
+  assert.ok(!local.byPerson.has('胡天语'))
+  assert.equal(local.byPerson.get('月姬')[0].place.name,'万蛊噬龙窟')
+})
 test('current scene wins over region and only locates the mortal realm',()=>{
   assert.equal(locate(state).name,'万蛊噬龙窟')
   assert.equal(locate({...state,世界定位:{...state.世界定位,当前界域:'灵界'}}),undefined)

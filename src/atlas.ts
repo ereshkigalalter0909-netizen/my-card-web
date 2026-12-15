@@ -1,4 +1,4 @@
-import { atlasIndex, findSite, landmarksFor, type Association } from './atlas-lore.ts'
+import { atlasIndex, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
 import data from './atlas-places.json' with { type: 'json' }
 import type { ZhutianGameState } from './gameState'
 import type { LorebookEntry } from './sillytavern/importer'
@@ -11,10 +11,7 @@ const standardLandmarks=landmarksFor(places)
 export function locate(state: ZhutianGameState, landmarks=standardLandmarks) {
   const w = state.世界定位
   if (w.当前界域 !== '凡界') return
-  for (const major of [false,true]) for (const part of [w.当前场景,w.当前区域,w.当前大域]) {
-    const match = findSite(part,landmarks,major)
-    if (match) return match
-  }
+  return resolvePosition([w.当前场景,w.当前区域,w.当前大域],landmarks)
 }
 
 type Lead = {uid:number; sites:string[]; title:string; hint:string; flag?:string; people?:string[]}
@@ -34,8 +31,8 @@ const leads: Lead[] = [
 export function indexAtlas(state:ZhutianGameState, entries:LorebookEntry[], flags:Record<string,unknown>) {
   const sect=state.用户面板.所属势力
   const rules=[...leads]
-  const home=sect && findSite(sect,standardLandmarks,false)
-  if (home) rules.push({uid:18,sites:[home.name],title:'真传序列夺位战',flag:'event_yuanying_comp_state',hint:'初入元婴，宗门演武钟响。参加真传序列大比，争夺核心洞府与神通传承。'})
+  const home=sect && resolvePosition([sect],standardLandmarks)
+  if (home && !home.major) rules.push({uid:18,sites:[home.name],title:'真传序列夺位战',flag:'event_yuanying_comp_state',hint:'初入元婴，宗门演武钟响。参加真传序列大比，争夺核心洞府与神通传承。'})
   const active=rules.filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.title)))
   return {...atlasIndex(places,entries,state,flags,active),active}
 }
@@ -46,8 +43,11 @@ export function atlasDetails(place: Place, state: ZhutianGameState, entries: Lor
   const nearby = (p: Place) => p === place || (place.kind === 'R' && place.name === p.region)
     || (place.kind==='S' && p.region==='四海' && p.name.startsWith(place.name))
   const sites = places.filter(nearby)
-  const matches = (text: string) => sites.some(p=>text.includes(p.name)) ||
-    [...landmarks].some(([key,p])=>nearby(p) && text.includes(key))
+  const matches = (text: string) => {
+    // Ignore obsolete 中州 prefixes in saved destinations without losing other stops.
+    const route=text.replace(/中州(?:神陆)?[\s·/的：:—-]*(?=天庭|监天塔|(?:天地一家)?大爱盟)/g,'')
+    return [...landmarks].some(([key,p])=>nearby(p) && route.includes(key))
+  }
   const linked=(lead:Lead)=>sites.some(p=>lead.sites.includes(p.name))
   const people = new Map<string,Association>()
   for (const [name,links] of byPerson) {
