@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, Crosshair, Maximize, Minus, Plus, Search, X } from 'lucide-react'
 import { CharacterPortrait } from './SceneCast'
 import type { ZhutianGameState } from './gameState'
@@ -50,14 +50,18 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   }
   const {scale,left,top} = view(camera)
   const detail = scale >= threshold
-  const offsetY=(p:Place)=>p.major?0:Math.max(18,(frontage[p.name]??0)*scale)
+  const offsetY=(p:Place,zoom=scale)=>p.major?0:Math.max(18,(frontage[p.name]??0)*zoom)
   const compact = w<=650 && h>480
+  // The card and the camera share the same bounds, including on narrow tablets.
+  const cardWidth=compact ? Math.min(420,w-52) : Math.min(w*.45,clamp(w*.34,430,570))
+  const gutter=compact ? 20 : Math.min(126,w*.2)
+  const cardLeft=Math.min(w*.62-cardWidth/2,w-cardWidth-gutter)
   const siteY=selected ? selected.y*scale+top : 0
-  const cardSide=selected && (compact ? siteY>h*.47 : selected.x*scale+left>w-325)
+  const above=compact && siteY>h*.47
   // A site near the southern edge cannot be panned to the top of a phone.
   // Cap the card at the free space on its side of the marker.
   const cardHeight=compact && selected
-    ? clamp(cardSide ? siteY-110 : h-siteY-offsetY(selected)-140, 110, h*.42)
+    ? clamp(above ? siteY-116 : h-siteY-offsetY(selected)-146, 110, h*.56)
     : undefined
   const showTiles = detail && scale*window.devicePixelRatio > 1.8
   if (!detail && selected && !selected.major) select(undefined)
@@ -80,8 +84,27 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     setFinding(false)
     setPerson(who)
     select(p)
-    const zoom=Math.max(scale,near)
-    setCamera({x:p.x+(w>650?110:0)/zoom,y:p.y+(w<=650?100:0)/zoom,zoom})
+    // Leave room for the top and bottom controls at the map boundaries.
+    const zoom=Math.min(limit,Math.max(scale,near,110/Math.min(p.y,H-p.y)))
+    if (compact) {
+      const south=h-(H-p.y)*zoom > h*.27
+      const targetY=south ? Math.min(h*.73,h-132-offsetY(p,zoom)) : h*.22
+      setCamera({x:p.x,y:p.y+(h/2-targetY)/zoom,zoom})
+    } else {
+      // An eastern marker that cannot pan left of the card fits on its right.
+      const east=w-(W-p.x)*zoom > cardLeft-80
+      const targetX=east ? (cardLeft+cardWidth+w)/2 : cardLeft*.62
+      setCamera({x:p.x+(w/2-targetX)/zoom,y:p.y,zoom})
+    }
+  }
+  function pickLabel(p:Place) {
+    const x=left+p.x*scale
+    if (!detail || compact || (x>cardLeft-80 && x<cardLeft+cardWidth+80)) {
+      focus(p)
+    } else {
+      setPerson('')
+      select(p)
+    }
   }
   useLayoutEffect(()=>{
     const dialog=modal.current!, node=board.current!
@@ -183,7 +206,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
         </svg>
         {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+offsetY(p)+top>-46 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
           data-here={detail && here===p} style={{left:Math.round(labelX(p)),top:Math.round(labelY(p))}}
-          onClick={()=>{if(!detail || w<=650 || left+p.x*scale>w-320)focus(p);else {setPerson('');select(p)}}}>{!p.major && <span className="atlas-pin" style={{height:offsetY(p)}} aria-hidden="true" />}{p.name}</button>)}
+          onClick={()=>pickLabel(p)}>{!p.major && <span className="atlas-pin" style={{height:offsetY(p)}} aria-hidden="true" />}{p.name}</button>)}
       </div>
       <div className="atlas-mist" style={{transform:'translate3d('+(left+w/2)*.038+'px,'+(top+h/2)*.045+'px,0)'}}/>
     </div>
@@ -204,7 +227,8 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
       <button title="查看全图" onClick={()=>{setFinding(false);select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
     </div>
-    {selected && info && <AtlasCard key={selected.name+person} initial={person} flip={!!cardSide} maxHeight={cardHeight} place={selected} opening={opening} close={()=>select(undefined)}
+    {selected && info && <AtlasCard key={selected.name+person} initial={person} above={above}
+      style={{left:cardLeft,width:cardWidth,maxHeight:cardHeight}} place={selected} opening={opening} close={()=>select(undefined)}
       info={info} loading={!entries && !error} error={error}/>}
   </dialog>
 }
@@ -245,7 +269,7 @@ function AtlasFinder({index,onPick,loading}:{index:ReturnType<typeof indexAtlas>
   </section>
 }
 
-function AtlasCard({place,initial,flip,maxHeight,opening,info,close,loading,error}:{initial:string;flip:boolean;maxHeight?:number;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
+function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:{initial:string;above:boolean;style:CSSProperties;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
   const [name,setName]=useState(initial)
   const active=info.associations.has(name)?name:info.people[0]
   const location=info.associations.get(active)
@@ -255,19 +279,23 @@ function AtlasCard({place,initial,flip,maxHeight,opening,info,close,loading,erro
     const chosen=group?.querySelector<HTMLElement>('[aria-pressed=true]')
     if(initial && group && chosen) group.scrollTop=chosen.offsetTop-group.offsetTop
   },[initial])
-  return <aside className="atlas-card" data-flip={flip} style={{maxHeight}} aria-label="地点详情">
-    <button className="atlas-close" aria-label="关闭地点详情" onClick={close}><X size={16}/></button>
-    <small>苍玄界　／　{place.region}</small>
-    <h2 className="ink-title">{place.name}</h2>
-    <p>{place.description}</p>
-    <h3>关联人物　{info.people.length}</h3>
-    {error && <p>世界书暂未载入，仅显示存档记录。</p>}
-    {loading && <p>正在翻阅世界书…</p>}
-    <div className="atlas-faces" ref={faces}>{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===active} onClick={()=>setName(n)}>
-      <CharacterPortrait opening={opening} name={n}/></button>)}</div>
-    {location && <p className="atlas-who"><strong>{active}</strong> <small>{location.source} · {location.place.name}</small></p>}
-    <h3>任务与见闻　{info.tasks.length}</h3>
-    {info.tasks.map(([title,t])=><details key={title}><summary>{title} <small>{t.status}</small></summary><p>{t.hint}</p></details>)}
-    {!loading && !info.tasks.length && <p>暂无当地任务记录</p>}
+  return <aside className="atlas-card" data-above={above} style={style} aria-label="地点详情">
+    <div className="atlas-card-head">
+      <small>苍玄界　／　{place.region}</small>
+      <button className="atlas-close" aria-label="关闭地点详情" onClick={close}><X size="1.2em"/></button>
+    </div>
+    <div className="atlas-card-content">
+      <h2 className="ink-title">{place.name}</h2>
+      <p>{place.description}</p>
+      <h3>关联人物　{info.people.length}</h3>
+      {error && <p>世界书暂未载入，仅显示存档记录。</p>}
+      {loading && <p>正在翻阅世界书…</p>}
+      <div className="atlas-faces" ref={faces}>{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===active} onClick={()=>setName(n)}>
+        <CharacterPortrait opening={opening} name={n}/></button>)}</div>
+      {location && <p className="atlas-who"><strong>{active}</strong> <small>{location.source} · {location.place.name}</small></p>}
+      <h3>任务与见闻　{info.tasks.length}</h3>
+      {info.tasks.map(([title,t])=><details key={title}><summary>{title} <small>{t.status}</small></summary><p>{t.hint}</p></details>)}
+      {!loading && !info.tasks.length && <p>暂无当地任务记录</p>}
+    </div>
   </aside>
 }

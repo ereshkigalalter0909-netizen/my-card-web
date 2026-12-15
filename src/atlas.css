@@ -64,26 +64,49 @@
 .atlas-controls svg {width:17px;height:17px}
 .mortal-atlas :is(.atlas-head,.atlas-controls,.atlas-card) button:hover {background:#daae5833}
 .atlas-card {
-  top:50%;right:30px;translate:0 -50%;width:clamp(215px,17vw,285px);
-  max-height:min(55dvh,420px);overflow:auto;overscroll-behavior:contain;
-  font:500 13px/1.65 var(--serif);padding:15px 16px;color:#e9d8b8;
+  --inset:1.45em;
+  top:50%;translate:0 -50%;max-height:min(84dvh,840px);
+  display:flex;flex-direction:column;color:#e9d8b8;
+  font:500 clamp(16px,1.32vw,22px)/1.7 var(--serif);
 }
-.atlas-card .atlas-close {position:absolute;right:9px;top:9px;padding:6px;display:flex}
-.atlas-card small {color:#ddb476; font-size:11px}
-.atlas-card h2 {font-size:27px;margin:4px 0}
-.atlas-card p {margin:5px 0;overflow-wrap:anywhere}
-.atlas-card h3 {margin:12px 0 7px;color:#e6c286;font-size:13px;padding-top:8px;border-top:1px solid #c69e5c55}
-.atlas-faces {display:flex;gap:5px;flex-wrap:wrap}
-.atlas-faces button {display:grid;place-items:center;overflow:hidden;width:37px;aspect-ratio:13/19;border:1px solid #a58956;background:#110f0e}
+.atlas-card-head {
+  flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:.65em .75em 0 var(--inset);
+}
+.atlas-card .atlas-close {display:grid;place-items:center;width:max(38px,2em);aspect-ratio:1}
+.atlas-card-content {
+  overflow:auto;overscroll-behavior:contain;padding:0 var(--inset) 1.25em;
+  overflow-wrap:anywhere;
+}
+.atlas-card small {color:#ddb476;font-size:.82em}
+.atlas-card h2 {font-size:2.2em;margin:.07em 0 .2em}
+.atlas-card p {margin:.4em 0}
+.atlas-card h2 + p {text-wrap:balance}
+.atlas-card h3 {margin:1em 0 .55em;color:#e6c286;font-size:1.04em;padding-top:.8em;border-top:1px solid #c69e5c55}
+.atlas-faces {display:flex;gap:.5em;flex-wrap:wrap;max-height:11em;overflow:auto;padding:4px}
+.atlas-faces button {flex:none;display:grid;place-items:center;overflow:hidden;width:3.35em;aspect-ratio:13/19;border:1px solid #a58956;background:#110f0e}
+.atlas-faces .ink-title {font-size:1.35em}
 .atlas-faces img {width:100%;height:100%;object-fit:cover;min-height:0}
 .atlas-faces button[aria-pressed=true] {border-color:#ffe597;box-shadow:0 0 6px #f2bd57}
-.atlas-card summary {cursor:pointer;padding:5px 0}
+.atlas-card .atlas-who {display:flex;flex-wrap:wrap;gap:2px .65em;align-items:baseline;margin:.7em 0}
+.atlas-card summary {cursor:pointer;padding:.4em 0}
 .atlas-card details p {color:#d5c5ae}
+@media(max-width:1000px),(max-height:540px) {
+  .atlas-card {--inset:1em;font-size:16px;max-height:calc(100dvh - 152px)}
+  .atlas-card-head {padding-top:.3em;padding-right:.35em}
+  .atlas-card-content {padding-bottom:.8em}
+  .atlas-card h2 {font-size:1.95em;margin:0}
+  .atlas-card h3 {margin:.7em 0 .4em;padding-top:.55em}
+  .atlas-faces {max-height:9.5em}
+  .atlas-faces button {width:2.9em}
+}
+@media(max-width:650px) and (min-height:481px) {
+  .atlas-card {top:auto;bottom:79px;translate:none}
+  .atlas-card[data-above=true] {bottom:auto;top:80px}
+}
 @media(max-width:650px){
-  .atlas-card {top:auto;bottom:79px;right:20px;translate:none;max-height:42dvh;width:min(260px,85vw)}
   .atlas-head,.atlas-controls {left:18px}
 }
-@media(max-height:480px){.atlas-card{max-height:70dvh;right:18px;top:50%;bottom:auto;translate:0 -50%}}
 
 .atlas-layers { position:absolute;inset:0;width:100%;height:100% }
 
@@ -123,24 +146,9 @@
 .atlas-finder button {display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;text-align:left;padding:2px 7px}
 .atlas-finder button:hover {background:#cba35027}
 .atlas-finder small {color:#cda56e}
-.atlas-card .atlas-who {display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;margin:8px 0}
-.atlas-faces {max-height:175px;overflow:auto;padding:3px}
-.atlas-faces button {flex-shrink:0}
 @media(max-width:650px){
   .atlas-head {max-width:calc(100% - 36px)}
   .atlas-head button {white-space:nowrap;padding-inline:8px}
   .atlas-head select {min-width:0}
   .atlas-finder {left:18px}
-  .atlas-faces {max-height:114px}
-  .atlas-card {padding:12px 14px}
-  .atlas-card h3 {margin:8px 0 3px;padding-top:5px}
-  .atlas-card h2 {margin:0}
-  .atlas-card p {margin:4px 0}
-  .atlas-card .atlas-who {margin:5px 0}
-}
-@media(min-width:651px),(max-height:480px) {
-  .atlas-card[data-flip=true] {right:auto;left:24px}
-}
-@media(max-width:650px) and (min-height:481px) {
-  .atlas-card[data-flip=true] {bottom:auto;top:80px}
 }
