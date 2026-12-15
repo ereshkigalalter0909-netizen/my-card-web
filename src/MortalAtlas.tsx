@@ -71,7 +71,8 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     ? clamp(above ? siteY-116 : h-siteY-offsetY(selected)-146, 110, h*.56)
     : undefined
   const showTiles = detail && scale*window.devicePixelRatio > 1.8
-  if (!detail && selected && !selected.major) select(undefined)
+  // A region card belongs to the overview, a site card to the detail plate.
+  if (selected && selected.major === detail) select(undefined)
   function move(from:Point,to:Point,factor:number) {
     setCamera(current=>{
       const previous=view(current)
@@ -92,6 +93,11 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     setFinding(false)
     setPerson(who)
     select(p)
+    if (p.major) {
+      // Explicit region lookups (including people) can still show the overview card.
+      setCamera({...center,zoom:0})
+      return
+    }
     // Leave room for the top and bottom controls at the map boundaries.
     const zoom=Math.min(limit,Math.max(scale,near,110/Math.min(p.y,H-p.y)))
     if (compact) {
@@ -107,6 +113,13 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   }
   function pickLabel(p:Place) {
     setHover(undefined)
+    if (p.major) {
+      setFinding(false)
+      setPerson('')
+      select(undefined)
+      setCamera({x:p.x,y:p.y,zoom:near})
+      return
+    }
     const x=left+p.x*scale
     if (!detail || compact || (x>cardLeft-80 && x<cardLeft+cardWidth+80)) {
       focus(p)
@@ -148,7 +161,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   const visible: Place[]=[]
   // Reserve label space in screen pixels, including when the map is zoomed out.
   for(const p of new Set([selected,here,...places.filter(p=>p.major),...places.filter(p=>p.kind==='A'),...places])) {
-    if (!p || (!detail && !p.major) || (detail && p.major && p!==selected && p!==here)) continue
+    if (!p || p.major === detail) continue
     if (p!==selected && p!==here) {
       const minScale = p.major ? 0 : p.kind === 'A' ? threshold : ['C','T'].includes(p.kind) ? threshold*1.12 : threshold*1.43
       if (scale < minScale || scale <= fit+.001 && !p.major) continue
