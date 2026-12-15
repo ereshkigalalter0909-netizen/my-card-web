@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
 import { canonical, chapters, encounters, illustrations, mortalRoster, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
-import { collectionList, realms, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
+import { collectionList, realms, sections, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
 import './codex.css'
 
 function Portrait({person, known}: {person:Profile; known:boolean}) {
@@ -63,12 +63,7 @@ function Story({episode, finish}: {episode:Episode; finish:()=>void}) {
 }
 
 const views = {凡界:'mortal',灵界:'sect',仙界:'immortal',魔界:'demon'}
-const groups: {title:string; cover:string; tabs:Category[]}[] = [
-  {title:'人物',cover:'hongchen-silhouette.png',tabs:['男性','女性']},
-  {title:'灵兽',cover:'lingshou-guardian.png',tabs:['灵兽']},
-  {title:'灵药',cover:'xumi-gourd.png',tabs:['灵药鉴赏']},
-  {title:'法器与功法',cover:'xumi-twin-swords.png',tabs:['法器鉴赏','功法鉴赏']},
-]
+const categories: Category[] = ['男性','女性',...sections]
 // Hosted illustrations take precedence. Keys use the category and normalized name.
 const itemIllustrations:Record<string,string> = {}
 const sheets = {
@@ -130,12 +125,6 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     }
     return {entries,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
   },[chat])
-  const group=groups.find(g=>category && g.tabs.includes(category))
-  function switchTab(tab:Category) {
-    chooseCategory(tab)
-    setSearch('')
-    setMetOnly(false)
-  }
   const rows=realm && category ? book.entries(realm,category) : []
   const list=rows.filter(p=>(!metOnly||p.met||p.item) && (p.name.includes(search.trim())||p.name===canonical(search)))
   const people=category==='男性'||category==='女性'
@@ -147,7 +136,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   },[])
   useLayoutEffect(() => {
     modal.current?.querySelector<HTMLButtonElement>('header button')?.focus({preventScroll:true})
-  },[realm,group,leaf,episode])
+  },[realm,category,leaf,episode])
   function back() {
     if (episode) play(undefined)
     else if (leaf) select(undefined)
@@ -161,7 +150,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     onCancel={event => { event.preventDefault(); back() }}>
     <header>
       <span className="folio-seal">{realm?.[0]??'诸'}</span>
-      <h2 id="folio-title">{group?.title??realm??'诸天图鉴'}</h2>
+      <h2 id="folio-title">{category??realm??'诸天图鉴'}</h2>
       <small>{category ? realm : realm ? '诸天图鉴' : '四界总览'}</small>
       {realm && <button onClick={back}><ArrowLeft size={16} />{episode ? '小传' : leaf ? '名录' : category ? '分类' : '四界'}</button>}
       <button aria-label="关闭图鉴" onClick={onClose}><X size={19} /></button>
@@ -174,22 +163,17 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
       </button>)}
     </div>}
     {realm && !category && <div className="folio-sections">
-      {groups.map(({title,cover,tabs})=>{
-        const all=tabs.flatMap(tab=>book.entries(realm,tab))
+      {categories.map(kind=>{
+        const all=book.entries(realm,kind)
         const count=all.filter(e=>e.met||e.item).length
-        return <button key={title} onClick={()=>switchTab(tabs[0])}>
-          <img alt="" src={'/ornaments/'+cover} />
-          <strong>{title}</strong>
+        return <button key={kind} onClick={()=>chooseCategory(kind)}>
+          <strong>{kind}</strong>
           <span>已收录　{count} / {all.length}</span>
         </button>
       })}
     </div>}
     {category && <div hidden={!!leaf} className="folio-index">
       <div className="folio-tools">
-        {group && group.tabs.length>1 && <div className="folio-tabs" role="group" aria-label={group.title+'分类'}>
-          {group.tabs.map(tab=><button type="button" key={tab} aria-pressed={category===tab}
-            onClick={()=>{if(category!==tab) switchTab(tab)}}>{tab.replace('鉴赏','')}</button>)}
-        </div>}
         <span>已收录　{rows.filter(e=>e.met||e.item).length} / {rows.length}</span>
         <label><input type="checkbox" checked={metOnly} onChange={e=>setMetOnly(e.target.checked)} />只看已解锁</label>
         <label><Search size={16}/><input type="search" placeholder={people?'查找姓名':'查找名称'} aria-label="查找条目" value={search} onChange={e=>setSearch(e.target.value)} /></label>

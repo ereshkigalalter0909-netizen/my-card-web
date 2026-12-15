@@ -62,12 +62,20 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.folio-sections { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.character-codex:has(> .folio-sections) {
+  width: min(94vw, 780px);
+  height: fit-content;
+  max-height: 94dvh;
+  padding: clamp(12px, 2vw, 24px);
+}
+.folio-sections {
+  flex: 0 1 auto;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: clamp(8px, 1.6vw, 16px);
+  padding: clamp(12px, 2.5vh, 22px) 1px 1px;
+}
 .folio-portals button:disabled { cursor: default; }
 .folio-portals button:disabled span { color: #dbc8a7; }
-.folio-tabs { display: flex; gap: 5px; margin-right: 12px; }
-.folio-tabs button { min-width: 5em; }
-.folio-tabs button[aria-pressed=true] { border-color: var(--foil); }
 .folio-portals button, .folio-sections button {
   position: relative;
   isolation: isolate;
@@ -81,7 +89,7 @@
   border-color: #ad824f;
   box-shadow: inset 0 0 0 5px #171310ac, inset 0 0 0 6px #f1c77a60;
 }
-.folio-portals img, .folio-sections img {
+.folio-portals img {
   position: absolute;
   z-index: -2;
   inset: 0;
@@ -124,19 +132,21 @@
 .folio-portals span { bottom: 5%; }
 @media (max-height: 640px) { .folio-portals strong { top: 53%; font-size: 32px; } }
 .folio-sections button {
-  min-height: 154px;
-  align-items: flex-start;
-  padding-left: 9%;
-  gap: 14px;
-  background: radial-gradient(ellipse at 86% 45%,#735630,#201d18 63%,#151316);
+  min-height: clamp(100px, 16dvh, 140px);
+  gap: 8px;
+  background: radial-gradient(ellipse at 50% 38%,#543e26,#251e18 80%);
 }
-.folio-sections button:is(:nth-child(2),:nth-child(3)) { background: radial-gradient(ellipse at 86% 45%,#385858,#192526 60%,#111415); }
-.folio-sections img { object-fit: contain; left: auto; right: 1%; top: 3%; width: 60%; height: 94%; opacity: .85; }
-.folio-sections strong { font-size: clamp(27px,2.55vw,41px); }
+.folio-sections button:nth-child(even) {
+  background: radial-gradient(ellipse at 50% 38%,#2c4846,#142021 80%);
+}
+.folio-sections strong { font-size: clamp(19px, 4vw, 32px); }
 .folio-sections span { font-size: 13px; text-shadow: 0 1px 4px black; }
-.character-codex .folio-sections button:enabled:hover { background: radial-gradient(ellipse at 78% 50%,#956832,#542620 75%); }
+.character-codex .folio-sections button:enabled:is(:hover,:focus-visible) {
+  border-color: var(--foil);
+  background: radial-gradient(ellipse at 50% 38%,#86432b,#491f19 85%);
+}
 @media (prefers-reduced-motion:no-preference) {
-  :is(.folio-portals,.folio-sections) button:enabled:is(:hover,:focus-visible) img { transform: scale(1.05); }
+  .folio-portals button:enabled:is(:hover,:focus-visible) img { transform: scale(1.05); }
 }
 .folio-tools > span { color: var(--foil); margin-right: 12px; }
 .folio-tools { margin: 14px 0; flex-wrap: wrap; color: #d8c8ac; font-size: 14px; }
@@ -277,13 +287,10 @@
 .folio-story footer { justify-content: space-between; margin-top: 10px; }
 
 @media (max-width: 700px) {
-  .folio-portals, .folio-sections { grid-template-columns: repeat(2,minmax(0,1fr)); padding-inline: 2px; }
-  .folio-sections strong { font-size: clamp(23px,6vw,29px); }
-  .folio-sections span { font-size: 12px; }
-  .folio-sections button { padding: 0; align-items: center; justify-content: flex-end; gap: 5px; padding-bottom: 8%; min-height: 185px; }
-  .folio-sections img { width: 88%; right: 6%; height: 63%; top: 6%; }
-  .folio-tabs { width: 100%; margin: 0 0 4px; }
-  .folio-tabs button { flex: 1; min-height: 34px; }
+  .folio-portals { grid-template-columns: repeat(2,minmax(0,1fr)); padding-inline: 2px; }
+  .folio-sections button { min-height: clamp(90px, 24vw, 110px); }
+  .folio-sections strong { font-size: clamp(16px, 5vw, 28px); }
+  .folio-sections span { font-size: clamp(10px, 2.8vw, 12px); }
   .character-codex { width: 100%; height: 100dvh; font-size: 14px; }
   .character-codex > header { gap: 5px; flex-wrap: wrap; }
   .character-codex > header button { padding: 7px; gap: 2px; }
@@ -310,8 +317,6 @@
 @media (max-height: 520px) {
   .character-codex { height: 100dvh; padding: 10px; }
   .character-codex > header { padding-block: 3px; }
-  .folio-sections button { min-height: 120px; }
-  .folio-sections img { height: 91%; top: 5%; }
-  @media (max-width:700px) { .folio-sections button { align-items: flex-start; justify-content: center; padding: 0 8%; } .folio-sections img { width: 55%; opacity: .52; } }
+  .folio-sections button { min-height: 80px; gap: 4px; }
   .folio-tools { margin: 4px 0; }
 }
