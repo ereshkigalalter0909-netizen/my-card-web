@@ -6,6 +6,7 @@ import { cardValues, openingData, projectCard } from '../card/state'
 import type { Batch, ItemLocks, Recipe } from '../alchemy'
 import type { MemoryChange } from './memory'
 import { rewindCodex, trackCodex, type CodexEntry } from '../codex'
+import type { Discovery } from '../catalog'
 
 export type Variables = {
   opening: number
@@ -32,6 +33,7 @@ export type ChatMessage = {
 }
 export type ChatSession = {
   codex?: CodexEntry[]
+  discoveries?: Discovery[]
   memoryEnabled?: boolean
   id: string
   name: string
@@ -65,9 +67,9 @@ export function updateLive(chat: ChatSession, stats: Stats, dao = chat.variables
         ...(stats.learnedArt ? { 功法: { 辅修功法: { 归息篇: {} } } } : {}) },
     })
     if (!changed) throw new TypeError('角色变量异常')
-    return { ...chat, updatedAt: Date.now(), variables: { ...chat.variables, ...changed } }
+    return trackCodex({ ...chat, updatedAt: Date.now(), variables: { ...chat.variables, ...changed } })
   }
-  return { ...chat, updatedAt: Date.now(), variables: variablesFor({ ...chat.variables, stats, dao }, chat.messages) }
+  return trackCodex({ ...chat, updatedAt: Date.now(), variables: variablesFor({ ...chat.variables, stats, dao }, chat.messages) })
 }
 
 // The prompt flattens world fields and stats. Keep their mirrored UI values
@@ -145,7 +147,7 @@ function snapshotAt(chat: ChatSession, index: number): ChatSession {
   const snapshot = chat.messages[index]?.variablesAfter
   if (!Number.isInteger(index) || !snapshot) throw new RangeError('楼层不存在或缺少快照')
   return {
-    ...chat, codex: undefined, pendingAlchemy: undefined, messages: structuredClone(chat.messages.slice(0, index + 1)),
+    ...chat, codex: undefined, discoveries: undefined, pendingAlchemy: undefined, messages: structuredClone(chat.messages.slice(0, index + 1)),
     variables: structuredClone(snapshot), updatedAt: Date.now(),
   }
 }

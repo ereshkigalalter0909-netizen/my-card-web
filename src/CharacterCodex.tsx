@@ -1,7 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
+import { ArrowLeft, ChevronRight, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
-import { canonical, chapters, encounters, illustrations, mortalRoster, type Encounter, type Episode, type Profile } from './codex'
+import { canonical, chapters, encounters, illustrations, profiles, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
+import { collectionList, realms, sections, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
 import './codex.css'
 
 function Portrait({person, known}: {person:Profile; known:boolean}) {
@@ -22,7 +23,7 @@ function Biography({person, met, play}: {person:Profile; met:Encounter; play:(ep
   const memories = record?.羁绊记忆?.filter(line => line && line !== '无')
   const stories = chapters(person, met)
   return <div className="folio-detail">
-    <Portrait person={person} known />
+    {person.sex==='异' ? <ItemPortrait name={person.name} kind="灵兽" known/> : <Portrait person={person} known />}
     <article>
       <small>{person.region}　／　{person.place}</small>
       <h3>{person.name}</h3>
@@ -67,57 +68,139 @@ function Story({episode, finish}: {episode:Episode; finish:()=>void}) {
   </section>
 }
 
+const views = {凡界:'mortal',灵界:'sect',仙界:'immortal',魔界:'demon'}
+const covers = {
+  男性:'daofa-swordsman.png', 女性:'hongchen-silhouette.png', 灵兽:'lingshou-guardian.png',
+  灵药鉴赏:'xumi-gourd.png', 法器鉴赏:'xumi-twin-swords.png', 功法鉴赏:'daofa-crane.png',
+}
+// Hosted illustrations take precedence. Keys use the category and normalized name.
+const itemIllustrations:Record<string,string> = {}
+const sheets = {
+  灵药鉴赏:{file:'medicines',names:['凝露草','青灵芝','赤血参','回灵丹','小还元丹','九转仙丹']},
+  功法鉴赏:{file:'manuals',names:['天命蚕丝','九幽玄天神功','归息篇','太清大黄庭','太和天罡符箓']},
+}
+function ItemPortrait({kind,name,known}:{kind:Section;name:string;known:boolean}) {
+  const [failed,setFailed]=useState(false)
+  if(!known) return <span className="folio-art unknown" data-kind={kind}>
+    <span><LockKeyhole size={12}/>未解锁</span>
+  </span>
+  const url=itemIllustrations[itemKey({kind,name})]
+  const sheet=kind==='灵药鉴赏'||kind==='功法鉴赏'?sheets[kind]:undefined
+  const index=sheet?.names.indexOf(name)??-1
+  return <span className="folio-art item-art">
+    {url && !failed ? <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/> :
+      sheet && index>=0 ? <span role="img" aria-label={name} style={{
+        backgroundImage:'url(/ornaments/codex-'+sheet.file+'.webp)',
+        backgroundPosition:(index%3)*50+'% '+Math.floor(index/3)*100+'%',
+      }}/> :
+      <><b aria-hidden="true">{name[0]}</b><small>{failed?'立绘加载失败':'立绘待补'}</small></>}
+  </span>
+}
+const categories:Category[] = ['男性','女性',...sections]
+type Leaf = {name:string; person?:Profile; met?:Encounter; item?:Discovery}
+
+function Specimen({item}: {item:Discovery}) {
+  return <div className="folio-detail specimen">
+    <ItemPortrait kind={item.kind} name={item.name} known/>
+    <article>
+      <small>{item.realm}　／　{item.kind}</small>
+      <h3>{item.name}</h3>
+      <p className="folio-relation">{item.grade}</p>
+      <h4>初次收录</h4>
+      <p>{[item.first,item.source].filter(v=>v && v!=='无').join('　·　')}</p>
+      <h4>鉴赏记载</h4>
+      <p>{introduction(item)}</p>
+    </article>
+  </div>
+}
+
 export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>void}) {
   const modal = useRef<HTMLDialogElement>(null)
-  const [sex,setSex] = useState('')
+  const [realm,chooseRealm] = useState<Realm>()
+  const [category,chooseCategory] = useState<Category>()
   const [search,setSearch] = useState('')
   const [metOnly,setMetOnly] = useState(false)
-  const [person,select] = useState<Profile>()
+  const [leaf,select] = useState<Leaf>()
   const [episode,play] = useState<Episode>()
-  const seen = useMemo(() => encounters(chat),[chat])
-  const met = person && seen.get(person.name)
-  const list = mortalRoster.filter(p => (!sex || p.sex === sex) && (!metOnly || seen.has(p.name))
-    && (p.name.includes(search.trim()) || p.name === canonical(search)))
-    .sort((a,b) => Number(seen.has(b.name))-Number(seen.has(a.name)))
+  const book = useMemo(() => {
+    const current=ensureCodex(chat)
+    const seen=encounters(current)
+    const roster=[...profiles,...current.codex.flatMap(e=>e.profile && !profiles.some(p=>p.name===e.name)?[e.profile]:[])]
+    const items=current.discoveries
+    function entries(r:Realm,k:Category):Leaf[] {
+      const people=roster.filter(p=>p.realm===r && (p.sex==='异' ? k==='灵兽' : k===p.sex+'性'))
+        .map(person=>({name:person.name,person,met:seen.get(person.name)}))
+      const goods=k==='男性'||k==='女性' ? [] : collectionList(items,r,k)
+      return [...people,...goods].sort((a:Leaf,b:Leaf)=>Number(!!(b.met||b.item))-Number(!!(a.met||a.item)))
+    }
+    return {entries,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
+  },[chat])
+  const rows=realm && category ? book.entries(realm,category) : []
+  const list=rows.filter(p=>(!metOnly||p.met||p.item) && (p.name.includes(search.trim())||p.name===canonical(search)))
+  const people=category==='男性'||category==='女性'
 
   useLayoutEffect(() => {
     const dialog = modal.current!
     dialog.showModal()
     return () => dialog.close()
   },[])
+  useLayoutEffect(() => {
+    modal.current?.querySelector<HTMLButtonElement>('header button')?.focus({preventScroll:true})
+  },[realm,category,leaf,episode])
   function back() {
     if (episode) play(undefined)
-    else if (person) select(undefined)
+    else if (leaf) select(undefined)
+    else if (category) {chooseCategory(undefined);setSearch('');setMetOnly(false)}
+    else if (realm) chooseRealm(undefined)
     else onClose()
   }
 
   return <dialog className="character-codex" ref={modal} aria-labelledby="folio-title"
+    onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();if(!event.repeat)back()}}}
     onCancel={event => { event.preventDefault(); back() }}>
     <header>
-      <span className="folio-seal">凡</span><h2 id="folio-title">人物图鉴</h2>
-      <small>已相识　<b>{seen.size}</b> / {mortalRoster.length}</small>
-      {person && <button onClick={back}><ArrowLeft size={16} />{episode ? '小传' : '名录'}</button>}
-      <button aria-label="关闭人物图鉴" onClick={onClose}><X size={19} /></button>
+      <span className="folio-seal">{realm?.[0]??'诸'}</span>
+      <h2 id="folio-title">{category??realm??'诸天图鉴'}</h2>
+      <small>{category ? realm : realm ? '诸天图鉴' : '四界总览'}</small>
+      {realm && <button onClick={back}><ArrowLeft size={16} />{episode ? '小传' : leaf ? '名录' : category ? '分类' : '四界'}</button>}
+      <button aria-label="关闭图鉴" onClick={onClose}><X size={19} /></button>
     </header>
-    <div hidden={!!person} className="folio-index">
-      <div className="folio-realms">
-        <b>凡界</b>
-        {['灵界','仙界','魔界'].map(realm => <button key={realm} disabled title="尚未开放"><LockKeyhole size={12} />{realm}</button>)}
-      </div>
+    {!realm && <div className="folio-portals">
+      {realms.map((r,i)=><button key={r} onClick={()=>chooseRealm(r)}>
+        <img alt="" src={'/ornaments/codex-'+views[r]+'.webp'} />
+        <small>卷　{'壹贰叁肆'[i]}</small><strong>{r}</strong>
+        <span>已收录　{book.count(r)}</span>
+      </button>)}
+    </div>}
+    {realm && !category && <div className="folio-sections">
+      {categories.map(k=>{
+        const all=book.entries(realm,k)
+        const count=all.filter(e=>e.met||e.item).length
+        return <button key={k} onClick={()=>chooseCategory(k)}>
+          <img alt="" src={'/ornaments/'+covers[k]} />
+          <strong>{k}</strong>
+          <span>{all.length?'已收录　'+count+' / '+all.length:'暂无收录'}</span>
+          <ChevronRight size={18}/>
+        </button>
+      })}
+    </div>}
+    {category && <div hidden={!!leaf} className="folio-index">
       <div className="folio-tools">
-        {['','女','男'].map(key => <button key={key} aria-pressed={sex === key} onClick={() => setSex(key)}>{key ? key+'性' : '全部'}</button>)}
-        <label><input type="checkbox" checked={metOnly} onChange={e => setMetOnly(e.target.checked)} />只看已相识</label>
-        <label><Search size={16} /><input type="search" placeholder="查找姓名" aria-label="查找姓名" value={search} onChange={e => setSearch(e.target.value)} /></label>
+        <span>已收录　{rows.filter(e=>e.met||e.item).length} / {rows.length}</span>
+        <label><input type="checkbox" checked={metOnly} onChange={e=>setMetOnly(e.target.checked)} />只看已解锁</label>
+        <label><Search size={16}/><input type="search" placeholder={people?'查找姓名':'查找名称'} aria-label="查找条目" value={search} onChange={e=>setSearch(e.target.value)} /></label>
       </div>
-      <div className="folio-grid" role="region" aria-label="人物名录" tabIndex={0} key={sex + Number(metOnly) + search}>
-        {list.map(p => <button key={p.name} disabled={!seen.has(p.name)} onClick={() => select(p)}>
-          <Portrait person={p} known={seen.has(p.name)} />
+      <div className={'folio-grid'+(people?'':' folio-items')} role="region" aria-label="图鉴名录" tabIndex={0} key={Number(metOnly)+search}>
+        {list.map(p=><button key={p.name} disabled={!p.met&&!p.item} onClick={()=>select(p)}>
+          {category==='男性'||category==='女性' ? p.person && <Portrait person={p.person} known={!!p.met}/> :
+            <ItemPortrait kind={category} name={p.name} known={!!(p.met||p.item)}/>}
           <span className="folio-name">{p.name}</span>
+          {p.item && <small>{p.item.grade||p.item.source}</small>}
         </button>)}
-        {!list.length && <p>{metOnly ? '本档尚未结识符合条件的人物' : '名录中未找到此人'}</p>}
+        {!list.length && <p>{search||metOnly?'没有符合条件的条目':people?'此界的人物小传尚待补录。':category==='灵兽'?'灵兽首次进入灵兽面板后收录。':'首次获得后，便会记入此卷。'}</p>}
       </div>
-    </div>
-    {person && met && (episode ? <Story episode={episode} finish={back} /> :
-      <Biography person={person} met={met} play={play} />)}
+    </div>}
+    {episode ? <Story episode={episode} finish={back}/> : leaf?.item ? <Specimen item={leaf.item}/> :
+      leaf?.person && leaf.met && <Biography person={leaf.person} met={leaf.met} play={play}/>}
   </dialog>
 }

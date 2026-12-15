@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import { validRecipe } from '../alchemy'
-import { trackCodex, validCodex } from '../codex'
+import { ensureCodex, validCodex } from '../codex'
+import { validDiscoveries } from '../catalog'
 import { wavePresetId } from '../card/state'
 import { openings } from '../demoContent'
 import { isGameState } from '../gameState'
@@ -63,8 +64,8 @@ export function presetRow(config: Presets): Preset {
 
 export async function saveChat(chat: ChatSession, source?: ChatSession) {
   await db.transaction('rw', db.chats, db.settings, async () => {
-    if (source) await db.chats.put(source.codex ? source : trackCodex(source))
-    await db.chats.put(chat.codex ? chat : trackCodex(chat))
+    if (source) await db.chats.put(ensureCodex(source))
+    await db.chats.put(ensureCodex(chat))
     await db.settings.put({ key: 'activeChatId', value: chat.id })
   })
   rememberChat(chat.id)
@@ -111,8 +112,8 @@ export async function loadChat(id: string) {
   const chat = await db.transaction('rw', db.chats, db.settings, async () => {
     const row = await db.chats.get(id)
     if (!row) throw new Error('会话不存在')
-    const saved = row.codex ? row : trackCodex(row)
-    if (!row.codex) await db.chats.put(saved)
+    const saved = ensureCodex(row)
+    if (saved!==row) await db.chats.put(saved)
     if (slotIds.includes(id)) {
       saved.id = newChatId()
       saved.createdAt = saved.updatedAt = Date.now()
@@ -164,6 +165,7 @@ function validChat(row: unknown) {
   if (row.pendingAlchemy !== undefined && !validRecipe(row.pendingAlchemy)) return false
   if (row.memoryEnabled !== undefined && typeof row.memoryEnabled !== 'boolean') return false
   if (row.codex !== undefined && !validCodex(row.codex,row.messages.length)) return false
+  if (row.discoveries !== undefined && !validDiscoveries(row.discoveries)) return false
   let previousId = -2
   for (const [index, message] of row.messages.entries()) {
     if (!isRecord(message) || !Number.isSafeInteger(message.timestamp) || message.role !== 'assistant' ||
@@ -195,7 +197,7 @@ export function parseBackup(input: unknown): FullBackup {
       !Array.isArray(value.settings) || !value.settings.every(r => isRecord(r) && typeof r.key === 'string' && r.key && Object.hasOwn(r, 'value')) ||
       !Array.isArray(value.chats) || !value.chats.every(validChat)) throw new Error('备份版本或数据格式无效')
   const backup = value as unknown as FullBackup
-  return {...backup, chats: backup.chats.map(chat => chat.codex ? chat : trackCodex(chat))}
+  return {...backup, chats: backup.chats.map(ensureCodex)}
 }
 
 export async function importAllData(input: unknown, database = db) {
