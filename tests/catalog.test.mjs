@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {ensureCodex,profiles,rewindCodex,trackCodex} from '../src/codex.ts'
+import {chapters,encounters,ensureCodex,mortalRoster,profiles,rewindCodex,trackCodex} from '../src/codex.ts'
 import {collectionList,introduction,validDiscoveries} from '../src/catalog.ts'
 
 function scene(state={},cardData={}) {
@@ -10,6 +10,27 @@ function scene(state={},cardData={}) {
   },cardData}
 }
 const save=(...list)=>({messages:list.map(variablesAfter=>({variablesAfter})),variables:list.at(-1)})
+
+test('仅解锁固定名册人物，含性别与介绍的临时角色和旧存档动态卡都不进入图鉴',()=>{
+  const extra={姓名:'过路人',性别:'女',介绍:'过路客商'}
+  const state=scene({在场人物:[extra,{姓名:'天宁'},{姓名:'天蝶'}],角色面板:[{姓名:'张仇',好感度:100}]})
+  const chat=trackCodex(save(state))
+  assert.deepEqual(chat.codex.map(e=>e.name),['天蝶'])
+  const old={name:'过路人',first:'药谷',profile:{realm:'凡界',name:'过路人',sex:'女',bio:'过路客商',region:'南疆',place:'药谷'}}
+  assert.deepEqual([...encounters({...chat,codex:[...chat.codex,old]}).keys()],['天蝶'])
+  assert.deepEqual(chapters(old.profile,{peak:100}),[])
+  assert.deepEqual(chapters(mortalRoster.find(p=>p.name==='天蝶'),{peak:100}),[])
+})
+
+test('旧版名册回查确实在场的宗门与城镇人物，不清空已解锁记录，也不解锁其他界域',()=>{
+  const start=scene({在场人物:['张仇','昙鸾','莲隐师太','天蝶','梦涵'].map(姓名=>({姓名}))})
+  const later=scene({世界定位:{当前场景:'山巅',当前界域:'灵界'},在场人物:[{姓名:'月姬'}],用户面板:{本命法宝:'井中月'}})
+  const legacy={...save(start,later),codex:[{name:'苏媚儿',first:'山谷'}],discoveries:[]}
+  const upgraded=ensureCodex(legacy)
+  assert.deepEqual([...encounters(upgraded).keys()],['张仇','昙鸾菩萨','莲隐师太','天蝶','苏媚儿'])
+  assert.deepEqual(upgraded.discoveries,[])
+  assert.equal(ensureCodex(upgraded),upgraded)
+})
 
 test('仙僵由任一面板解锁，只出现一次，普通人物仍须在场',()=>{
   const spirit={名称:'本命仙僵·幽蘅',类型:'本命仙僵'}
@@ -23,7 +44,7 @@ test('仙僵由任一面板解锁，只出现一次，普通人物仍须在场',
   const beast=scene({灵兽面板:[{名称:'赤羽',类型:'契约灵兽',介绍:'火鸟'},{名称:'无尘',类型:'仙僵'}]},
     {灵兽面板:{无尘:{性别:'男',类型:'仙僵'}}})
   const chat=trackCodex(save(beast))
-  assert.equal(chat.codex[0].profile.sex,'男')
+  assert.deepEqual(chat.codex,[])
   assert.deepEqual(chat.discoveries.map(e=>e.name),['赤羽'])
 })
 

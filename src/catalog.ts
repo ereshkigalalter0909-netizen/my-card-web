@@ -44,7 +44,7 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
   const {state,cardData}=variables
   const {当前界域:realm,当前场景:first}=state.世界定位
   const player=state.用户面板
-  if(!isRealm(realm)) return
+  if(realm!=='凡界') return
   const origin=realm
   function add(kind:Section, source:string, label:string, data:Fields={}) {
     const name=itemName(label)

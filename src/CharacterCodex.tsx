@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ChevronRight, LockKeyhole, Search, X } from 'lucide-react'
+import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
-import { canonical, chapters, encounters, illustrations, profiles, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
-import { collectionList, realms, sections, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
+import { canonical, chapters, encounters, illustrations, mortalRoster, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
+import { collectionList, realms, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
 import './codex.css'
 
 function Portrait({person, known}: {person:Profile; known:boolean}) {
@@ -20,7 +20,6 @@ function Portrait({person, known}: {person:Profile; known:boolean}) {
 
 function Biography({person, met, play}: {person:Profile; met:Encounter; play:(episode:Episode)=>void}) {
   const {record,peak} = met
-  const memories = record?.羁绊记忆?.filter(line => line && line !== '无')
   const stories = chapters(person, met)
   return <div className="folio-detail">
     {person.sex==='异' ? <ItemPortrait name={person.name} kind="灵兽" known/> : <Portrait person={person} known />}
@@ -28,15 +27,10 @@ function Biography({person, met, play}: {person:Profile; met:Encounter; play:(ep
       <small>{person.region}　／　{person.place}</small>
       <h3>{person.name}</h3>
       <p>{person.bio}</p>
-      <h4>此间缘分</h4>
-      <p className="folio-relation">
-        {[record?.境界,record?.关系阶段].filter(v => v && v !== '无').map((v,i) => <span key={i}>{v}</span>)}
-        {peak !== undefined && <span>好感 {record?.好感度 ?? peak}　最高 {peak}</span>}
-      </p>
-      {met.first && <p>初遇于{met.first}</p>}
-      {memories?.map((line,i) => <p key={i}>{line}</p>)}
+      {met.first && met.first!=='无' && <p className="folio-relation">初遇于{met.first}</p>}
       {stories.length > 0 && <>
         <h4>缘分篇章</h4>
+        {peak !== undefined && <p className="folio-relation">好感 {record?.好感度 ?? peak}　最高 {peak}</p>}
         <div className="folio-chapters">
           {stories.map(({level,unlocked,episode}) =>
             <button type="button" key={level} disabled={!episode} data-open={unlocked} onClick={() => episode && play(episode)}>
@@ -69,10 +63,12 @@ function Story({episode, finish}: {episode:Episode; finish:()=>void}) {
 }
 
 const views = {凡界:'mortal',灵界:'sect',仙界:'immortal',魔界:'demon'}
-const covers = {
-  男性:'daofa-swordsman.png', 女性:'hongchen-silhouette.png', 灵兽:'lingshou-guardian.png',
-  灵药鉴赏:'xumi-gourd.png', 法器鉴赏:'xumi-twin-swords.png', 功法鉴赏:'daofa-crane.png',
-}
+const groups: {title:string; cover:string; tabs:Category[]}[] = [
+  {title:'人物',cover:'hongchen-silhouette.png',tabs:['男性','女性']},
+  {title:'灵兽',cover:'lingshou-guardian.png',tabs:['灵兽']},
+  {title:'灵药',cover:'xumi-gourd.png',tabs:['灵药鉴赏']},
+  {title:'法器与功法',cover:'xumi-twin-swords.png',tabs:['法器鉴赏','功法鉴赏']},
+]
 // Hosted illustrations take precedence. Keys use the category and normalized name.
 const itemIllustrations:Record<string,string> = {}
 const sheets = {
@@ -96,7 +92,6 @@ function ItemPortrait({kind,name,known}:{kind:Section;name:string;known:boolean}
       <><b aria-hidden="true">{name[0]}</b><small>{failed?'立绘加载失败':'立绘待补'}</small></>}
   </span>
 }
-const categories:Category[] = ['男性','女性',...sections]
 type Leaf = {name:string; person?:Profile; met?:Encounter; item?:Discovery}
 
 function Specimen({item}: {item:Discovery}) {
@@ -125,7 +120,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   const book = useMemo(() => {
     const current=ensureCodex(chat)
     const seen=encounters(current)
-    const roster=[...profiles,...current.codex.flatMap(e=>e.profile && !profiles.some(p=>p.name===e.name)?[e.profile]:[])]
+    const roster=mortalRoster
     const items=current.discoveries
     function entries(r:Realm,k:Category):Leaf[] {
       const people=roster.filter(p=>p.realm===r && (p.sex==='异' ? k==='灵兽' : k===p.sex+'性'))
@@ -135,6 +130,12 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     }
     return {entries,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
   },[chat])
+  const group=groups.find(g=>category && g.tabs.includes(category))
+  function switchTab(tab:Category) {
+    chooseCategory(tab)
+    setSearch('')
+    setMetOnly(false)
+  }
   const rows=realm && category ? book.entries(realm,category) : []
   const list=rows.filter(p=>(!metOnly||p.met||p.item) && (p.name.includes(search.trim())||p.name===canonical(search)))
   const people=category==='男性'||category==='女性'
@@ -146,7 +147,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   },[])
   useLayoutEffect(() => {
     modal.current?.querySelector<HTMLButtonElement>('header button')?.focus({preventScroll:true})
-  },[realm,category,leaf,episode])
+  },[realm,group,leaf,episode])
   function back() {
     if (episode) play(undefined)
     else if (leaf) select(undefined)
@@ -160,37 +161,40 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     onCancel={event => { event.preventDefault(); back() }}>
     <header>
       <span className="folio-seal">{realm?.[0]??'诸'}</span>
-      <h2 id="folio-title">{category??realm??'诸天图鉴'}</h2>
+      <h2 id="folio-title">{group?.title??realm??'诸天图鉴'}</h2>
       <small>{category ? realm : realm ? '诸天图鉴' : '四界总览'}</small>
       {realm && <button onClick={back}><ArrowLeft size={16} />{episode ? '小传' : leaf ? '名录' : category ? '分类' : '四界'}</button>}
       <button aria-label="关闭图鉴" onClick={onClose}><X size={19} /></button>
     </header>
     {!realm && <div className="folio-portals">
-      {realms.map((r,i)=><button key={r} onClick={()=>chooseRealm(r)}>
+      {realms.map((r,i)=><button key={r} disabled={r!=='凡界'} onClick={()=>chooseRealm(r)}>
         <img alt="" src={'/ornaments/codex-'+views[r]+'.webp'} />
         <small>卷　{'壹贰叁肆'[i]}</small><strong>{r}</strong>
-        <span>已收录　{book.count(r)}</span>
+        <span>{r==='凡界'?'已收录　'+book.count(r):'暂未开放'}</span>
       </button>)}
     </div>}
     {realm && !category && <div className="folio-sections">
-      {categories.map(k=>{
-        const all=book.entries(realm,k)
+      {groups.map(({title,cover,tabs})=>{
+        const all=tabs.flatMap(tab=>book.entries(realm,tab))
         const count=all.filter(e=>e.met||e.item).length
-        return <button key={k} onClick={()=>chooseCategory(k)}>
-          <img alt="" src={'/ornaments/'+covers[k]} />
-          <strong>{k}</strong>
-          <span>{all.length?'已收录　'+count+' / '+all.length:'暂无收录'}</span>
-          <ChevronRight size={18}/>
+        return <button key={title} onClick={()=>switchTab(tabs[0])}>
+          <img alt="" src={'/ornaments/'+cover} />
+          <strong>{title}</strong>
+          <span>已收录　{count} / {all.length}</span>
         </button>
       })}
     </div>}
     {category && <div hidden={!!leaf} className="folio-index">
       <div className="folio-tools">
+        {group && group.tabs.length>1 && <div className="folio-tabs" role="group" aria-label={group.title+'分类'}>
+          {group.tabs.map(tab=><button type="button" key={tab} aria-pressed={category===tab}
+            onClick={()=>{if(category!==tab) switchTab(tab)}}>{tab.replace('鉴赏','')}</button>)}
+        </div>}
         <span>已收录　{rows.filter(e=>e.met||e.item).length} / {rows.length}</span>
         <label><input type="checkbox" checked={metOnly} onChange={e=>setMetOnly(e.target.checked)} />只看已解锁</label>
         <label><Search size={16}/><input type="search" placeholder={people?'查找姓名':'查找名称'} aria-label="查找条目" value={search} onChange={e=>setSearch(e.target.value)} /></label>
       </div>
-      <div className={'folio-grid'+(people?'':' folio-items')} role="region" aria-label="图鉴名录" tabIndex={0} key={Number(metOnly)+search}>
+      <div className={'folio-grid'+(people?'':' folio-items')} role="region" aria-label="图鉴名录" tabIndex={0} key={category+Number(metOnly)+search}>
         {list.map(p=><button key={p.name} disabled={!p.met&&!p.item} onClick={()=>select(p)}>
           {category==='男性'||category==='女性' ? p.person && <Portrait person={p.person} known={!!p.met}/> :
             <ItemPortrait kind={category} name={p.name} known={!!(p.met||p.item)}/>}

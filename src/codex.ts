@@ -1,6 +1,6 @@
 import roster from './card/mortal-codex.json' with {type:'json'}
 import additional from './card/realm-codex.json' with {type:'json'}
-import { isRealm, isUndead, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
+import { isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
 import type { ChatSession, Variables } from './sillytavern/chat'
 import type { ZhutianGameState } from './gameState'
 
@@ -22,6 +22,7 @@ export const episodes: Record<string,Partial<Record<Level,Episode>>> = {}
 const aliases = new Map(Object.entries({
   诺敏:'诺敏·阿勒坦',托娅:'托娅·阿勒坦',伽璃:'伽璃·药罗剌',阿芸:'阿芸·艾尼瓦尔',
   莱丽塔妮:'莱丽塔妮·阿跌',婉珠:'叶勒婉珠',天蝉变:'天婵变',天蚕变:'天婵变',灵儿:'勿忘',
+  昙鸾:'昙鸾菩萨',莲隐:'莲隐师太',
   陨星圣祖:'斯瑞格斯',玄阳真人:'李伯阳',玄阳真人李伯阳:'李伯阳',
 }))
 export function canonical(name:string) {
@@ -29,6 +30,18 @@ export function canonical(name:string) {
   return aliases.get(key) ?? key
 }
 const known=new Set(profiles.map(p=>p.name))
+const available=new Set(mortalRoster.map(p=>p.name))
+// Existing main cast only. Adding a biography alone must not create a storyline.
+const storyCast=new Set([
+  '古月阴荒','月姬','林清雪','张心慈','素手医师','苏青檀','澹台烬瑶','灵月曦','夜幽',
+  '苏媚儿','勿忘','神斩','柳飞絮','曦瑶','姬皓月','姬清舞','姬灵均','凰','姚江雪',
+  '三月','裴清婉','洛幽','天玑子','薇薇','冷若曦','凝霜画','沈冰夷','天婵变','阿芙佳朵',
+  '阴月魔妃','罗刹雪','玲涟','熵梦','苏清晏','赵曦月','补月痕','诺敏·阿勒坦','托娅·阿勒坦',
+  '叶勒婉珠','博萨月','郑淼安','慕容月','宇文瑶','赵玄砚','赵桃嫣','伽璃·药罗剌','阿芸·艾尼瓦尔',
+  '莱丽塔妮·阿跌','夜千泷','楚清寒','阮清秋','邱雨霞','幽兰','阮心柔','莲心','姬媚',
+  '幻花','银华','涂山小九','涂山玉','涂山鸾','羽洛','绯烟','卫阚骁','苍钺','温雨烟','温白皎',
+  '白令仪','敖凝霜','烛云','璃月','月咏','浅间咲','聆溪','幽蘅','杨婵','殷姤','涵妭','降尘','逅卿',
+])
 
 export function validCodex(value:unknown, floors:number) {
   return Array.isArray(value) && value.every(e => e && typeof e.name==='string' && typeof e.first==='string'
@@ -38,28 +51,23 @@ export function validCodex(value:unknown, floors:number) {
     && (e.floor===undefined || (Number.isSafeInteger(e.floor) && e.floor>=0 && e.floor<floors)))
 }
 
+// Re-index older saves once when a previously unlisted cast member gains a biography.
+const revision=2
 const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
 
 // Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.
 function observe(found:Map<string,CodexEntry>, variables:Variables, floor:number) {
   const {state,cardData}=variables
-  const {当前界域:realm,当前场景:first,当前区域:region}=state.世界定位
+  const {当前界域:realm,当前场景:first}=state.世界定位
+  if(realm && realm!=='凡界') return
   const present=new Set(state.在场人物.map(p=>canonical(p.姓名)))
   for(const {name} of rows(cardData?.在场人物)) present.add(canonical(name))
   for(const beast of state.灵兽面板??[]) {
     const name=canonical(beast.名称)
-    if(undeadNames.has(name) || name==='万蛊之祖' || isUndead(beast) || beast.名称.startsWith('仙僵')) present.add(name)
+    if(undeadNames.has(name) || name==='万蛊之祖') present.add(name)
   }
   for(const name of present) {
-    if(found.has(name)) continue
-    if(known.has(name)) { found.set(name,{name,first}); continue }
-    const data=[...rows(cardData?.在场人物),...rows(cardData?.角色面板),...rows(cardData?.灵兽面板),
-      ...rows(state.在场人物),...rows(state.角色面板),...rows(state.灵兽面板)]
-      .find(r=>canonical(r.name)===name && typeof r.data.性别==='string' && /^[男女]/.test(r.data.性别))?.data
-    if(data && isRealm(realm) && name) {
-      const profile={name,sex:String(data.性别)[0],realm,region:region??'',place:first,bio:typeof data.介绍==='string'?data.介绍:''}
-      found.set(name,{name,first,profile})
-    }
+    if(available.has(name) && !found.has(name)) found.set(name,{name,first})
   }
   for(const p of state.角色面板) {
     const name=canonical(p.姓名)
@@ -70,8 +78,9 @@ function observe(found:Map<string,CodexEntry>, variables:Variables, floor:number
   }
 }
 
-export function trackCodex(chat:ChatSession) {
-  const backfill=!chat.codex || !chat.discoveries
+type IndexedChat = ChatSession & {codexRevision:number; codex:CodexEntry[]; discoveries:Discovery[]}
+export function trackCodex(chat:ChatSession):IndexedChat {
+  const backfill=!indexed(chat)
   const found=new Map<string,CodexEntry>()
   const items=new Map<string,Discovery>()
   function visit(v:Variables, index:number) {
@@ -82,11 +91,11 @@ export function trackCodex(chat:ChatSession) {
   for(const e of chat.codex??[]) if(!found.has(e.name)) found.set(e.name,e)
   for(const e of chat.discoveries??[]) items.set(itemKey(e),e)
   visit(chat.variables,chat.messages.length-1)
-  return {...chat,codex:[...found.values()],discoveries:[...items.values()]}
+  return {...chat,codexRevision:revision,codex:[...found.values()],discoveries:[...items.values()]}
 }
 
-function indexed(chat:ChatSession):chat is ReturnType<typeof trackCodex> {
-  return !!chat.codex && !!chat.discoveries
+function indexed(chat:ChatSession):chat is IndexedChat {
+  return chat.codexRevision===revision && !!chat.codex && !!chat.discoveries
 }
 export function ensureCodex(chat:ChatSession) {
   return indexed(chat) ? chat : trackCodex(chat)
@@ -105,8 +114,8 @@ export function rewindCodex(source:ChatSession, target:ChatSession):ChatSession 
 
 export function encounters(chat:ChatSession) {
   const found=new Map<string,Encounter>()
-  for(const {name,first,peak,floor,profile} of chat.codex ?? trackCodex(chat).codex) {
-    if(!known.has(name) && !profile) continue
+  for(const {name,first,peak,floor} of ensureCodex(chat).codex) {
+    if(!available.has(name)) continue
     const state=floor===undefined ? undefined : floor===chat.messages.length-1 ? chat.variables.state : chat.messages[floor]?.variablesAfter.state
     const record=state?.角色面板.find(p=>canonical(p.姓名)===name)
     found.set(name,{first,peak,record})
@@ -115,7 +124,7 @@ export function encounters(chat:ChatSession) {
 }
 
 export function chapters(profile:Profile, met?:Encounter) {
-  if(!met || profile.sex!=='女') return []
+  if(!met || profile.sex!=='女' || !available.has(profile.name) || !storyCast.has(profile.name)) return []
   return levels.map(level=>{
     const unlocked=(met.peak??0)>=level
     return {level,unlocked,episode:unlocked?episodes[profile.name]?.[level]:undefined}

@@ -32,6 +32,7 @@ export type ChatMessage = {
   variablesAfter: Variables
 }
 export type ChatSession = {
+  codexRevision?: number
   codex?: CodexEntry[]
   discoveries?: Discovery[]
   memoryEnabled?: boolean
