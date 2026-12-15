@@ -9,7 +9,8 @@ import { herbKind, type ItemLocks } from '../alchemy'
 type Fields = Record<string, unknown>
 export const card: { name: string; bookName: string; introduction: string; initial: Fields; stories: { title: string; text: string; raw: Fields }[] } = JSON.parse(rawCard)
 export const cardBookId = 'zhutian-3.8'
-export const wavePresetId = 'wave-1209-resurrection'
+export const wavePresetId = 'wave-1214-clarte'
+export const wavePresetName = '我即浪潮-1214-Clarté'
 const obj = (value: unknown): Fields => isRecord(value) ? value : {}
 const str = (v: unknown, fallback = '无') => typeof v === 'string' || typeof v === 'number' ? String(v) : fallback
 const num = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0

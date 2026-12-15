@@ -8,6 +8,10 @@ after(()=>server.close())
 const { createApiRouter } = await server.ssrLoadModule('/src/sillytavern/api-router.ts')
 const { assemblePrompt } = await server.ssrLoadModule('/src/sillytavern/prompt-assembler.ts')
 const { waveRequest, waveOptions } = await server.ssrLoadModule('/src/sillytavern/wave-tools.ts')
+test('built-in Wave preset assembles with the card and migrates personalized settings',async()=>{
+  const { testWave } = await server.ssrLoadModule('/tests/wave.browser.ts')
+  testWave()
+})
 const { messages } = assemblePrompt({preset:{settings},userName:'玩家',characterName:'仙人',lorebooks:[],
   history:[{role:'assistant',content:'白鹤归山'}],userInput:'听雨'})
 const wave=waveOptions(settings)

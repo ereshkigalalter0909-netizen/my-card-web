@@ -2,13 +2,13 @@ import { scenePatch, validScene } from '../environment'
 import { runScripts, type ScriptJob } from './tavern'
 import { deepMerge } from './stream-parser'
 import { waveOptions } from './wave-tools'
-import { card, cardBookId, wavePresetId } from '../card/state'
+import { card, cardBookId, wavePresetId, wavePresetName } from '../card/state'
 import type { DifficultyLevel } from '../session'
 import { adjudicate, forDifficulty, renderRule } from '../dice'
 import { db, presetId, presetRow } from './database'
 import type { ChatSession } from './chat'
 import type { ChatPreset, Lorebook } from './importer'
-import { assemblePrompt, matchPromptEntries, type AssembleOptions, type PromptMessage } from './prompt-assembler'
+import { assemblePrompt, matchPromptEntries, resolveOrder, type AssembleOptions, type PromptMessage } from './prompt-assembler'
 import type { Presets } from '../session'
 import { publishedWorld } from './published'
 import { memoryPrompt, summaryForNext } from './memory'
@@ -22,6 +22,28 @@ export interface PromptLibrary {
 }
 
 const bundle = cardBookId + '/' + wavePresetId
+const previousWave = 'wave-1209-resurrection'
+
+// Keep the previous preset selectable. Carry over player preferences, never old prompt bodies.
+export function upgradeWave(current: ChatPreset, previous: ChatPreset): ChatPreset {
+  const settings = structuredClone(current.settings)
+  for (const key of ['temperature','top_p','openai_max_context','openai_max_tokens',
+    'frequency_penalty','presence_penalty','function_calling','wave_output']) {
+    if (Object.hasOwn(previous.settings,key)) settings[key] = previous.settings[key]
+  }
+  const old = new Map(resolveOrder(previous.settings).map(row => [row.identifier,row.enabled]))
+  // Apply the new restatement default only when the previous group was untouched.
+  const defaultRestate = old.get('wave-restate-on') === true &&
+    old.get('wave-restate-off') === false && old.get('wave-restate-expand') === false
+  for (const row of resolveOrder(settings)) {
+    const key = String(row.identifier)
+    if (key === 'wave-timebar' || key === 'wave-extra-weather') continue
+    if (defaultRestate && key.startsWith('wave-restate-')) continue
+    const enabled = old.get(key)
+    if (typeof enabled === 'boolean') row.enabled = enabled
+  }
+  return { ...current, settings }
+}
 
 let original: Lorebook | undefined
 let defaultPreset: ChatPreset | undefined
@@ -35,12 +57,14 @@ export async function activeBook(): Promise<Lorebook> {
 
 export async function loadPromptLibrary(): Promise<PromptLibrary> {
   const [book, wave] = await Promise.all([activeBook(), import('../card/preset.json?raw')])
-  const preset = defaultPreset ??= { id: wavePresetId, name: '我即浪潮-1209-Résurrection', updatedAt: 0, settings: JSON.parse(wave.default) }
+  const preset = defaultPreset ??= { id: wavePresetId, name: wavePresetName, updatedAt: 0, settings: JSON.parse(wave.default) }
   return db.transaction('r', db.presets, db.settings, db.lorebooks, async () => {
     const books = [book, ...(await db.lorebooks.toArray()).filter(b => b.id !== cardBookId)]
-    const presets = [preset]
+    const presets: ChatPreset[] = [preset]
     // Adopt this bundle once, without deleting earlier imports or changing saved floors.
-    const configured = (await db.settings.get('promptBundle'))?.value === bundle
+    const savedBundle = (await db.settings.get('promptBundle'))?.value
+    const upgrading = savedBundle === cardBookId + '/' + previousWave
+    const configured = upgrading || savedBundle === bundle
     let worldBook = true
     for (const item of await db.presets.toArray()) {
       if (configured && item.id === presetId && item.config) worldBook = item.config.worldBook
@@ -48,7 +72,10 @@ export async function loadPromptLibrary(): Promise<PromptLibrary> {
       if (item.id === wavePresetId) presets[0] = { ...preset, settings: item.settings }
       else presets.push({ ...item, settings: item.settings })
     }
-    const active = (await db.settings.get('activePresetId'))?.value
+    const previous = presets.find(p => p.id === previousWave)
+    if (previous && presets[0] === preset) presets[0] = upgradeWave(preset,previous)
+    const savedActive = (await db.settings.get('activePresetId'))?.value
+    const active = upgrading && savedActive === previousWave ? wavePresetId : savedActive
     const ids = (await db.settings.get('activeLorebookIds'))?.value
     return {
       books, presets, worldBook,
@@ -110,9 +137,10 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     ? adjudicate(difficulty, input, chat.variables.cardData ?? { ...state }, reroll) : undefined
   const preset = library.presets.find(item => item.id === library.activePresetId) ?? library.presets[0]
   const summary = summaryForNext(chat)
+  const wave = waveOptions(preset.settings)
   const format = split
     ? '只输出 <maintext>剧情正文</maintext> 和 <option>每行一个行动选项</option>，总结与变量另行处理。'
-    : (preset.id === wavePresetId ? '正文只写在 <content> 与 </content> 之间。' : '正文只写在 <maintext> 与 </maintext> 之间。') +
+    : (wave ? '正文只写在 <content> 与 </content> 之间。' : '正文只写在 <maintext> 与 </maintext> 之间。') +
       '正文后依次输出以下标签。' + (summary ? '' : '本轮不要输出总结。') +
       '\n<option>每行一个可选行动，给出两到四个</option>\n' + summary +
       '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
@@ -127,7 +155,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     formatPrompt: roll ? '当前环境由网页独立判定，不要在变量中输出当前环境。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   }
-  return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings), wave: waveOptions(preset.settings) }
+  return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings), wave }
 }
 
 export function assembleChatPrompt(...args: Parameters<typeof optionsFor>) {

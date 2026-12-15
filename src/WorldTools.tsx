@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FlaskConical, ImagePlus } from 'lucide-react'
-import { card, cardBookId, wavePresetId } from './card/state'
+import { card, cardBookId, wavePresetId, wavePresetName } from './card/state'
 import { difficulties, type DifficultyLevel } from './session'
 import { createCardChat } from './sillytavern/chat'
 import { prepareChatPrompt } from './sillytavern/library'
@@ -14,7 +14,7 @@ const flags = [
   ['caseSensitive','区分大小写'], ['matchWholeWords','全词匹配'],
   ['excludeRecursion','不被递归触发'], ['preventRecursion','不触发后续递归'],
 ] as const
-const preset = { id: wavePresetId, name: '我即浪潮', updatedAt: 0, settings: JSON.parse(rawPreset) }
+const preset = { id: wavePresetId, name: wavePresetName, updatedAt: 0, settings: JSON.parse(rawPreset) }
 const book = { id: cardBookId, name: card.bookName, updatedAt: 0 }
 
 export function TriggerFields({ row, patch }: Props) {
