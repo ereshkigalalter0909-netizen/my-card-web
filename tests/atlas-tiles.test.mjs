@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import middleware from '../middleware.ts'
+import { signSession } from '../server/cloud-session.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
@@ -53,4 +56,33 @@ test('settlement pins land on the painted gates or bridge, not the surrounding h
     const [,,,x,y]=sites.find(site=>site[2]===name)
     assert.ok(x*w/1672>=x1 && x*w/1672<=x2 && y*h/941>=y1 && y*h/941<=y2,name)
   }
+})
+
+test('map tiles remain private and expire with the player session',t=>{
+  const key=randomUUID()
+  const before=process.env.DISCORD_CLIENT_SECRET
+  t.after(()=>{
+    if(before===undefined) delete process.env.DISCORD_CLIENT_SECRET
+    else process.env.DISCORD_CLIENT_SECRET=before
+  })
+  process.env.DISCORD_CLIENT_SECRET=key
+  const request=(path,expires)=>{
+    const token=signSession({name:'local test',expires},key)
+    return middleware(new Request('https://example.org'+path,{
+      headers:expires ? {cookie:'__Host-zt_session='+token} : {},
+    }))
+  }
+  const expires=Date.now()+60000
+  for(const {src} of all){
+    const guest=request(src)
+    assert.equal(guest.status,401)
+    assert.equal(guest.headers.get('cache-control'),'private, no-store')
+    assert.equal(request(src,Date.now()-1).status,401)
+    const player=request(src,expires)
+    assert.equal(player.status,200)
+    assert.equal(player.headers.get('vary'),'Cookie')
+    const ttl=player.headers.get('cache-control').match(/^private, max-age=(\d+), immutable$/)
+    assert.ok(ttl && Number(ttl[1])>0 && Number(ttl[1])<=60)
+  }
+  assert.equal(request('/ornaments/atlas-detail.webp',expires).headers.get('cache-control'),'private, no-cache')
 })
