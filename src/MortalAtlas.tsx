@@ -157,19 +157,39 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     const pad=p.name.length*8+15
     return detail ? p.x*scale : clamp(p.x*scale,pad,W*scale-pad)
   }
-  const labelY=(p:Place)=>detail ? p.y*scale+offsetY(p) : clamp(p.y*scale,15,H*scale-15)
+  const labelY=(p:Place)=>detail ? p.y*scale : clamp(p.y*scale,15,H*scale-15)
+  // Keep the diamond anchored even when there is only room for the pin.
+  const tags=new Map<Place,{above:boolean;folded:boolean;height:number}>()
+  const occupied:{x:number;start:number;end:number}[]=[]
+  const sites=detail ? places.filter(p=>!p.major) : []
   const visible: Place[]=[]
   // Reserve label space in screen pixels, including when the map is zoomed out.
   for(const p of new Set([selected,here,...places.filter(p=>p.major),...places.filter(p=>p.kind==='A'),...places])) {
     if (!p || p.major === detail) continue
-    if (p!==selected && p!==here) {
-      const minScale = p.major ? 0 : p.kind === 'A' ? threshold : ['C','T'].includes(p.kind) ? threshold*1.12 : threshold*1.43
-      if (scale < minScale || scale <= fit+.001 && !p.major) continue
-      if(visible.some(q=>
-        Math.abs(labelY(q)-labelY(p)) < (!detail && w<=650 ? 27 : q.major || p.major ? 56 : 44) &&
-        Math.abs(labelX(q)-labelX(p)) < (q.name.length+p.name.length)*8+(!detail && w<=650 ? 9 : 42)
-      ))continue
-    }
+    if (detail) {
+      const x=labelX(p), y=labelY(p)
+      if (x+left < -18 || x+left > w+18 || y+top < -12 || y+top > h+12) continue
+      const height=24+p.name.length*19
+      const gap=offsetY(p)
+      const options=[false,true].map(above=>{
+        const start=above ? y-gap-height : y+gap
+        const end=start+height
+        const fits=start+top>=(x+left<380 ? 78 : 14) && end+top<=h-(x+left<220 ? 78 : 14)
+          && x+left>=22 && x+left<=w-22
+        const free=fits && !sites.some(q=>q!==p && Math.abs(x-labelX(q))<27 &&
+          labelY(q)>Math.min(y,start)-12 && labelY(q)<Math.max(y,end)+12) &&
+          !occupied.some(q=>Math.abs(x-q.x)<38 && start<q.end+8 && end>q.start-8)
+        return {above,start,end,fits,free}
+      })
+      const tag=options.find(o=>o.free) ?? options.find(o=>o.fits) ?? options[0]
+      const minScale=p.kind==='A' ? threshold : ['C','T'].includes(p.kind) ? threshold*1.12 : threshold*1.43
+      const folded=p!==selected && p!==here && (!tag.free || scale<minScale)
+      if(!folded) occupied.push({x,start:tag.start,end:tag.end})
+      tags.set(p,{above:tag.above,folded,height})
+    } else if(p!==selected && visible.some(q=>
+      Math.abs(labelY(q)-labelY(p)) < (w<=650 ? 27 : 56) &&
+      Math.abs(labelX(q)-labelX(p)) < (q.name.length+p.name.length)*8+(w<=650 ? 9 : 42)
+    )) continue
     visible.push(p)
   }
   return <dialog ref={modal} className="mortal-atlas" aria-label="凡界舆图"
@@ -251,11 +271,15 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
             {scrolls[p.name]?.map(([x,y,angle])=><use key={x} href="#atlas-scroll" transform={`translate(${x} ${y}) rotate(${angle})`}/>)}
           </g>)}
         </svg>}
-        {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+offsetY(p)+top>-46 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
+        {visible.map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
           data-lit={lit===p} onPointerEnter={detail?undefined:e=>highlight(p,e.pointerType)} onPointerLeave={detail?undefined:()=>setHover(undefined)}
           onFocus={e=>{if(!detail && e.currentTarget.matches(':focus-visible')) setHover(p)}} onBlur={()=>setHover(undefined)}
+          data-above={tags.get(p)?.above} data-folded={tags.get(p)?.folded} aria-label={p.name}
           data-here={detail && here===p} style={{left:Math.round(labelX(p)),top:Math.round(labelY(p))}}
-          onClick={()=>pickLabel(p)}>{!p.major && <span className="atlas-pin" style={{height:offsetY(p)}} aria-hidden="true" />}{p.name}</button>)}
+          onClick={()=>pickLabel(p)}>{p.major ? p.name : <>
+            <span className="atlas-pin" aria-hidden="true" />
+            <span className="atlas-tag" style={{height:tags.get(p)?.height,'--gap':offsetY(p)+'px'} as CSSProperties}>{p.name}</span>
+          </>}</button>)}
       </div>
       <div className="atlas-mist" style={{transform:'translate3d('+(left+w/2)*.038+'px,'+(top+h/2)*.045+'px,0)'}}/>
     </div>
