@@ -32,7 +32,7 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
       signal.throwIfAborted()
       const prompt = await prepareChatPrompt(base, input, library, library.worldBook, api.secondary?.enabled, batch?.message, replace, signal)
       signal.throwIfAborted()
-      const router = createApiRouter(api, { sampling: prompt.sampling, parser: session.parser })
+      const router = createApiRouter(api, { sampling: prompt.sampling, parser: session.parser, wave: prompt.wave })
       const reply = await router.generate(prompt.messages, signal, session.progress, prompt.summary)
       await session.finish(reply)
       signal.throwIfAborted()
@@ -43,7 +43,8 @@ export function useSillytavern(chat: ChatSession, commit: (next: ChatSession, no
       const patch = deepMerge(combined,scenePatch(post.patch,post.patch.当前环境))
       const errors = [...prompt.scriptErrors,...post.errors]
       const before = base.variables.stats
-      const promptInfo = prompt.presetName + ' · 世界书触发 ' + prompt.matchedEntries.length + ' 条 · 历史预算估算 ' + prompt.historyTokens + ' / ' + prompt.historyBudget
+      const promptInfo = prompt.presetName + ' · 世界书触发 ' + prompt.matchedEntries.length + ' 条 · 历史预算估算 ' + prompt.historyTokens + ' / ' + prompt.historyBudget +
+        (reply.waveInfo ? ' · ' + reply.waveInfo : '')
       const next = appendAssistantReply(base, Math.max(0, previous.id) + 1, reply.raw,
         { title: input, action, dice: prompt.roll?.value ?? 0, rollLabel: prompt.roll?.label, before, promptInfo }, before, { ...reply, patch, sum: '', warnings: [...reply.warnings,...errors.map(e=>'世界书脚本异常 · '+e)] }, batch)
       // Keep editable memory out of persistent world variables.

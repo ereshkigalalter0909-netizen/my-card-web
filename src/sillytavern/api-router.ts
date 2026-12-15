@@ -1,6 +1,7 @@
 import { isRecord } from '../session'
 import type { PromptMessage } from './prompt-assembler'
-import { StreamTagParser, type StreamPreview, type ParsedTags } from './stream-parser'
+import { WaveReply, waveRequest, type WaveOptions } from './wave-tools'
+import { StreamTagParser, type StreamPreview } from './stream-parser'
 
 export type Endpoint = { baseUrl: string; apiKey: string; model: string }
 export type ApiSettings = Endpoint & { secondary?: Endpoint & { enabled: boolean } }
@@ -58,21 +59,25 @@ export async function listModels(baseUrl: string, key: string, signal: AbortSign
   return [...ids].sort()
 }
 
-function choiceOf(data: unknown) {
+function choiceOf(data: unknown, tools: boolean) {
   if (!isRecord(data) || data.error || !Array.isArray(data.choices)) throw new Error('接口返回异常。')
   const choice: unknown = data.choices[0]
   if (choice === undefined && data.usage) return null
   if (!isRecord(choice)) throw new Error('接口未返回有效回复。')
-  if (choice.finish_reason != null && choice.finish_reason !== 'stop') throw new Error('模型未正常完成输出。')
+  if (choice.finish_reason != null && choice.finish_reason !== 'stop' &&
+    !(tools && choice.finish_reason === 'tool_calls')) throw new Error('模型未正常完成输出。')
   return choice
 }
 
-async function readReply(response: Response, signal: AbortSignal, streaming: boolean, activity: () => void, onProgress?: Progress, parser = new StreamTagParser()): Promise<ParsedTags> {
+async function readReply(response: Response, signal: AbortSignal, streaming: boolean, activity: () => void, onProgress?: Progress, parser = new StreamTagParser(), wave?: WaveOptions) {
   if (!response.ok) throw new Error('HTTP ' + response.status)
+  const tool = new WaveReply()
+  let toolStop = false
   let reasoning = ''
   function accept(message: Record<string, unknown>) {
+    if (wave) tool.receive(message.tool_calls)
     if (typeof message.reasoning_content === 'string') reasoning += message.reasoning_content
-    feed(message.content ?? '')
+    if (message.content || message.reasoning_content) feed(message.content ?? '')
   }
   function feed(content: unknown) {
     if (typeof content !== 'string') return
@@ -82,7 +87,8 @@ async function readReply(response: Response, signal: AbortSignal, streaming: boo
   }
   const type = response.headers.get('content-type') ?? ''
   if (type.includes('application/json') || (!streaming && !type.includes('text/event-stream'))) {
-    const choice = choiceOf(await response.json())
+    const choice = choiceOf(await response.json(), !!wave)
+    toolStop = choice?.finish_reason === 'tool_calls'
     if (isRecord(choice?.message)) accept(choice.message)
   } else {
     if (!response.body) throw new Error('缺少响应流。')
@@ -97,9 +103,10 @@ async function readReply(response: Response, signal: AbortSignal, streaming: boo
       if (!row.startsWith('data:')) return
       const payload = row.slice(5).trim()
       if (payload === '[DONE]') { done = true; return }
-      const choice = choiceOf(JSON.parse(payload))
+      const choice = choiceOf(JSON.parse(payload), !!wave)
       if (isRecord(choice?.delta)) accept(choice.delta)
       if (choice?.finish_reason === 'stop') stopped = true
+      if (choice?.finish_reason === 'tool_calls') toolStop = true
     }
     const cancel = () => { void reader.cancel().catch(() => {}) }
     signal.addEventListener('abort', cancel, { once: true })
@@ -125,16 +132,23 @@ async function readReply(response: Response, signal: AbortSignal, streaming: boo
       cancel()
     }
     signal.throwIfAborted()
-    if (!done && !stopped) throw new Error('响应流提前断开。')
+    if (!done && !stopped && !toolStop) throw new Error('响应流提前断开。')
   }
   signal.throwIfAborted()
+  if (wave && (tool.name || toolStop)) {
+    const payload = tool.finish(wave)
+    if (typeof payload !== 'string') return { call: payload }
+    parser = new StreamTagParser()
+    feed(payload)
+  }
   const result = parser.finish()
   result.thinking = reasoning + result.thinking
   if (!result.maintext.trim()) throw new Error('接口没有返回可用内容。')
-  return result
+  return { ...result, viaOutput: tool.name === 'actual_content' }
 }
 
 export function createApiRouter(settings: ApiSettings, deps: {
+  wave?: WaveOptions
   fetch?: typeof fetch; timeoutMs?: number; parser?: StreamTagParser
   sampling?: { temperature?: number; top_p?: number; max_tokens?: number; frequency_penalty?: number; presence_penalty?: number }
 } = {}) {
@@ -155,15 +169,49 @@ export function createApiRouter(settings: ApiSettings, deps: {
       timer = setTimeout(() => idle.abort(new DOMException('接口长时间未响应', 'TimeoutError')), deps.timeoutMs ?? 600_000)
     }
     try {
-      attempt.throwIfAborted()
-      activity()
-      const response = await request(completionUrl(endpoint.baseUrl), {
-        method: 'POST', headers, signal: attempt, credentials: 'omit', redirect: 'error',
-        body: JSON.stringify({ ...deps.sampling, model: endpoint.model.trim(), messages, stream: task === 'story' }),
-      })
-      attempt.throwIfAborted()
-      activity()
-      return await readReply(response, attempt, task === 'story', activity, onProgress, task === 'story' ? deps.parser : undefined)
+      const wave = task === 'story' ? deps.wave : undefined
+      const plan = waveRequest(messages, wave)
+      const send = async (payload: object) => {
+        attempt.throwIfAborted()
+        activity()
+        const response = await request(completionUrl(endpoint.baseUrl), {
+          method: 'POST', headers, signal: attempt, credentials: 'omit', redirect: 'error',
+          body: JSON.stringify({ ...deps.sampling, model: endpoint.model.trim(), stream: task === 'story', ...payload }),
+        })
+        attempt.throwIfAborted()
+        activity()
+        return response
+      }
+      let enabled = plan.fields.tools ? { reference: !!plan.count, output: !!wave?.output } : undefined
+      let warning = plan.warning
+      let response = await send({messages:plan.messages, ...plan.fields})
+      if (enabled && [400, 422].includes(response.status)) {
+        const error = await response.text()
+        if (!/\btools?\b|tool_choice|function[_ ]calling|工具调用/i.test(error)) throw new Error('HTTP ' + response.status)
+        enabled = undefined
+        warning = '接口拒绝了浪潮工具，本轮已用完整原消息重试。'
+        response = await send({messages})
+      }
+      let reply = await readReply(response, attempt, task === 'story', activity, onProgress,
+        task === 'story' ? deps.parser : undefined, enabled)
+      const requestedReference = reply.call
+      if (reply.call) {
+        // The reference is read-only. Answer once and remove it from the available tools.
+        if (!plan.material) throw new Error('本轮没有可用的浪潮资料。')
+        const next = await send({ messages:[...plan.messages,
+          {role:'assistant',content:null,tool_calls:[reply.call]},
+          {role:'tool',tool_call_id:reply.call.id,content:plan.material}] })
+        reply = await readReply(next, attempt, true, activity, onProgress)
+        if (reply.call) throw new Error('重复的资料调用。')
+      }
+      if (warning) reply.warnings.push(warning)
+      const waveInfo = []
+      if (wave?.reference || wave?.output) {
+        if (enabled?.reference) waveInfo.push('资料工具已发送 ' + plan.count + ' 条' + (requestedReference ? '（已回传）' : ''))
+        if (enabled?.output) waveInfo.push(reply.viaOutput ? '正文工具已返回' : '接口直接返回正文')
+        if (!enabled || plan.warning) waveInfo.push('资料保留在消息中')
+      }
+      return { ...reply, waveInfo: waveInfo.join(' · ') }
     } catch (error) {
       attempt.throwIfAborted()
       throw error

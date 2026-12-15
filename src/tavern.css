@@ -23,6 +23,10 @@
 .prompt-library :is(input:not([type=checkbox]),select) { color: #f9e5c1; background: #0e1017bf; border: 1px solid #ae8b574f; padding: 8px; width: 100%; min-width: 0; }
 .prompt-library input:focus { outline: 1px solid #d0a762; }
 .sampling-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.wave-settings { display:grid;gap:6px;padding:12px 14px;border:1px solid #ba94534d;background:#17131870 }
+.wave-settings h3 { margin:0;color:#efd099 }
+.wave-settings label { display:flex;align-items:center;gap:6px;cursor:pointer }
+.wave-settings small { margin:0 0 4px 24px;line-height:1.6;color:#d2bfa6 }
 .sampling-fields label, .prompt-library .api-connection label { display: grid; gap: 4px; font-size: 13px; color: #dfc090; }
 .prompt-order { list-style: none; padding: 0; margin: 6px 0; }
 .prompt-order li { display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #967d553d; padding-block: 5px; }

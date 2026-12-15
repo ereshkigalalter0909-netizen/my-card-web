@@ -1,0 +1,91 @@
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import settings from '../src/card/preset.json' with { type:'json' }
+
+const server = await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'})
+after(()=>server.close())
+const { createApiRouter } = await server.ssrLoadModule('/src/sillytavern/api-router.ts')
+const { assemblePrompt } = await server.ssrLoadModule('/src/sillytavern/prompt-assembler.ts')
+const { waveRequest, waveOptions } = await server.ssrLoadModule('/src/sillytavern/wave-tools.ts')
+const { messages } = assemblePrompt({preset:{settings},userName:'玩家',characterName:'仙人',lorebooks:[],
+  history:[{role:'assistant',content:'白鹤归山'}],userInput:'听雨'})
+const wave=waveOptions(settings)
+const endpoint={model:'test',apiKey:'',baseUrl:'https://test.invalid/v1'}
+const signal=new AbortController().signal
+const story='<content>风起。</content><option>登山</option><vars>{"灵力":3}</vars>'
+const text=content=>Response.json({choices:[{message:{content},finish_reason:'stop'}]})
+const tool=name=>Response.json({choices:[{message:{tool_calls:[{id:'r1',type:'function',function:{name,arguments:'{}'}}]},finish_reason:'tool_calls'}]})
+function mock(responses,options=wave,split=false) {
+  const sent=[]
+  const router=createApiRouter({...endpoint,secondary:{...endpoint,enabled:split}},{
+    wave:options,fetch:async(_,init)=>{sent.push(JSON.parse(init.body));return responses.shift()},
+  })
+  return {sent,run:()=>router.generate(messages,signal)}
+}
+
+test('wave moves exactly the marked section and keeps player input and web state',async()=>{
+  const {sent,run}=mock([text(story)])
+  assert.equal((await run()).maintext,'风起。')
+  const [payload]=sent
+  assert.equal(payload.tools[0].function.name,'wave_context_reference')
+  const moved=JSON.parse(payload.tools[0].function.description.split('\n').at(-1))
+  assert.ok(moved.some(m=>m.content==='白鹤归山'))
+  assert.ok(!payload.messages.some(m=>m.content.includes('WAVE_CONTEXT')||m.content==='白鹤归山'))
+  assert.ok(payload.messages.some(m=>m.content==='听雨'))
+  assert.ok(payload.messages.some(m=>m.content.startsWith('[当前变量状态]')))
+  assert.equal(payload.tool_choice,'auto')
+  assert.equal(waveOptions({function_calling:true}),undefined)
+  assert.equal(waveRequest(messages,{reference:false,output:false}).messages,messages)
+  const duplicate=[...messages,messages.find(m=>m.content.includes('WAVE_CONTEXT_BEGIN'))]
+  assert.equal(waveRequest(duplicate,wave).messages,duplicate)
+})
+
+test('a reference call receives one correlated read-only answer',async()=>{
+  const {sent,run}=mock([tool('wave_context_reference'),text(story)])
+  const resultStory=await run()
+  assert.deepEqual(resultStory.patch,{灵力:3})
+  assert.match(resultStory.waveInfo,/已回传/)
+  assert.equal(sent.length,2)
+  assert.equal(sent[1].tools,undefined)
+  const result=sent[1].messages.at(-1)
+  assert.equal(result.tool_call_id,sent[1].messages.at(-2).tool_calls[0].id)
+  assert.match(result.content,/白鹤归山/)
+  assert.equal(result.role,'tool')
+})
+
+test('SSE tool fragments decode once before parsing the final story',async()=>{
+  const encoded=JSON.stringify({content:story})
+  const rows=[encoded.slice(0,11),encoded.slice(11)].map((args,i)=>({
+    delta:{tool_calls:[{index:0,function:{name:i?'':'actual_content',arguments:args}}]},
+    finish_reason:i?'tool_calls':null,
+  }))
+  const response=new Response(rows.map(c=>'data: '+JSON.stringify({choices:[c]})+'\n\n').join('')+'data: [DONE]\n\n',
+    {headers:{'Content-Type':'text/event-stream'}})
+  const {sent,run}=mock([response],{reference:true,output:true})
+  const result=await run()
+  assert.equal(sent[0].tool_choice.function.name,'actual_content')
+  assert.deepEqual(result.options,['登山'])
+  assert.equal(result.raw,story)
+  assert.match(result.waveInfo,/正文工具已返回/)
+})
+
+test('explicit tool rejection retries original messages once, never on auth or unrelated failures',async()=>{
+  const {sent,run}=mock([new Response('unsupported tools',{status:400}),text(story)])
+  assert.match((await run()).warnings.join(''),/重试/)
+  assert.equal(sent[1].tools,undefined)
+  assert.deepEqual(sent[1].messages,messages)
+  for(const error of [new Response('tools',{status:401}),new Response('context too long',{status:400}),tool('unknown')]){
+    const bad=mock([error])
+    await assert.rejects(bad.run())
+    assert.equal(bad.sent.length,1)
+  }
+})
+
+test('metadata remains independent of story tool packaging',async()=>{
+  const {sent,run}=mock([text('<content>风起。</content>'),text('<sum>已出发</sum><vars>{"灵力":3}</vars>')],wave,true)
+  assert.equal((await run()).sum,'已出发')
+  assert.equal(sent.length,2)
+  assert.equal(sent[1].tools,undefined)
+  assert.ok(sent[1].messages.some(m=>m.content==='白鹤归山'))
+})

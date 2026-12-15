@@ -5,6 +5,7 @@ import { sampling, savePromptSettings } from './sillytavern/library'
 import type { ChatPreset } from './sillytavern/importer'
 import type { Presets } from './session'
 import { resolveOrder } from './sillytavern/prompt-assembler'
+import { waveOptions, waveRequest } from './sillytavern/wave-tools'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatSession } from './sillytavern/chat'
 import { db } from './sillytavern/database'
@@ -40,6 +41,7 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
   const { settings } = preset
   const order = resolveOrder(settings)
   const values = sampling(settings)
+  const wave = waveOptions(settings)
   const params = [
     ['temperature', '温度', values.temperature ?? 1, 0, 2, .01, 'temp_openai'],
     ['top_p', 'Top P', values.top_p ?? 1, 0, 1, .01, 'top_p_openai'],
@@ -73,6 +75,15 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
             update({ ...preset, settings: { ...settings, [key]: v, ...(alias in settings ? { [alias]: v } : {}) } })
           }} /></label>)}
     </div>
+    {wave && <section className="wave-settings">
+      <h3>浪潮工具</h3>
+      <label><input type="checkbox" checked={wave.reference}
+        onChange={e=>update({...preset,settings:{...settings,function_calling:e.target.checked}})}/> 资料工具</label>
+      <small>将资料区的世界书和历史随工具说明发送。模型主动索取时会多请求一次。</small>
+      <label><input type="checkbox" checked={wave.output}
+        onChange={e=>update({...preset,settings:{...settings,wave_output:e.target.checked}})}/> 正文输出工具</label>
+      <small>要求模型以工具参数提交完整正文，收到完整参数后显示。若渠道忽略工具，请关闭这两项。</small>
+    </section>}
     <h3>提示词顺序 <small>prompt_order</small></h3>
     <ol className="prompt-order">{order.map((row, i) => {
       const id = String(row.identifier)
@@ -168,6 +179,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
   }
 
   const selected = library?.presets.find(row => row.id === library.activePresetId)
+  const plan = preview && waveRequest(preview.messages, preview.wave)
   return <form className="parameters prompt-library" noValidate onChange={() => setStatus('')} onSubmit={e => { e.preventDefault(); void apply(e.currentTarget) }}>
     <nav aria-label="天机设置" className="library-tabs">
       {['接口设置', '世界书', '叙事预设'].map(label => <button key={label} type="button" aria-pressed={tab === label}
@@ -237,12 +249,15 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
         }}>{preview ? '收起提示词' : '预览提示词'}</button>
       <button id="btn-apply-preset" type="submit" disabled={busy || loading || !library} className="primary">保存并应用</button>
     </div>
-    {preview && <div className="preview">
+    {preview && plan && <div className="preview">
       <strong>触发 {preview.matchedEntries.length} 条 · 提示词共 {preview.promptChars.toLocaleString()} 字符 · 历史预算估算 {preview.historyTokens} / {preview.historyBudget}</strong>
       <p>{preview.scriptInfo}</p>
       {preview.scriptErrors.map((e,i)=><p role="status" key={i}>{e}</p>)}
       {preview.contextWarning && <p role="status">{preview.contextWarning}</p>}
-      <ol>{preview.messages.map((m, i) => <li key={i}><small>{m.role}</small><p>{m.content}</p></li>)}</ol>
+      {plan.warning && <p role="status">{plan.warning}</p>}
+      {plan.count > 0 && <details><summary>资料工具 · {plan.count} 条消息</summary><p>{plan.material}</p></details>}
+      {preview.wave?.output && <p>正文输出工具 · actual_content</p>}
+      <ol>{plan.messages.map((m, i) => <li key={i}><small>{m.role}</small><p>{m.content}</p></li>)}</ol>
     </div>}
   </form>
 }

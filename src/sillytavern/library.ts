@@ -1,6 +1,7 @@
 import { scenePatch, validScene } from '../environment'
 import { runScripts, type ScriptJob } from './tavern'
 import { deepMerge } from './stream-parser'
+import { waveOptions } from './wave-tools'
 import { card, cardBookId, wavePresetId } from '../card/state'
 import type { DifficultyLevel } from '../session'
 import { adjudicate, forDifficulty, renderRule } from '../dice'
@@ -126,7 +127,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     formatPrompt: roll ? '当前环境由网页独立判定，不要在变量中输出当前环境。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   }
-  return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings) }
+  return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings), wave: waveOptions(preset.settings) }
 }
 
 export function assembleChatPrompt(...args: Parameters<typeof optionsFor>) {
