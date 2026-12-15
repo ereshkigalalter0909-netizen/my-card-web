@@ -218,13 +218,6 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
           </g>
         </svg>
         <svg aria-hidden="true" className="atlas-zones" viewBox={detail?'0 0 1672 941':'0 40 1366 770'} preserveAspectRatio="none">
-          <defs>
-            <radialGradient id="atlas-light">
-              <stop stopColor="#ffeab0" stopOpacity=".32"/>
-              <stop offset=".68" stopColor="#ffda80" stopOpacity=".19"/>
-              <stop offset="1" stopColor="#ffc65b" stopOpacity="0"/>
-            </radialGradient>
-          </defs>
           {(detail?localities:domains).map(({p,d})=><path key={p.name} d={d}
             data-site={p.name} data-lit={lit===p} vectorEffect="non-scaling-stroke"
             onPointerEnter={e=>highlight(p,e.pointerType)} onPointerLeave={()=>setHover(undefined)}

@@ -128,11 +128,14 @@
 }
 .atlas-zones {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:screen}
 .atlas-zones path {
-  fill:#ffd68a;fill-opacity:.14;stroke:#ffdc8f;stroke-opacity:.26;stroke-width:1;
-  stroke-linejoin:round;pointer-events:fill;cursor:pointer;opacity:0;transition:opacity .32s ease-out;
+  fill:transparent;stroke:#ffe28b;stroke-width:1.6;
+  stroke-linejoin:round;pointer-events:fill;cursor:pointer;opacity:0;
+  transition:opacity .32s ease-out,filter .32s ease-out;
 }
-.atlas-land[data-detail=true] .atlas-zones path {fill:url(#atlas-light);fill-opacity:1;stroke:none}
-.atlas-zones path[data-lit=true] {opacity:1;transition-duration:.17s}
+.atlas-zones path[data-lit=true] {
+  opacity:1;transition-duration:.18s;
+  filter:drop-shadow(0 0 1.5px #ffb329) drop-shadow(0 0 4px #ffac16);
+}
 .mortal-atlas .atlas-label {transition:color .2s,text-shadow .2s,scale .2s,box-shadow .2s}
 .mortal-atlas .atlas-land .atlas-label[data-lit=true] {
   z-index:3;color:#fff6d9;scale:1.07;text-shadow:0 1px 3px #270d01,0 0 9px #ecaf47;
