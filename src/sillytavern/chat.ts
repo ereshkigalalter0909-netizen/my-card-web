@@ -5,6 +5,7 @@ import { deepMerge, parseReply, type ParsedTags } from './stream-parser'
 import { cardValues, openingData, projectCard } from '../card/state'
 import type { Batch, ItemLocks, Recipe } from '../alchemy'
 import type { MemoryChange } from './memory'
+import { rewindCodex, trackCodex, type CodexEntry } from '../codex'
 
 export type Variables = {
   opening: number
@@ -30,6 +31,7 @@ export type ChatMessage = {
   variablesAfter: Variables
 }
 export type ChatSession = {
+  codex?: CodexEntry[]
   memoryEnabled?: boolean
   id: string
   name: string
@@ -134,22 +136,26 @@ export function appendAssistantReply(chat: ChatSession, id: number, content: str
   }
   const variables = changed ?? variablesFor(base, messages)
   const message: ChatMessage = { ...beat, role: 'assistant', content, timestamp, variablesAfter: structuredClone(variables) }
-  return { ...chat, pendingAlchemy: undefined, messages: [...chat.messages, message], variables, updatedAt: timestamp }
+  return trackCodex({ ...chat, pendingAlchemy: undefined, messages: [...chat.messages, message], variables, updatedAt: timestamp })
 }
 
 // Both operations include the selected, zero-based floor. Reject invalid targets
 // instead of silently slicing from the end or falling back to current variables.
-export function truncateChatAt(chat: ChatSession, index: number): ChatSession {
+function snapshotAt(chat: ChatSession, index: number): ChatSession {
   const snapshot = chat.messages[index]?.variablesAfter
   if (!Number.isInteger(index) || !snapshot) throw new RangeError('楼层不存在或缺少快照')
   return {
-    ...chat, pendingAlchemy: undefined, messages: structuredClone(chat.messages.slice(0, index + 1)),
+    ...chat, codex: undefined, pendingAlchemy: undefined, messages: structuredClone(chat.messages.slice(0, index + 1)),
     variables: structuredClone(snapshot), updatedAt: Date.now(),
   }
 }
 
+export function truncateChatAt(chat: ChatSession, index: number): ChatSession {
+  return rewindCodex(chat, snapshotAt(chat,index))
+}
+
 export function branchChat(source: ChatSession, index: number, name?: string): ChatSession {
-  const copy = truncateChatAt(source, index)
+  const copy = trackCodex(snapshotAt(source, index))
   return {
     ...copy, id: newChatId(), createdAt: copy.updatedAt,
     name: name?.trim() || copy.messages[0].parsed.title + ' · 第' + (index + 1) + '层分支',
@@ -166,8 +172,8 @@ export function createCardChat(opening: number, difficulty: DifficultyLevel, nam
   const parsed: ParsedReply = { title, maintext: text, sum: data.state.剧情标记.当前剧情总结,
     options: text.split('\n').filter(s => /^[12][^0-9]/.test(s)).map(s => s.slice(1)),
     action: null, dice: 0, before: { ...data.stats } }
-  return { id: newChatId(), name: title, createdAt: timestamp, updatedAt: timestamp, variables,
-    messages: [{ id: -1, role: 'assistant', content: text, timestamp, parsed, variablesAfter: structuredClone(variables) }] }
+  return trackCodex({ id: newChatId(), name: title, createdAt: timestamp, updatedAt: timestamp, variables,
+    messages: [{ id: -1, role: 'assistant', content: text, timestamp, parsed, variablesAfter: structuredClone(variables) }] })
 }
 
 // Preserve the original two-floor opening when migrating old demo saves.

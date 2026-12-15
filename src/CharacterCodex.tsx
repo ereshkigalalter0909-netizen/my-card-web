@@ -32,7 +32,7 @@ function Biography({person, met, play}: {person:Profile; met:Encounter; play:(ep
         {[record?.境界,record?.关系阶段].filter(v => v && v !== '无').map((v,i) => <span key={i}>{v}</span>)}
         {peak !== undefined && <span>好感 {record?.好感度 ?? peak}　最高 {peak}</span>}
       </p>
-      {met.first && <p>{met.first === '旧识' ? '旧识' : '初遇于' + met.first}</p>}
+      {met.first && <p>初遇于{met.first}</p>}
       {memories?.map((line,i) => <p key={i}>{line}</p>)}
       {stories.length > 0 && <>
         <h4>缘分篇章</h4>
@@ -109,7 +109,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
         <label><input type="checkbox" checked={metOnly} onChange={e => setMetOnly(e.target.checked)} />只看已相识</label>
         <label><Search size={16} /><input type="search" placeholder="查找姓名" aria-label="查找姓名" value={search} onChange={e => setSearch(e.target.value)} /></label>
       </div>
-      <div className="folio-grid" key={sex + Number(metOnly) + search}>
+      <div className="folio-grid" role="region" aria-label="人物名录" tabIndex={0} key={sex + Number(metOnly) + search}>
         {list.map(p => <button key={p.name} disabled={!seen.has(p.name)} onClick={() => select(p)}>
           <Portrait person={p} known={seen.has(p.name)} />
           <span className="folio-name">{p.name}</span>

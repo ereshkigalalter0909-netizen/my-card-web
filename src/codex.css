@@ -16,7 +16,7 @@
   --line: #c698524a;
   --foil: #e1b873;
   width: min(94vw, 1190px);
-  height: min(91dvh, 920px);
+  height: min(94dvh, 920px);
   max-width: none;
   max-height: none;
   padding: clamp(14px, 2vw, 32px);
@@ -74,12 +74,18 @@
 .folio-tools input[type=search] { width: 12em; background: none; color: #fff0d5; border: 0; }
 .folio-grid, .folio-detail { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #a17f47 #140e0b; scrollbar-width: thin; }
 .folio-grid {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill,minmax(134px,1fr));
-  gap: clamp(10px,1.3vw,20px);
-  padding: 5px 10px 10px 5px;
+  grid-template-columns: repeat(auto-fill,minmax(144px,1fr));
+  grid-auto-rows: max-content;
+  gap: clamp(26px,2.5vw,36px) clamp(20px,2.25vw,32px);
+  padding: 9px 20px 24px 12px;
+  scrollbar-gutter: stable;
+  touch-action: pan-y pinch-zoom;
   align-content: start;
 }
+.folio-grid:focus-visible { outline: 1px solid var(--line); }
 .folio-grid > p { grid-column: 1/-1; text-align: center; padding: 8vh 0; }
 .folio-grid button {
   padding: 3px;
@@ -178,7 +184,11 @@
   .character-codex > header small { font-size: 11px; }
   .character-codex > header small b { font-size: 14px; }
   .folio-seal { font-size: 18px; padding: 3px; }
-  .folio-grid { grid-template-columns: repeat(auto-fill,minmax(100px,1fr)); gap: 9px; padding-inline: 4px; }
+  .folio-grid {
+    grid-template-columns: repeat(auto-fill,minmax(120px,1fr));
+    gap: 24px clamp(14px,4.5vw,22px);
+    padding: 8px 7px 22px;
+  }
   .folio-name { font-size: 13px; letter-spacing: 0; }
   .folio-tools { gap: 6px; margin: 10px 0; }
   .folio-tools button { padding: 5px 9px; }

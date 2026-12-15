@@ -8,6 +8,8 @@ export const levels = [60,80,100] as const
 type Level = typeof levels[number]
 type Person = ZhutianGameState['角色面板'][number]
 export type Encounter = { peak?:number; record?:Person; first:string }
+// Keep the latest panel's floor number instead of duplicating its memories in the save.
+export type CodexEntry = { name:string; first:string; peak?:number; floor?:number }
 export type Episode = { title:string; lines:[{speaker?:string; text:string; backdrop?:string}, ...{speaker?:string; text:string; backdrop?:string}[]] }
 
 // Independent of scene avatars. Add approved art URLs and authored scenes by canonical name.
@@ -24,30 +26,52 @@ export function canonical(name:string) {
 }
 const known=new Set(roster.map(p=>p.name))
 
-// Rebuild from the branch's committed snapshots. No separate cross-save unlock cache.
+export function validCodex(value:unknown, floors:number) {
+  return Array.isArray(value) && value.every(e => e && typeof e.name==='string' && typeof e.first==='string'
+    && (e.peak===undefined || Number.isFinite(e.peak))
+    && (e.floor===undefined || (Number.isSafeInteger(e.floor) && e.floor>=0 && e.floor<floors)))
+}
+
+// Only committed cast membership creates an entry. Panel data can enrich it afterwards.
+function observe(found:Map<string,CodexEntry>, state:ZhutianGameState, floor:number) {
+  for(const p of state.在场人物) {
+    const name=canonical(p.姓名)
+    if(known.has(name) && !found.has(name)) found.set(name,{name,first:state.世界定位.当前场景})
+  }
+  for(const p of state.角色面板) {
+    const name=canonical(p.姓名)
+    const last=found.get(name)
+    if(!last) continue
+    const peak=Number.isFinite(p.好感度) ? Math.max(last.peak??-Infinity,p.好感度) : last.peak
+    found.set(name,{...last,floor,peak})
+  }
+}
+
+export function trackCodex(chat:ChatSession) {
+  const found=new Map(chat.codex?.map(e=>[e.name,e]))
+  // Pre-codex saves need a single chronological backfill.
+  if(!chat.codex) chat.messages.forEach((m,i)=>observe(found,m.variablesAfter.state,i))
+  observe(found,chat.variables.state,chat.messages.length-1)
+  return {...chat,codex:[...found.values()]}
+}
+
+// Rewinding the same save keeps discoveries but restores bonds to the retained timeline.
+export function rewindCodex(source:ChatSession, target:ChatSession):ChatSession {
+  const restored=trackCodex({...target,codex:undefined})
+  const retained=new Set(restored.codex.map(e=>e.name))
+  const history=source.codex ?? trackCodex(source).codex
+  const extra=history.filter(e=>!retained.has(e.name)).map(({name,first})=>({name,first}))
+  return {...restored,codex:[...restored.codex,...extra]}
+}
+
 export function encounters(chat:ChatSession) {
   const found=new Map<string,Encounter>()
-  function visit(state:ZhutianGameState) {
-    const present=new Set(state.在场人物.map(p=>canonical(p.姓名)))
-    const first=state.世界定位.当前场景
-    for(const key of present) {
-      if(known.has(key) && !found.has(key)) found.set(key,{first})
-    }
-    for(const p of state.角色面板) {
-      const key=canonical(p.姓名)
-      if(!known.has(key)) continue
-      // Opening sheets also contain remote observers who have never met the player.
-      const bond=p.关系阶段?.trim()
-      const prior=bond && !/未见|未曾|未相|尚未|素未|不相识|未接触|陌生|^暗中|幕后|远程|单方面关注|未结识|未谋面/.test(bond)
-        && /旧识|初识|相识|初见|初遇|相逢|见过|点头之交|好友|朋友|故交|故人|挚交|至交|熟人|熟识|相知|相恋|亲密|亲近|同伴|道侣|伴侣|恋人|未婚|夫妻|爱人|师徒|恩人|仇敌|死敌|宿敌|前任|青梅|竹马|家人|母子|父子|养母|师尊|血契/.test(bond)
-      const last=found.get(key)
-      if(!last && !prior) continue
-      const peak=Number.isFinite(p.好感度) ? Math.max(last?.peak??-Infinity,p.好感度) : last?.peak
-      found.set(key,{first:last?.first ?? '旧识',record:p,peak})
-    }
+  for(const {name,first,peak,floor} of chat.codex ?? trackCodex(chat).codex) {
+    if(!known.has(name)) continue
+    const state=floor===undefined ? undefined : floor===chat.messages.length-1 ? chat.variables.state : chat.messages[floor]?.variablesAfter.state
+    const record=state?.角色面板.find(p=>canonical(p.姓名)===name)
+    found.set(name,{first,peak,record})
   }
-  for(const m of chat.messages) visit(m.variablesAfter.state)
-  visit(chat.variables.state)
   return found
 }
 

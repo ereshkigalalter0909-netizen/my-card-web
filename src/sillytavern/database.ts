@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import { validRecipe } from '../alchemy'
+import { trackCodex, validCodex } from '../codex'
 import { wavePresetId } from '../card/state'
 import { openings } from '../demoContent'
 import { isGameState } from '../gameState'
@@ -62,8 +63,8 @@ export function presetRow(config: Presets): Preset {
 
 export async function saveChat(chat: ChatSession, source?: ChatSession) {
   await db.transaction('rw', db.chats, db.settings, async () => {
-    if (source) await db.chats.put(source)
-    await db.chats.put(chat)
+    if (source) await db.chats.put(source.codex ? source : trackCodex(source))
+    await db.chats.put(chat.codex ? chat : trackCodex(chat))
     await db.settings.put({ key: 'activeChatId', value: chat.id })
   })
   rememberChat(chat.id)
@@ -108,8 +109,10 @@ export async function deleteChat({ id, updatedAt }: ChatSummary) {
 // Manual slots are checkpoints. Continue in a separate session so autosaves leave them intact.
 export async function loadChat(id: string) {
   const chat = await db.transaction('rw', db.chats, db.settings, async () => {
-    const saved = await db.chats.get(id)
-    if (!saved) throw new Error('会话不存在')
+    const row = await db.chats.get(id)
+    if (!row) throw new Error('会话不存在')
+    const saved = row.codex ? row : trackCodex(row)
+    if (!row.codex) await db.chats.put(saved)
     if (slotIds.includes(id)) {
       saved.id = newChatId()
       saved.createdAt = saved.updatedAt = Date.now()
@@ -160,6 +163,7 @@ function validChat(row: unknown) {
       !Array.isArray(row.messages) || !row.messages.length) return false
   if (row.pendingAlchemy !== undefined && !validRecipe(row.pendingAlchemy)) return false
   if (row.memoryEnabled !== undefined && typeof row.memoryEnabled !== 'boolean') return false
+  if (row.codex !== undefined && !validCodex(row.codex,row.messages.length)) return false
   let previousId = -2
   for (const [index, message] of row.messages.entries()) {
     if (!isRecord(message) || !Number.isSafeInteger(message.timestamp) || message.role !== 'assistant' ||
@@ -190,7 +194,8 @@ export function parseBackup(input: unknown): FullBackup {
         (r.id === presetId ? isPresets(r.config) && (r.settings === undefined || isPresetSettings(r.settings)) : isPresetSettings(r.settings) || isPresets(r.config))) ||
       !Array.isArray(value.settings) || !value.settings.every(r => isRecord(r) && typeof r.key === 'string' && r.key && Object.hasOwn(r, 'value')) ||
       !Array.isArray(value.chats) || !value.chats.every(validChat)) throw new Error('备份版本或数据格式无效')
-  return value as unknown as FullBackup
+  const backup = value as unknown as FullBackup
+  return {...backup, chats: backup.chats.map(chat => chat.codex ? chat : trackCodex(chat))}
 }
 
 export async function importAllData(input: unknown, database = db) {
