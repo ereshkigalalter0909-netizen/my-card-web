@@ -121,8 +121,47 @@
 .atlas-faces img {width:100%;height:100%;object-fit:cover;min-height:0}
 .atlas-faces button[aria-pressed=true] {border-color:#ffe597;box-shadow:0 0 6px #f2bd57}
 .atlas-card .atlas-who {display:flex;flex-wrap:wrap;gap:2px .65em;align-items:baseline;margin:.7em 0}
-.atlas-card summary {cursor:pointer;padding:.4em 0}
-.atlas-card details p {color:#d5c5ae}
+.atlas-card {isolation:isolate;overflow:hidden}
+.atlas-card::before {
+  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:url('/ornaments/atlas-luan.svg') right -1.3em top 2.9em / 62% auto no-repeat;
+  opacity:.39;mask-image:linear-gradient(90deg,transparent 32%,#000 78%);
+}
+.atlas-card-content :is(p,h3,summary) {text-shadow:0 1px 3px #100904}
+.atlas-task {margin:.58em 0 0}
+.atlas-task summary {
+  display:grid;grid-template-columns:19% minmax(0,1fr) 19%;align-items:center;
+  position:relative;cursor:pointer;list-style:none;min-height:2.65em;box-sizing:border-box;
+  padding:.36em 0;border-block:1px solid #bb914e99;color:#f8e5b8;
+  background:url('/ornaments/atlas-sprig.svg') left center / 19% auto no-repeat,
+    repeating-linear-gradient(115deg,#e8b86306 0 1px,transparent 1px 4px),
+    linear-gradient(90deg,#261b11db,#63482af5 34%,#51371ff7 66%,#22170edd);
+  box-shadow:inset 0 0 0 2px #160d07a8,inset 0 0 0 3px #cda46345,0 2px 5px #11080566;
+  transition:box-shadow .2s,color .2s;
+}
+.atlas-task summary::-webkit-details-marker {display:none}
+.atlas-task-title {grid-column:2;text-align:center;font:400 1.14em/1.35 var(--brush);letter-spacing:.07em}
+.atlas-task summary small {
+  text-align:center;justify-self:stretch;font-size:.69em;line-height:1.35;
+  padding-right:1.65em;color:#ebc681;
+}
+.atlas-task summary::after {
+  content:'';position:absolute;right:.78em;width:.36em;height:.36em;
+  border:1px solid #ebca88;rotate:45deg;box-shadow:0 0 0 2px #36200f;
+}
+.atlas-task summary:is(:hover,:focus-visible),.atlas-task[open] summary {
+  color:#fff2c6;box-shadow:inset 0 0 0 1px #f9da92,inset 0 0 16px #e6983a50,0 0 8px #edb44833;
+}
+.atlas-task[open] summary::after {background:#ffdc84;box-shadow:0 0 7px #efb353}
+.atlas-task p {
+  padding:.7em 1em;margin:0;color:#eddec3;background:#120e09bf;
+  border:1px solid #b693574d;border-top:0;font-size:.92em;white-space:pre-wrap;
+}
+@media(max-width:650px){
+  .atlas-task summary {grid-template-columns:23% minmax(0,1fr) 23%}
+  .atlas-task summary small {padding-right:1.35em}
+  .atlas-task-title {font-size:1.05em}
+}
 @media(max-width:1000px),(max-height:540px) {
   .atlas-card {--inset:1em;font-size:16px;max-height:calc(100dvh - 152px)}
   .atlas-card-head {padding-top:.3em;padding-right:.35em}

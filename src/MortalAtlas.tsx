@@ -367,7 +367,13 @@ function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:
         <CharacterPortrait opening={opening} name={n}/></button>)}</div>
       {location && <p className="atlas-who"><strong>{active}</strong> <small>{location.source} · {location.place.name}</small></p>}
       <h3>任务与见闻　{info.tasks.length}</h3>
-      {info.tasks.map(([title,t])=><details key={title}><summary>{title} <small>{t.status}</small></summary><p>{t.hint}</p></details>)}
+      {info.tasks.map(([title,t])=><details key={title} className="atlas-task">
+        <summary>
+          <span className="atlas-task-title">{title}</span>
+          <small>{t.status}</small>
+        </summary>
+        <p>{t.hint}</p>
+      </details>)}
       {!loading && !info.tasks.length && <p>暂无当地任务记录</p>}
     </div>
   </aside>

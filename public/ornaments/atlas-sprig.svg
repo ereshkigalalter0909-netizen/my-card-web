@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 48">
+  <defs>
+    <g id="flower" fill="#efd69d" stroke="#79512c" stroke-width=".65">
+      <path d="M0 0C-12-11 12-11 0 0C7-15 15 7 0 0C16 3-3 17 0 0C3 17-16 3 0 0C-15 7-7-15 0 0Z"/>
+      <circle r="1.8" fill="#af542d"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#d8ac66" stroke-linecap="round">
+    <path stroke-width="2" d="M-3 44L10 32 22 29 32 19 46 15 53 6"/>
+    <path d="M8 34Q16 23 13 13L19 6M18 30Q27 28 40 33L59 30M32 19L29 7M46 15L64 17M22 30L27 39"/>
+  </g>
+  <use href="#flower" transform="translate(15 17) scale(.76)"/>
+  <use href="#flower" transform="translate(27 24) rotate(21) scale(1.28)"/>
+  <use href="#flower" transform="translate(43 15) rotate(-20) scale(.78)"/>
+  <use href="#flower" transform="translate(49 32) scale(.54)"/>
+  <g fill="#ffe3a1"><circle cx="54" cy="6" r="2"/><circle cx="64" cy="17" r="1.6"/><circle cx="29" cy="8" r="2"/><circle cx="27" cy="39" r="1.6"/><circle cx="72" cy="26" r="1.2"/></g>
+</svg>
