@@ -1,0 +1,189 @@
+.character-codex button {
+  border: 1px solid #c297565e;
+  border-radius: 2px;
+  background: #201a16ba;
+  color: #edd19c;
+  padding: 6px 12px;
+  font: 600 14px var(--serif);
+}
+.character-codex button:enabled:hover,
+.character-codex button[aria-pressed=true] {
+  color: #fff0cd;
+  border-color: #d2a963;
+  background: #6d2a21;
+}
+.character-codex {
+  --line: #c698524a;
+  --foil: #e1b873;
+  width: min(94vw, 1190px);
+  height: min(91dvh, 920px);
+  max-width: none;
+  max-height: none;
+  padding: clamp(14px, 2vw, 32px);
+  border: 1px solid #b08246;
+  outline: 1px solid var(--line);
+  outline-offset: -6px;
+  color: #f2e3c8;
+  font: 15px/1.8 var(--serif);
+  background:
+    url('/ornaments/topbar-nacre-cloudwork.webp') right 8% top 1% / 56% auto no-repeat,
+    linear-gradient(120deg,#281915fa,#131315f7 50%,#0b2224f0),
+    url('/ornaments/atlas-realms.webp?v=2') center / cover;
+  background-blend-mode: screen,normal,normal;
+  box-shadow: 0 16px 70px #000a;
+  overflow: hidden;
+}
+.character-codex[open], .folio-index:not([hidden]) { display: flex; flex-direction: column; }
+.character-codex::backdrop { background: #080507bd; backdrop-filter: blur(6px); }
+.character-codex > header, .folio-realms, .folio-tools, .folio-tools label,
+.character-codex > header button, .folio-realms button, .folio-art.unknown span,
+.folio-story footer { display: flex; align-items: center; gap: 8px; }
+.character-codex > header { padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.folio-seal {
+  background: #872e25;
+  color: #ffe3a9;
+  padding: 5px;
+  transform: rotate(-5deg);
+  font: 24px var(--brush);
+  border: 3px double #eac887;
+  border-radius: 4px;
+}
+.character-codex h2 { font: 400 clamp(27px,3vw,44px) var(--brush); letter-spacing: .1em; }
+.character-codex > header small { margin-right: auto; color: #d3c1a5; }
+.character-codex > header small b { color: var(--foil); font: 19px var(--mono); }
+.folio-index { min-height: 0; flex: 1; }
+.folio-realms { justify-content: center; border-bottom: 1px solid var(--line); }
+.folio-realms > * { width: min(22%,135px); text-align: center; }
+.folio-realms b {
+  padding: 10px 0;
+  color: #f6d89b;
+  box-shadow: inset 0 -2px #dbaf65;
+  background: linear-gradient(transparent,#c7994226);
+  letter-spacing: .2em;
+}
+.folio-realms button { justify-content: center; background: transparent; border: 0; }
+.folio-tools { margin: 14px 0; flex-wrap: wrap; color: #d8c8ac; font-size: 14px; }
+.folio-tools label { gap: 4px; }
+.folio-tools input { accent-color: #e4b977; }
+.folio-tools label:last-child {
+  margin-left: auto;
+  border-bottom: 1px solid #987244;
+  color: var(--foil);
+  padding: 3px 5px;
+}
+.folio-tools input[type=search] { width: 12em; background: none; color: #fff0d5; border: 0; }
+.folio-grid, .folio-detail { overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #a17f47 #140e0b; scrollbar-width: thin; }
+.folio-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill,minmax(134px,1fr));
+  gap: clamp(10px,1.3vw,20px);
+  padding: 5px 10px 10px 5px;
+  align-content: start;
+}
+.folio-grid > p { grid-column: 1/-1; text-align: center; padding: 8vh 0; }
+.folio-grid button {
+  padding: 3px;
+  color: #f7d697;
+  background: linear-gradient(160deg,#253130,#301813);
+  border-color: #d3a860;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  transition: transform .18s ease;
+}
+.folio-grid button:enabled:hover { transform: translateY(-3px); }
+.folio-grid button:disabled { opacity: 1; border-color: #8b74535e; color: #d0bea4; background: #171413; }
+.folio-art {
+  display: flex;
+  position: relative;
+  aspect-ratio: var(--portrait-ratio);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  color: #f7d697;
+  background: linear-gradient(#0d26258f,#182323cc), url('/ornaments/atlas-realms.webp?v=2') 60% center / cover;
+}
+.folio-art.unknown {
+  background: url('/ornaments/codex-unknown.png') center / cover no-repeat,
+    radial-gradient(ellipse at 55% 40%,#9f9276,#594e40 62%,#30261e);
+}
+.folio-art.unknown span, .folio-art small {
+  position: absolute;
+  bottom: 5%;
+  padding: 3px 8px;
+  font: 12px var(--serif);
+  color: #dac9a7;
+  background: #110e0cad;
+  gap: 5px;
+}
+.folio-art b {
+  font: 400 3.3em var(--brush);
+  padding: .1em;
+  background: #742d25;
+  transform: rotate(-4deg);
+  border: 4px double #e4c589;
+  border-radius: 8%;
+}
+.folio-art img, .folio-story img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.folio-name { margin: auto 0; padding: 8px 0 5px; letter-spacing: .05em; }
+.folio-detail {
+  display: grid;
+  grid-template-columns: minmax(210px,34%) 1fr;
+  gap: 5%;
+  align-items: start;
+  padding: clamp(15px,3vw,46px) 3%;
+}
+.folio-detail .folio-art { font-size: clamp(21px,2.5vw,36px); outline: 1px solid #ae8b56; outline-offset: 4px; }
+.folio-detail article { overflow-wrap: anywhere; }
+.folio-detail h3, .folio-story h3 { font: 400 clamp(32px,3vw,48px) var(--brush); margin: 8px 0 15px; }
+.folio-detail h4 {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  color: var(--foil);
+  margin: 1.3em 0 .6em;
+  letter-spacing: .14em;
+}
+.folio-detail h4::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg,var(--line),transparent); }
+.folio-detail p, .folio-story p { line-height: 2; white-space: pre-line; }
+.folio-detail small, .folio-relation { color: var(--foil); }
+.folio-relation { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.folio-chapters { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
+.folio-chapters button { padding: 10px 2px; font: 12px/1.8 var(--serif); opacity: .68; }
+.folio-chapters b { display: block; font-size: 15px; }
+.folio-chapters button[data-open=true] { background: #61241eb0; border-color: #cb9a52; opacity: 1; }
+.folio-story { position: relative; isolation: isolate; flex: 1; overflow: auto; display: flex; flex-direction: column; padding: 4%; }
+.folio-story img { z-index: -1; }
+.folio-story h3 { text-shadow: 0 2px 6px black; }
+.folio-story article { margin-top: auto; background: #120f0ee8; border: 1px solid var(--line); padding: 2% 4%; }
+.folio-story p { min-height: 4em; }
+.folio-story b, .folio-story footer { color: var(--foil); }
+.folio-story footer { justify-content: space-between; margin-top: 10px; }
+
+@media (max-width: 700px) {
+  .character-codex { width: 100%; height: 100dvh; font-size: 14px; }
+  .character-codex > header { gap: 5px; flex-wrap: wrap; }
+  .character-codex > header button { padding: 7px; gap: 2px; }
+  .character-codex > header small { font-size: 11px; }
+  .character-codex > header small b { font-size: 14px; }
+  .folio-seal { font-size: 18px; padding: 3px; }
+  .folio-grid { grid-template-columns: repeat(auto-fill,minmax(100px,1fr)); gap: 9px; padding-inline: 4px; }
+  .folio-name { font-size: 13px; letter-spacing: 0; }
+  .folio-tools { gap: 6px; margin: 10px 0; }
+  .folio-tools button { padding: 5px 9px; }
+  .folio-tools label:last-child { width: 100%; }
+  .folio-tools input[type=search] { flex: 1; }
+  .folio-detail { display: block; }
+  .folio-detail .folio-art { width: min(45%,160px); margin: 5px auto 20px; }
+  .folio-chapters { gap: 4px; }
+}
+@media (max-width: 370px) {
+  .character-codex > header:has(button + button) small { visibility: hidden; width: 0; height: 0; }
+}
+@media (max-height: 520px) {
+  .character-codex { height: 100dvh; padding: 10px; }
+  .character-codex > header, .folio-realms b { padding-block: 3px; }
+  .folio-tools { margin: 4px 0; }
+}

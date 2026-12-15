@@ -19,6 +19,7 @@ export function loadScene(url: string, priority: 'high' | 'low' = 'high') {
 
 // Keep the URLs identical to the CSS backgrounds, including version queries.
 const panelArt: Record<string, string[]> = {
+  codex: ['codex-unknown.png'],
   daofa: ['daofa-crane.png', 'daofa-swordsman.png'],
   xumi: ['xumi-gourd.png', 'xumi-twin-swords.png'],
   atlas: ['atlas-realms.webp?v=2', 'atlas-detail.webp?v=4'],

@@ -23,6 +23,7 @@ import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
 import { SceneBackdrop } from './SceneBackdrop'
 import { MortalAtlas } from './MortalAtlas'
+import { CharacterCodex } from './CharacterCodex'
 import { CompanionTabs } from './CompanionTabs'
 import { SceneCast } from './SceneCast'
 import { SystemProfile } from './SystemProfile'
@@ -116,6 +117,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
   const [writing, setWriting] = useState(true)
   const busy = writing || !!stream
   const [atlasOpen, setAtlasOpen] = useState(false)
+  const [codexOpen, setCodexOpen] = useState(false)
   const [insects, setInsects] = useState(false)
   const [panel, setPanel] = useState(0)
   const [systemPage, setSystemPage] = useState<'ledger' | 'profile' | 'alchemy'>('ledger')
@@ -433,10 +435,13 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
           </div>
           <nav className="hanging-systems" aria-label="修仙图录与系统">
             {panels.map(({ key, name }, index) => <button key={key} id={`btn-hanging-${key}`} className="ink-tab" {...panelIntent(key)} aria-current={systemPage === 'ledger' && panel === index ? 'true' : undefined} onClick={() => openSystems(index)}><InkWashTab /><small>0{index + 1}</small><span className="ink-title">{name}</span></button>)}
-            <button id="btn-open-systems" {...panelIntent('profile')} className="ink-tab" aria-current={systemPage === 'profile' ? 'true' : undefined} onClick={() => openSystemPage('profile')}><InkWashTab /><small>08</small><span className="ink-title">修仙系统</span></button>
+            <button id="btn-hanging-codex" {...panelIntent('codex')} className="ink-tab" aria-haspopup="dialog" onClick={() => setCodexOpen(true)}>
+              <InkWashTab /><small>08</small><span className="ink-title">图鉴</span>
+            </button>
+            <button id="btn-open-systems" {...panelIntent('profile')} className="ink-tab" aria-current={systemPage === 'profile' ? 'true' : undefined} onClick={() => openSystemPage('profile')}><InkWashTab /><small>09</small><span className="ink-title">修仙系统</span></button>
             {variables.cardData && <button id="btn-hanging-alchemy" {...panelIntent('alchemy')} className="ink-tab" disabled={busy}
               aria-current={systemPage === 'alchemy' ? 'true' : undefined} onClick={() => openSystemPage('alchemy')}>
-              <InkWashTab /><small>09</small><span className="ink-title">炼丹</span>
+              <InkWashTab /><small>10</small><span className="ink-title">炼丹</span>
             </button>}
           </nav>
           <div className="scroll-body">
@@ -549,6 +554,7 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
     </div>
 
     <WaveMountainBackdrop />
+    {codexOpen && <CharacterCodex chat={chat} onClose={() => setCodexOpen(false)} />}
     {atlasOpen && <MortalAtlas flags={isRecord(variables.cardData?.剧情标记) ? variables.cardData.剧情标记 : {}} state={state} opening={opening} onClose={() => setAtlasOpen(false)} />}
     <dialog ref={dialog} className={overlay === 'detail' ? 'overlay modal item-detail-dialog' : overlay && ['archive', 'shop'].includes(overlay) ? 'overlay drawer' : 'overlay modal'} aria-labelledby="overlay-title" data-overlay={overlay}
       onCancel={e => {
