@@ -6,9 +6,12 @@ import { activeBook } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
 import { atlasDetails, indexAtlas, locate, places, type Place } from './atlas'
 import { atlasPixels, atlasTiles } from './atlas-tiles'
+import { domainPaths, localPath } from './atlas-zones'
 import './atlas.css'
 
 const W=1672, H=941
+const domains=places.filter(p=>p.major).map(p=>({p,d:domainPaths[p.name]}))
+const localities=places.filter(p=>!p.major).map(p=>({p,d:localPath(p,places)}))
 type Point = {x:number;y:number}
 // Clearance below a gate for the market stalls, docks or terrace in the painting.
 const frontage:Record<string,number> = {百毒城:26, 洛水城:23, 鎏沙梵天城:18, 天澜城:15, 清和仙都:13}
@@ -26,6 +29,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   const [entries,setEntries] = useState<LorebookEntry[]>()
   const [error,setError] = useState(false)
   const [selected,select] = useState<Place>()
+  const [hover,setHover] = useState<Place>()
   const [finding,setFinding]=useState(false)
   const [person,setPerson]=useState('')
   const index=useMemo(()=>indexAtlas(state,entries??[],flags),[state,entries,flags])
@@ -50,6 +54,10 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   }
   const {scale,left,top} = view(camera)
   const detail = scale >= threshold
+  const lit=hover && hover.major!==detail ? hover : undefined
+  function highlight(p:Place,kind:string) {
+    if(kind!=='touch' && !pointers.current.size) setHover(p)
+  }
   const offsetY=(p:Place,zoom=scale)=>p.major?0:Math.max(18,(frontage[p.name]??0)*zoom)
   const compact = w<=650 && h>480
   // The card and the camera share the same bounds, including on narrow tablets.
@@ -81,6 +89,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     move(mid,mid,factor)
   }
   function focus(p:Place,who='') {
+    setHover(undefined)
     setFinding(false)
     setPerson(who)
     select(p)
@@ -98,6 +107,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     }
   }
   function pickLabel(p:Place) {
+    setHover(undefined)
     const x=left+p.x*scale
     if (!detail || compact || (x>cardLeft-80 && x<cardLeft+cardWidth+80)) {
       focus(p)
@@ -150,6 +160,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     }
     visible.push(p)
   }
+  if (lit && !visible.includes(lit)) visible.push(lit)
   return <dialog ref={modal} className="mortal-atlas" aria-label="凡界舆图"
     onCancel={e=>{e.preventDefault();if(finding)setFinding(false);else if(selected)select(undefined);else onClose()}}>
     <div className="atlas-board" ref={board} tabIndex={0} aria-label="拖动舆图，滚轮或双指缩放"
@@ -160,6 +171,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       }}
       onPointerDown={e=>{
         if(e.button!==0)return
+        if(e.pointerType==='touch')setHover(undefined)
         if(finding)setFinding(false)
         if(!points.size)dragged.current=false
         points.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -170,6 +182,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
         const old=points.get(e.pointerId)
         if(!old || (!dragged.current && Math.hypot(old.x-e.clientX,old.y-e.clientY)<5))return
         dragged.current=true
+        setHover(undefined)
         const before=gesture(points)
         points.set(e.pointerId,{x:e.clientX,y:e.clientY})
         const after=gesture(points)
@@ -204,7 +217,22 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
             <use href="#atlas-vapour" x="376" y="599"/>
           </g>
         </svg>
+        <svg aria-hidden="true" className="atlas-zones" viewBox={detail?'0 0 1672 941':'0 40 1366 770'} preserveAspectRatio="none">
+          <defs>
+            <radialGradient id="atlas-light">
+              <stop stopColor="#ffeab0" stopOpacity=".32"/>
+              <stop offset=".68" stopColor="#ffda80" stopOpacity=".19"/>
+              <stop offset="1" stopColor="#ffc65b" stopOpacity="0"/>
+            </radialGradient>
+          </defs>
+          {(detail?localities:domains).map(({p,d})=><path key={p.name} d={d}
+            data-site={p.name} data-lit={lit===p} vectorEffect="non-scaling-stroke"
+            onPointerEnter={e=>highlight(p,e.pointerType)} onPointerLeave={()=>setHover(undefined)}
+            onClick={e=>{if(e.nativeEvent instanceof PointerEvent && e.nativeEvent.pointerType==='touch')select(undefined);else pickLabel(p)}}/>)}
+        </svg>
         {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+offsetY(p)+top>-46 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
+          data-lit={lit===p} onPointerEnter={e=>highlight(p,e.pointerType)} onPointerLeave={()=>setHover(undefined)}
+          onFocus={e=>{if(e.currentTarget.matches(':focus-visible')) setHover(p)}} onBlur={()=>setHover(undefined)}
           data-here={detail && here===p} style={{left:Math.round(labelX(p)),top:Math.round(labelY(p))}}
           onClick={()=>pickLabel(p)}>{!p.major && <span className="atlas-pin" style={{height:offsetY(p)}} aria-hidden="true" />}{p.name}</button>)}
       </div>
