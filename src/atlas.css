@@ -26,16 +26,29 @@
   background:linear-gradient(90deg,transparent,#211509df 12% 88%,transparent);
   color:#ffedc0; text-shadow:0 1px 3px #150d04; box-shadow:0 1px 4px #2610004a
 }
-.atlas-label::before { content:''; display:inline-block; width:6px; height:6px; transform:rotate(45deg); margin:0 7px 2px 0; background:#eccb86; border:1px solid #ffe7b6; box-shadow:0 0 0 2px #813623 }
+.atlas-tile {
+  position:absolute; max-width:none; opacity:0; transition:opacity .16s; pointer-events:none;
+}
+.atlas-tile[data-ready=true] {opacity:1}
+/* The diamond marks the exact site. Keep the plaque below the architecture. */
+.mortal-atlas .atlas-label[data-major=false] {translate:-50% 0}
+.atlas-pin {position:absolute;bottom:100%;left:50%;width:1px;background:#ffe0a4bb;box-shadow:0 0 2px #39200c}
+.atlas-pin::before {
+  content:'';position:absolute;left:0;top:0;translate:-50% -50%;rotate:45deg;
+  width:8px;height:8px;background:#923320;border:2px solid #f6d791;
+  box-shadow:0 0 0 1px #502918,0 0 4px #2a0d05;
+}
+.atlas-label:is(:hover,:focus-visible,[aria-pressed=true],[data-here=true]) .atlas-pin::before {
+  width:11px;height:11px;background:#fff1b9;border-color:#9e2817;box-shadow:0 0 0 2px #f8da90,0 0 9px #e77824
+}
 .mortal-atlas .atlas-label[data-major=true] {
   font: 400 clamp(23px,2vw,34px)/1.25 var(--brush); padding:4px 16px;
   color:#ffe1a0; background:linear-gradient(90deg,transparent,#481810de 14% 86%,transparent);
 }
-.atlas-label[data-major=true]::before { display:none }
 .mortal-atlas .atlas-label:is(:hover,:focus-visible,[aria-pressed=true],[data-here=true]) {
   z-index:2; background:#832b1b; outline:1px solid #f7d78a; outline-offset:2px; color:#fff4cc
 }
-.atlas-label[data-here=true]::after {content:'所在';position:absolute;left:50%;bottom:calc(100% + 3px);translate:-50%;color:#421d12;background:#f6d895;font:bold 11px/18px var(--serif);padding:0 6px}
+.atlas-label[data-here=true]::after {content:'所在';position:absolute;left:50%;top:calc(100% + 3px);translate:-50%;color:#421d12;background:#f6d895;font:bold 11px/18px var(--serif);padding:0 6px}
 .atlas-head,.atlas-controls,.atlas-card {
   position:absolute; background:linear-gradient(120deg,#291811f7,#121715f5); border:1px solid #cda565;
   outline:1px solid #362214; outline-offset:2px; box-shadow:0 6px 22px #1208046b;
@@ -80,7 +93,7 @@
 .atlas-board:focus-visible {outline:2px solid #ffd68a;outline-offset:-8px}
 
 .atlas-plate { position:absolute; inset:0; width:100%; height:100%; max-width:none; opacity:0; transition:opacity .32s ease-in-out }
-.atlas-preview { background:url(/ornaments/atlas-detail.webp?v=2) center / 100% 100% }
+.atlas-preview { background:url(/ornaments/atlas-detail.webp?v=3) center / 100% 100% }
 .atlas-plate[data-show=true] {opacity:1}
 .atlas-land[data-detail=false] .atlas-layers {opacity:0}
 .atlas-layers {transition:opacity .35s}
@@ -94,7 +107,7 @@
 @media(max-width:650px){
   .mortal-atlas .atlas-land[data-detail=false] .atlas-label {font-size:16px;padding-inline:4px;letter-spacing:0}
 }
-@media(prefers-reduced-motion:reduce){.atlas-plate,.atlas-layers{transition:none}}
+@media(prefers-reduced-motion:reduce){.atlas-plate,.atlas-layers,.atlas-tile{transition:none}}
 .atlas-head select+button {border-left:1px solid #bd93585c;gap:5px;padding:0 10px}
 .atlas-head button[aria-expanded=true] {color:#ffd48b;background:#bc904229}
 .atlas-finder {

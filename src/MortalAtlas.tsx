@@ -5,10 +5,13 @@ import type { ZhutianGameState } from './gameState'
 import { activeBook } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
 import { atlasDetails, indexAtlas, locate, places, type Place } from './atlas'
+import { atlasPixels, atlasTiles } from './atlas-tiles'
 import './atlas.css'
 
 const W=1672, H=941
 type Point = {x:number;y:number}
+// Clearance below a gate for the market stalls, docks or terrace in the painting.
+const frontage:Record<string,number> = {百毒城:26, 洛水城:23, 鎏沙梵天城:18, 天澜城:15, 清和仙都:13}
 const center = {x:W/2,y:H/2}
 const clamp = (n:number,min:number,max:number) => Math.max(min,Math.min(max,n))
 function gesture(points: Map<number,Point>) {
@@ -35,8 +38,8 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   const {w,h}=size
   const fit = Math.min(w/W,h/H)
   const threshold = Math.max(.72,fit*1.4)
-  const near = Math.max(2.05,Math.min(4480/W,fit*2.25),threshold*1.18)
-  const limit = Math.max(3.6,fit*2.3)
+  const near = Math.max(2.15, Math.min(3.95,fit*2.5),threshold*1.18)
+  const limit = Math.max(atlasPixels.w/W,fit*1.95)
   function view(current: typeof camera) {
     const scale = clamp(current.zoom || fit,fit,limit)
     function offset(position:number,length:number,extent:number) {
@@ -46,8 +49,17 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     return {scale,left:offset(current.x,w,W),top:offset(current.y,h,H)}
   }
   const {scale,left,top} = view(camera)
-  const cardSide=selected && (w>650 || h<=480 ? selected.x*scale+left>w-325 : selected.y*scale+top>h*.48)
   const detail = scale >= threshold
+  const offsetY=(p:Place)=>p.major?0:Math.max(18,(frontage[p.name]??0)*scale)
+  const compact = w<=650 && h>480
+  const siteY=selected ? selected.y*scale+top : 0
+  const cardSide=selected && (compact ? siteY>h*.47 : selected.x*scale+left>w-325)
+  // A site near the southern edge cannot be panned to the top of a phone.
+  // Cap the card at the free space on its side of the marker.
+  const cardHeight=compact && selected
+    ? clamp(cardSide ? siteY-110 : h-siteY-offsetY(selected)-140, 110, h*.42)
+    : undefined
+  const showTiles = detail && scale*window.devicePixelRatio > 1.8
   if (!detail && selected && !selected.major) select(undefined)
   function move(from:Point,to:Point,factor:number) {
     setCamera(current=>{
@@ -96,6 +108,11 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
   const points=pointers.current
   const driftX=scale ? (left+W*scale/2-w/2)/scale : 0
   const driftY=scale ? (top+H*scale/2-h/2)/scale : 0
+  const labelX=(p:Place)=>{
+    const pad=p.name.length*8+15
+    return detail ? p.x*scale : clamp(p.x*scale,pad,W*scale-pad)
+  }
+  const labelY=(p:Place)=>detail ? p.y*scale+offsetY(p) : clamp(p.y*scale,15,H*scale-15)
   const visible: Place[]=[]
   // Reserve label space in screen pixels, including when the map is zoomed out.
   for(const p of new Set([selected,here,...places.filter(p=>p.major),...places.filter(p=>p.kind==='A'),...places])) {
@@ -103,7 +120,10 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
     if (p!==selected && p!==here) {
       const minScale = p.major ? 0 : p.kind === 'A' ? threshold : ['C','T'].includes(p.kind) ? threshold*1.12 : threshold*1.43
       if (scale < minScale || scale <= fit+.001 && !p.major) continue
-      if(visible.some(q=>Math.abs(q.y-p.y)*scale < (q.major?47:36) && Math.abs(q.x-p.x)*scale < (q.name.length+p.name.length)*8+42))continue
+      if(visible.some(q=>
+        Math.abs(labelY(q)-labelY(p)) < (!detail && w<=650 ? 27 : q.major || p.major ? 56 : 44) &&
+        Math.abs(labelX(q)-labelX(p)) < (q.name.length+p.name.length)*8+(!detail && w<=650 ? 9 : 42)
+      ))continue
     }
     visible.push(p)
   }
@@ -138,6 +158,11 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       onClick={e=>{if(e.target===e.currentTarget)select(undefined)}}>
       <div className="atlas-land" data-detail={detail} style={{width:W*scale,height:H*scale,transform:'translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)'}}>
         <AtlasArt detail={detail} width={w} height={h} />
+        {showTiles && atlasTiles(left,top,W*scale,H*scale,w,h).map(t=>
+          <img key={t.src} src={t.src} alt="" decoding="async" draggable={false} className="atlas-tile"
+            style={{left:t.x/atlasPixels.w*W*scale,top:t.y/atlasPixels.h*H*scale,
+              width:t.w/atlasPixels.w*W*scale,height:t.h/atlasPixels.h*H*scale}}
+            onLoad={e=>{e.currentTarget.dataset.ready='true'}} />)}
         <svg aria-hidden="true" className="atlas-layers" viewBox="0 0 1672 941" preserveAspectRatio="none">
           <defs>
             <g id="atlas-vapour" stroke="#a06c41" strokeWidth=".8" fill="#f6dfb0">
@@ -156,9 +181,9 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
             <use href="#atlas-vapour" x="376" y="599"/>
           </g>
         </svg>
-        {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+top>-30 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
-          data-here={detail && here===p} style={{left:Math.round(p.x*scale),top:Math.round(p.y*scale)}}
-          onClick={()=>{if(!detail || w<=650 || left+p.x*scale>w-320)focus(p);else {setPerson('');select(p)}}}>{p.name}</button>)}
+        {visible.filter(p=>p.x*scale+left>-75 && p.x*scale+left<w+75 && p.y*scale+offsetY(p)+top>-46 && p.y*scale+top<h+30).map(p=><button key={p.name} className="atlas-label" data-major={p.major} aria-pressed={selected===p}
+          data-here={detail && here===p} style={{left:Math.round(labelX(p)),top:Math.round(labelY(p))}}
+          onClick={()=>{if(!detail || w<=650 || left+p.x*scale>w-320)focus(p);else {setPerson('');select(p)}}}>{!p.major && <span className="atlas-pin" style={{height:offsetY(p)}} aria-hidden="true" />}{p.name}</button>)}
       </div>
       <div className="atlas-mist" style={{transform:'translate3d('+(left+w/2)*.038+'px,'+(top+h/2)*.045+'px,0)'}}/>
     </div>
@@ -179,7 +204,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
       <button title="查看全图" onClick={()=>{setFinding(false);select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
     </div>
-    {selected && info && <AtlasCard key={selected.name+person} initial={person} flip={!!cardSide} place={selected} opening={opening} close={()=>select(undefined)}
+    {selected && info && <AtlasCard key={selected.name+person} initial={person} flip={!!cardSide} maxHeight={cardHeight} place={selected} opening={opening} close={()=>select(undefined)}
       info={info} loading={!entries && !error} error={error}/>}
   </dialog>
 }
@@ -196,8 +221,8 @@ function AtlasArt({detail,width,height}:{detail:boolean;width:number;height:numb
       src="/ornaments/atlas-realms-hd.webp" fetchPriority={detail?'low':'high'}
       onLoad={()=>setFarReady(true)} data-show={farReady}/>}
     <div className="atlas-plate atlas-preview" data-show={detail} />
-    {(detail || nearReady || (width>0 && !saveData)) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src="/ornaments/atlas-detail-hd.webp" fetchPriority={detail?'high':'low'}
+    {(detail || nearReady) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
+      src="/ornaments/atlas-detail-hd.webp?v=3" fetchPriority={detail?'high':'low'}
       onLoad={()=>setNearReady(true)} data-show={detail && nearReady}/>}
   </>
 }
@@ -220,7 +245,7 @@ function AtlasFinder({index,onPick,loading}:{index:ReturnType<typeof indexAtlas>
   </section>
 }
 
-function AtlasCard({place,initial,flip,opening,info,close,loading,error}:{initial:string;flip:boolean;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
+function AtlasCard({place,initial,flip,maxHeight,opening,info,close,loading,error}:{initial:string;flip:boolean;maxHeight?:number;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
   const [name,setName]=useState(initial)
   const active=info.associations.has(name)?name:info.people[0]
   const location=info.associations.get(active)
@@ -230,7 +255,7 @@ function AtlasCard({place,initial,flip,opening,info,close,loading,error}:{initia
     const chosen=group?.querySelector<HTMLElement>('[aria-pressed=true]')
     if(initial && group && chosen) group.scrollTop=chosen.offsetTop-group.offsetTop
   },[initial])
-  return <aside className="atlas-card" data-flip={flip} aria-label="地点详情">
+  return <aside className="atlas-card" data-flip={flip} style={{maxHeight}} aria-label="地点详情">
     <button className="atlas-close" aria-label="关闭地点详情" onClick={close}><X size={16}/></button>
     <small>苍玄界　／　{place.region}</small>
     <h2 className="ink-title">{place.name}</h2>
