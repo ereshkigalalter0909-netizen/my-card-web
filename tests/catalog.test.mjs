@@ -11,6 +11,56 @@ function scene(state={},cardData={}) {
 }
 const save=(...list)=>({messages:list.map(variablesAfter=>({variablesAfter})),variables:list.at(-1)})
 
+test('凡界宗门、人物和秘境的藏品默认上锁，地名、持有者在场及介绍文字不解锁藏品',()=>{
+  const source=scene({在场人物:[{姓名:'柳飞絮'},{姓名:'古月阴荒'}],
+    世界定位:{当前界域:'凡界',当前场景:'深渊龙宫'},角色面板:[{姓名:'九婴'}]},
+    {用户面板:{持有物品:{地图:{描述:'明清灵镜、沧溟玄蛟、御兽诀'},问天剑:{数量:0}}}})
+  const chat=trackCodex(save(source))
+  assert.deepEqual(chat.discoveries,[])
+  for(const [kind,names] of Object.entries({
+    灵兽:['九婴','沧溟玄蛟','赤霄雷蛟','殷凫','天鹏'],
+    法器鉴赏:['问天剑','傲雪','明清灵镜','万蛟剑','蟠龙玉','无垠之水'],
+    功法鉴赏:['天剑道典','伯阳丹鼎术','御兽诀','乱古帝经','天星寻龙术'],
+  })) {
+    const list=collectionList([],'凡界',kind)
+    assert.equal(new Set(list.map(e=>e.name)).size,list.length)
+    assert.ok(list.every(e=>!e.item))
+    for(const name of names) assert.ok(list.some(e=>e.name===name),name)
+  }
+})
+
+test('守关灵兽在场、入灵兽面板皆可解锁，同一只只计一次，不把泛称和仙僵记作新灵兽',()=>{
+  const first=scene({在场人物:[{姓名:'九婴'},{姓名:'上古灵兽'},{姓名:'卫阚骁'}]},
+    {在场人物:{'赤霄雷蛟（雌）':{}}})
+  const next=scene({灵兽面板:[{名称:'赤霄雷蛟',类型:'契约灵兽',介绍:'与我结契'},
+    {名称:'沧溟玄蛟(雄)',类型:'契约灵兽'},{名称:'降尘',类型:'仙僵'}]})
+  const chat=trackCodex(save(first,next,scene()))
+  const list=collectionList(chat.discoveries,'凡界','灵兽')
+  assert.deepEqual(list.filter(e=>e.item).map(e=>e.name),['九婴','赤霄雷蛟','沧溟玄蛟'])
+  assert.equal(list.filter(e=>e.name==='赤霄雷蛟').length,1)
+  assert.equal(list[1].item.source,'在场人物')
+  assert.match(introduction(list[1].item),/深渊龙宫.*\n与我结契/)
+  assert.equal(list[2].item.source,'灵兽面板')
+})
+
+test('旧存档回查秘宝、无分类藏品和有注释的法宝，按真名归并，保留原有记录',()=>{
+  const got=scene({用户面板:{背包:{未装备法宝:[{名称:'无字天书(参透并化用他人功法招式)'}]}}},
+    {用户面板:{持有物品:{明清灵镜:{类型:'秘宝',作用:'映照前世'},'《天剑道典》':{数量:1},紫金葫芦:{}},
+      功法:{辅修功法:{太初弑天剑典:{特效简述:'凝剑元'}}},神通:{'逆乱·十三斩诀':{效果:'已解封前三斩'}}}})
+  const old={realm:'凡界',kind:'法器鉴赏',name:'无字天书(参透并化用他人功法招式)',source:'未装备法宝',grade:'古宝',first:'药谷',detail:''}
+  const chat=ensureCodex({...save(got,scene()),codexRevision:2,codex:[],discoveries:[old]})
+  const gear=collectionList(chat.discoveries,'凡界','法器鉴赏')
+  assert.deepEqual(gear.filter(e=>e.item).map(e=>e.name).sort(),['明清灵镜','紫金葫芦','无字天书'].sort())
+  assert.equal(gear.filter(e=>e.name.startsWith('无字天书')).length,1)
+  assert.equal(gear.find(e=>e.name==='无字天书').item.grade,'古宝')
+  const arts=collectionList(chat.discoveries,'凡界','功法鉴赏')
+  assert.deepEqual(arts.filter(e=>e.item).map(e=>e.name),['天剑道典','太初弑天剑典','逆乱·十三斩诀'])
+  assert.match(introduction(arts[1].item),/神斩.*\n凝剑元/)
+  assert.match(introduction(arts[2].item),/已解封前三斩/)
+  assert.equal(ensureCodex(chat),chat)
+  assert.deepEqual(ensureCodex(save(scene())).discoveries,[])
+})
+
 test('仅解锁固定名册人物，含性别与介绍的临时角色和旧存档动态卡都不进入图鉴',()=>{
   const extra={姓名:'过路人',性别:'女',介绍:'过路客商'}
   const state=scene({在场人物:[extra,{姓名:'天宁'},{姓名:'天蝶'}],角色面板:[{姓名:'张仇',好感度:100}]})

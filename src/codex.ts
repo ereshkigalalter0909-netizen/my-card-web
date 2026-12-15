@@ -1,6 +1,6 @@
 import roster from './card/mortal-codex.json' with {type:'json'}
 import additional from './card/realm-codex.json' with {type:'json'}
-import { isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
+import { catalogName, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
 import type { ChatSession, Variables } from './sillytavern/chat'
 import type { ZhutianGameState } from './gameState'
 
@@ -51,8 +51,8 @@ export function validCodex(value:unknown, floors:number) {
     && (e.floor===undefined || (Number.isSafeInteger(e.floor) && e.floor>=0 && e.floor<floors)))
 }
 
-// Re-index older saves once when a previously unlisted cast member gains a biography.
-const revision=2
+// Recheck saved panels once for newly catalogued names and secret-realm treasures.
+const revision=3
 const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
 
 // Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.
@@ -89,7 +89,15 @@ export function trackCodex(chat:ChatSession):IndexedChat {
   }
   if(backfill) chat.messages.forEach((m,i)=>visit(m.variablesAfter,i))
   for(const e of chat.codex??[]) if(!found.has(e.name)) found.set(e.name,e)
-  for(const e of chat.discoveries??[]) items.set(itemKey(e),e)
+  for(const e of chat.discoveries??[]) {
+    const key=itemKey(e)
+    if(!backfill) items.set(key,e)
+    else {
+      const earlier=items.get(key)
+      items.set(key,{...e,name:catalogName(e.kind,e.name),first:earlier?.first??e.first,
+        source:earlier?.source??e.source,grade:e.grade||earlier?.grade||'',detail:e.detail||earlier?.detail||''})
+    }
+  }
   visit(chat.variables,chat.messages.length-1)
   return {...chat,codexRevision:revision,codex:[...found.values()],discoveries:[...items.values()]}
 }
