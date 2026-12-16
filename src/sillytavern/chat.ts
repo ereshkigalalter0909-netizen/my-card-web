@@ -1,3 +1,4 @@
+import { validIdentity, type Identity } from '../identity'
 import { actions, openings, openingWorlds, scenarioActions } from '../demoContent'
 import { isGameState, projectState, type ZhutianGameState } from '../gameState'
 import { ancestorTurns, daoStates, difficulties, initial, isRecord, isStats, type DifficultyLevel, type Save, type Stats } from '../session'
@@ -32,6 +33,7 @@ export type ChatMessage = {
   variablesAfter: Variables
 }
 export type ChatSession = {
+  identity?: Identity
   codexRevision?: number
   codex?: CodexEntry[]
   discoveries?: Discovery[]
@@ -166,7 +168,8 @@ export function branchChat(source: ChatSession, index: number, name?: string): C
   }
 }
 
-export function createCardChat(opening: number, difficulty: DifficultyLevel, name: string): ChatSession {
+export function createCardChat(opening: number, difficulty: DifficultyLevel, name: string, identity?: Identity): ChatSession {
+  if (identity && (!validIdentity(identity) || identity.name !== name)) throw new Error('主控资料与故事背景不符，请重新选择。')
   const { title, text, raw } = openingData(opening, name)
   const data = cardValues(raw, { ...initial, pills: 0, iron: 0, affinity: 0 })
   if (!data) throw new Error('开局变量无效')
@@ -175,7 +178,7 @@ export function createCardChat(opening: number, difficulty: DifficultyLevel, nam
   const parsed: ParsedReply = { title, maintext: text, sum: data.state.剧情标记.当前剧情总结,
     options: text.split('\n').filter(s => /^[12][^0-9]/.test(s)).map(s => s.slice(1)),
     action: null, dice: 0, before: { ...data.stats } }
-  return trackCodex({ id: newChatId(), name: title, createdAt: timestamp, updatedAt: timestamp, variables,
+  return trackCodex({ identity, id: newChatId(), name: title, createdAt: timestamp, updatedAt: timestamp, variables,
     messages: [{ id: -1, role: 'assistant', content: text, timestamp, parsed, variablesAfter: structuredClone(variables) }] })
 }
 

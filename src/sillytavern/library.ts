@@ -2,6 +2,7 @@ import { scenePatch, validScene } from '../environment'
 import { runScripts, type ScriptJob } from './tavern'
 import { deepMerge } from './stream-parser'
 import { waveOptions } from './wave-tools'
+import { booksForIdentity, identityBookId, outline } from '../identity'
 import { card, cardBookId, wavePresetId, wavePresetName } from '../card/state'
 import type { DifficultyLevel } from '../session'
 import { adjudicate, forDifficulty, renderRule } from '../dice'
@@ -144,14 +145,17 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
       '正文后依次输出以下标签。' + (summary ? '' : '本轮不要输出总结。') +
       '\n<option>每行一个可选行动，给出两到四个</option>\n' + summary +
       '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
+  const ids = enabled ? library.activeLorebookIds : []
+  const lorebooks = booksForIdentity(library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields)),
+    cardBookId, chat.identity, !ids.includes(cardBookId))
   const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
     dicePrompt: roll?.prompt,
     inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
-    lorebooks: library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields)), activeLorebookIds: enabled ? library.activeLorebookIds : [],
-    userName: state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
+    lorebooks, activeLorebookIds: chat.identity ? [...new Set([...ids, identityBookId, cardBookId])] : ids,
+    userName: chat.identity?.name ?? state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
     formatPrompt: roll ? '当前环境由网页独立判定，不要在变量中输出当前环境。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   }
@@ -167,6 +171,9 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
     split = false, inventoryMessage?: string, reroll = false, signal?: AbortSignal) {
   const {options,...info} = optionsFor(chat,input,library,enabled,split,inventoryMessage,reroll,true)
   const matches = matchPromptEntries(options)
+  if (chat.identity && !matches.some(m => m.bookId === cardBookId && outline(m.entry) === chat.identity?.route)) {
+    throw new Error('当前世界书缺少「' + chat.identity.route + '」对应的剧情大纲，请联网刷新世界书后重试。')
+  }
   const job: ScriptJob = {
     items: [], book: [], dice: info.roll?.dice ?? {}, after: false,
     state: chat.variables.cardData ?? options.variables ?? {},
@@ -185,6 +192,7 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
   })
   if (indices.length || events.length) {
     for (const e of options.lorebooks.find(b=>b.id === cardBookId)?.entries ?? []) {
+      if (chat.identity && e.disable && outline(e)) continue
       if (e.comment && e.content) job.book.push([String(e.comment).trim(),e.content])
     }
   }

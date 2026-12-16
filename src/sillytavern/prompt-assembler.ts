@@ -1,3 +1,4 @@
+import { identityBookId } from '../identity'
 import { isRecord } from '../session'
 import type { ChatPreset, Lorebook, Role } from './importer'
 import { scanLorebooks, type ScanOptions } from './lorebook-engine'
@@ -142,6 +143,10 @@ export function assemblePrompt(options: AssembleOptions) {
   for (const match of matchedEntries) {
     const { entry, score } = match
     if (!entry.content?.trim()) continue
+    if (match.bookId === identityBookId) {
+      messages.push({ role: 'system', content: entry.content })
+      continue
+    }
     const position = entry.position ?? 0
     const message = { role: role(entry.role), content: expand(entry.content!) }
     if (match.bookId === options.budgetBookId && position !== 7) bundled.add(message)

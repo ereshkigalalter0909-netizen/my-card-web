@@ -100,11 +100,11 @@ function StoryBody({ text, receiving }: { text: string; receiving?: boolean }) {
   </>
 }
 
-function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
-  start: number; mode: DifficultyLevel; name: string; resume?: ChatSession; onChooseOpening: () => void
+function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMenu }: {
+  start: number; mode: DifficultyLevel; name: string; resume?: ChatSession; identity?: ChatSession["identity"]; onChooseOpening: (current: ChatSession) => void
   onReturnMenu: () => void
 }) {
-  const [chat, setChat] = useState(() => resume ? restoreScenes(resume) : createCardChat(start, mode, name))
+  const [chat, setChat] = useState(() => resume ? restoreScenes(resume) : createCardChat(start, mode, name, identity))
   const openingChat = useRef<ChatSession | null>(resume ? null : chat)
   const [toast, setToast] = useState('')
   const { api, setApi, stream, generating, generate, stop } = useSillytavern(chat, commit, setToast)
@@ -572,13 +572,13 @@ function App({ start, mode, name, resume, onChooseOpening, onReturnMenu }: {
           setWriting(true)
           try { await saveChat(next); setChat(next) } finally { setWriting(false) }
         }}/>}
-        {overlay === 'archive' && <button type="button" id="btn-choose-opening" className="resource-link" disabled={busy} onClick={onChooseOpening}>保留当前会话，重新选卷<ArrowRight size={15} /></button>}
+        {overlay === 'archive' && <button type="button" id="btn-choose-opening" className="resource-link" disabled={busy} onClick={() => onChooseOpening(chat)}>保留当前会话，重新选卷<ArrowRight size={15} /></button>}
         {overlay === 'archive' && <ChatArchive chat={chat} busy={busy} preview={preview} onPreview={setPreview}
           ask={ask} store={store} notify={setToast} commit={commit} onLoad={activate}
           onRestore={(next, config) => {
             setPresets(config)
             if (!next) {
-              onChooseOpening()
+              onChooseOpening(chat)
               return
             }
             rememberChat(next.id)

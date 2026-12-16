@@ -1,3 +1,4 @@
+import { validIdentity } from '../identity'
 import Dexie, { type Table } from 'dexie'
 import { validRecipe } from '../alchemy'
 import { ensureCodex, validCodex } from '../codex'
@@ -162,6 +163,7 @@ function validVariables(value: unknown) {
 function validChat(row: unknown) {
   if (!isRecord(row) || !isNamed(row) || !Number.isSafeInteger(row.createdAt) || !validVariables(row.variables) ||
       !Array.isArray(row.messages) || !row.messages.length) return false
+  if (row.identity !== undefined && !validIdentity(row.identity)) return false
   if (row.pendingAlchemy !== undefined && !validRecipe(row.pendingAlchemy)) return false
   if (row.memoryEnabled !== undefined && typeof row.memoryEnabled !== 'boolean') return false
   if (row.codex !== undefined && !validCodex(row.codex,row.messages.length)) return false

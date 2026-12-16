@@ -21,7 +21,7 @@ export function OpeningPage({ name, onEnter, onBack }: { name: string; onEnter: 
 
   return <div className="origins">
     <aside>
-      <button id="btn-opening-back" data-sound="back" onClick={onBack}><ArrowLeft size={16}/> 返回登录</button>
+      <button id="btn-opening-back" data-sound="back" onClick={onBack}><ArrowLeft size={16}/> 返回</button>
       <h1 id="opening-title">选择开局</h1>
       <div className="origin-count"><span>卷目　{number(index)} / {openings.length}</span>
         <button id="btn-opening-prev" aria-label="上一卷" onClick={() => move(-1)}><ChevronUp /></button>

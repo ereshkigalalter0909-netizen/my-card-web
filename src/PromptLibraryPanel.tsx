@@ -1,3 +1,4 @@
+import { booksForIdentity } from './identity'
 import { cardBookId } from './card/state'
 import { ApiSettingsFields } from './ApiSettingsFields'
 import { readApiSettings, saveLocalApi, type ApiSettings } from './sillytavern/api-router'
@@ -225,7 +226,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
               } catch { setStatus('删除失败。') } finally { setLoading(false) }
             }}>删除</button>}
         </div>)}
-        <LoreReader books={library.books} difficulty={chat.variables.difficulty} />
+        <LoreReader books={booksForIdentity(library.books, cardBookId, chat.identity)} difficulty={chat.variables.difficulty} />
       </section>
       <section hidden={tab !== '叙事预设'}>
         <div className="slot">
