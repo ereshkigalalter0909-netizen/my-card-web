@@ -17,6 +17,7 @@ export interface AssembleOptions extends MacroContext, Pick<ScanOptions, 'maxDep
   history: readonly PromptMessage[]
   characterId?: string | number
   formatPrompt?: string
+  pinnedContext?: string
   inventoryMessage?: string
   dicePrompt?: string
   memory?: (budget: number) => string
@@ -218,6 +219,7 @@ export function assemblePrompt(options: AssembleOptions) {
   if (memory) messages.push({ role: 'system', content: memory })
   if (input) messages.push({ role: 'user', content: input })
   if (options.dicePrompt) messages.push({ role: 'system', content: options.dicePrompt })
+  if (options.pinnedContext) messages.push({ role: 'system', content: options.pinnedContext })
   if (options.inventoryMessage) messages.push({ role: 'system', content: options.inventoryMessage })
   messages.push({ role: 'system', content: '[当前变量状态]\n' + JSON.stringify(variables) +
     (options.variableGuide ? '\n' + options.variableGuide : '') +

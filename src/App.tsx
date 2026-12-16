@@ -367,6 +367,18 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     })
   }
 
+  function toggleCharacter(name: string) {
+    if (busy || !name.trim()) return
+    const pins = chat.pinnedCharacters ?? []
+    const pinnedCharacters = pins.includes(name) ? pins.filter(pin => pin !== name) : [...pins, name]
+    const next = {...chat, pinnedCharacters, updatedAt: Date.now()}
+    return store(async () => {
+      await saveChat(next)
+      setChat(next)
+      setToast(pins.includes(name) ? '已取消标记 · ' + name : '已标记 · ' + name + '，每轮读取资料')
+    })
+  }
+
   function systemContent(surface: string) {
     const items = panelRows(state, catalog?.arts)[showGu ? 2 : panel]
     const filteredItems = panel !== 1 || bagFilter === '全部' ? items : items.filter(item => item[0] === bagFilter)
@@ -379,7 +391,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
         {panels.map(({ key, name, icon: Icon }, index) => <button key={key} id={`tab-${surface}-${key}`} className="ink-tab" {...panelIntent(key)} aria-pressed={panel === index} onClick={() => openSystems(index)}><InkWashTab /><Icon size={15} /><span className="ink-title">{name}</span></button>)}
       </nav>
       <section className="system-content" ref={ledgerContent} aria-label={active.name}>
-        {active.key === 'hongchen' ? <HongchenLedger state={state} surface={surface} items={items} rows={visibleItems} sortControls={sortControls} onInspect={showDetail} /> : <>
+        {active.key === 'hongchen' ? <HongchenLedger state={state} pins={chat.pinnedCharacters ?? []}
+          busy={busy} onToggle={toggleCharacter} surface={surface} items={items} rows={visibleItems} sortControls={sortControls} onInspect={showDetail} /> : <>
           {panel === 3 ? <CompanionTabs insects={insects} onChange={setInsects} subtitle={active.subtitle}
             beastCount={state.灵兽面板.length} guCount={state.蛊.length} /> :
             <div className="system-heading"><div><span className="eyebrow">{String(panel + 1).padStart(2, '0')} / 07</span><h3>{active.name}</h3><p>{panel === 5 ? shop.已激活系统 + ' · 天命与纪要' : panel === 4 ? state.宗门面板.宗门名称 + ' · 诸天声望 ' + state.宗门面板.诸天声望 : active.subtitle}</p></div><active.icon size={36} strokeWidth={1} /></div>}

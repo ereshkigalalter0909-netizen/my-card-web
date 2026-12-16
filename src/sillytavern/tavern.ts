@@ -2,7 +2,7 @@ import type { PromptMessage } from './prompt-assembler'
 
 export type ScriptJob = {
   opening?: boolean
-  items: {environment?: boolean; name: string; source: string}[]
+  items: {pinnedName?: string; environment?: boolean; name: string; source: string}[]
   book: [string,string][]
   state: Record<string, unknown>
   dice: object

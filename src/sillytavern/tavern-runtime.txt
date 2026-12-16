@@ -76,7 +76,11 @@ async function run(job) {
     events = []; timers = []; calls = 0
     try {
       active.clear(); active.add(item.source)
-      const output = await render(item.source,0)
+      // Names are data, never interpolated into executable template source.
+      const output = item.pinnedName
+        ? await globalThis.__smartGetCharWi?.(item.pinnedName)
+        : await render(item.source,0)
+      if (item.pinnedName) vars = saved
       if (job.after) {
         for (const fn of events) await fn()
         for (let i=0; i<timers.length; i++) {

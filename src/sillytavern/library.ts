@@ -127,6 +127,27 @@ export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: R
   return { ...book, entries }
 }
 
+function pinnedContext(chat: ChatSession) {
+  if (!chat.pinnedCharacters?.length) return
+  const records = chat.pinnedCharacters.map(name => {
+    function find(state: ChatSession['variables']['state']) {
+      const bond = state.角色面板.find(p => p.姓名 === name)
+      const present = state.在场人物.find(p => p.姓名 === name)
+      const trace = state.世界定位.区域人物.find(p => p.姓名 === name)
+      if (bond || present || trace) return {姓名:name, 羁绊:bond, 人物资料:present, 踪迹:trace}
+    }
+    const current = find(chat.variables.state)
+    if (current) return current
+    for (let i = chat.messages.length - 1; i >= 0; i--) {
+      const prior = find(chat.messages[i].variablesAfter.state)
+      if (prior) return {姓名:name, 历史记录:prior}
+    }
+    return {姓名:name}
+  })
+  return '【红尘标记】仅供保持人物设定与羁绊连续。标记不代表在场，不据此安排出场或复活。状态以当前变量为准。\n' +
+    JSON.stringify(records)
+}
+
 function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook, split = false, inventoryMessage?: string, reroll = false, live = false) {
   const history: PromptMessage[] = []
   for (const { parsed } of chat.messages) {
@@ -151,7 +172,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
   const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
     dicePrompt: roll?.prompt,
-    inventoryMessage,
+    pinnedContext: pinnedContext(chat), inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
     lorebooks, activeLorebookIds: chat.identity ? [...new Set([...ids, identityBookId, cardBookId])] : ids,
@@ -190,7 +211,9 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
     else return
     matches[index] = {...matches[index],entry:{...entry,content:''}}
   })
-  if (indices.length || events.length) {
+  const pins = enabled && library.activeLorebookIds.includes(cardBookId) ? chat.pinnedCharacters ?? [] : []
+  for (const name of pins) job.items.push({source:'', name:'红尘标记 · ' + name, pinnedName:name})
+  if (job.items.length || events.length) {
     for (const e of options.lorebooks.find(b=>b.id === cardBookId)?.entries ?? []) {
       if (chat.identity && e.disable && outline(e)) continue
       if (e.comment && e.content) job.book.push([String(e.comment).trim(),e.content])
@@ -200,6 +223,16 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
   indices.forEach((index,i) => {
     const match = matches[index]
     matches[index] = {...match,entry:{...match.entry,content:pre.outputs[i]}}
+  })
+  const builtIn = options.lorebooks.find(book => book.id === cardBookId)
+  pins.forEach((name, i) => {
+    const fallback = builtIn?.entries.find(e => e.character === name || e.comment === name || String(e.comment ?? '').endsWith('-' + name))
+    const plain = fallback?.content ?? ''
+    const content = pre.outputs[indices.length + i]?.trim() ||
+      (plain.includes('<%') || plain.includes('==UserScript==') ? '' : plain.trim())
+    if (!content || matches.some(m => m.entry.content?.includes(content))) return
+    matches.push({bookId:cardBookId, score:100, depth:0, matchedKeywords:[name],
+      entry:{comment:'红尘标记 · ' + name, content, role:'system', position:0}})
   })
   pre.patch = scenePatch(pre.patch)
   const result = assemblePrompt({...options,matches,

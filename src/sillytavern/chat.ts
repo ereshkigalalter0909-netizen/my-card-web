@@ -34,6 +34,7 @@ export type ChatMessage = {
 }
 export type ChatSession = {
   identity?: Identity
+  pinnedCharacters?: string[]
   codexRevision?: number
   codex?: CodexEntry[]
   discoveries?: Discovery[]

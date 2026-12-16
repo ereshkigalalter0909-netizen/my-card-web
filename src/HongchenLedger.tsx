@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BookOpen, ChevronDown, ChevronRight, MapPin } from 'lucide-react'
+import { BookOpen, ChevronDown, ChevronRight, MapPin, Bookmark, X } from 'lucide-react'
 import type { ZhutianGameState } from './gameState'
 import './hongchen.css'
 
@@ -9,6 +9,9 @@ type Props = {
   surface: string
   items: readonly Row[]
   rows: readonly Row[]
+  pins: string[]
+  busy: boolean
+  onToggle: (name: string) => void
   sortControls: ReactNode
   onInspect: (item: Row) => void
 }
@@ -49,7 +52,7 @@ function Bond({ person, id }: { person: ZhutianGameState['角色面板'][number]
   </div>
 }
 
-export function HongchenLedger({ state, surface, items, rows, sortControls, onInspect }: Props) {
+export function HongchenLedger({ state, surface, items, rows, pins, busy, onToggle, sortControls, onInspect }: Props) {
   const present = state.在场人物
   const nearby = state.世界定位.区域人物
   const indices = new Map(items.map((row, index) => [row, index]))
@@ -62,6 +65,12 @@ export function HongchenLedger({ state, surface, items, rows, sortControls, onIn
       {sortControls}
     </header>
     <div className="ledger-entries" id={`scroll-${surface}-hongchen`} tabIndex={0} role="region" aria-label="红尘列表">
+      <div className="hongchen-pins">
+        <strong><Bookmark size={15}/>每轮读取 · {pins.length}</strong>
+        {pins.map(name => <button type="button" key={name} disabled={busy}
+          aria-label={'取消标记' + name} onClick={() => onToggle(name)}>{name}<X size={13}/></button>)}
+        <small>标记仅在本存档生效，离场后仍读取资料，不改变在场状态。</small>
+      </div>
       {rows.map(item => {
         const index = indices.get(item)!
         const name = item[1]
@@ -79,6 +88,11 @@ export function HongchenLedger({ state, surface, items, rows, sortControls, onIn
             <span className="person-state">{here
               ? <><span>{here.威胁等级}</span>{here.当前状态}，{here.对玩家态度}</>
               : <><MapPin size={15}/>{trace.当前位置} · {trace.状态}</>}</span>
+          </button>
+          <button className="hongchen-pin" type="button" disabled={busy} aria-pressed={pins.includes(name)}
+            aria-label={'标记角色 ' + name} onClick={() => onToggle(name)}>
+            <Bookmark size={15} fill={pins.includes(name) ? 'currentColor' : 'none'}/>
+            {pins.includes(name) ? '已标记' : '标记角色'}
           </button>
           {person && <Bond person={person} id={`toggle-${surface}-bond${index ? '-' + index : ''}`} />}
         </article>

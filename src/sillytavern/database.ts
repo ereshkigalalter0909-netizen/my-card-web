@@ -163,6 +163,9 @@ function validVariables(value: unknown) {
 function validChat(row: unknown) {
   if (!isRecord(row) || !isNamed(row) || !Number.isSafeInteger(row.createdAt) || !validVariables(row.variables) ||
       !Array.isArray(row.messages) || !row.messages.length) return false
+  if (row.pinnedCharacters !== undefined && (!Array.isArray(row.pinnedCharacters) ||
+      !row.pinnedCharacters.every(name => typeof name === 'string' && !!name.trim()) ||
+      new Set(row.pinnedCharacters).size !== row.pinnedCharacters.length)) return false
   if (row.identity !== undefined && !validIdentity(row.identity)) return false
   if (row.pendingAlchemy !== undefined && !validRecipe(row.pendingAlchemy)) return false
   if (row.memoryEnabled !== undefined && typeof row.memoryEnabled !== 'boolean') return false

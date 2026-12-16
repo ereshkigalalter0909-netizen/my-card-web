@@ -32,6 +32,35 @@
 .people-heading p span { margin-inline: .6em; }
 .people-heading b { color: #e9c783; font-family: var(--mono); }
 .people-heading .ledger-sort { margin-left: auto; }
+.hongchen-pins {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding:14px var(--record-inset);
+  border-bottom:1px solid #c99d5644;
+  color:#ebcb90;
+}
+.hongchen-pins small { flex-basis:100%; color:#cfbfa6; line-height:1.6; }
+.hongchen-pins strong, .hongchen-pins button, .person-entry .hongchen-pin {
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  font:600 14px var(--serif);
+}
+.hongchen-pins button, .person-entry .hongchen-pin {
+  color:#eace99;
+  padding:7px 10px;
+  border:1px solid #b8935566;
+  background:#18141288;
+}
+.person-entry .hongchen-pin { margin:10px 0 8px calc(var(--seal-size) + var(--seal-gap)); }
+.person-entry .hongchen-pin[aria-pressed=true], .hongchen-pins button:hover, .person-entry .hongchen-pin:hover {
+  background:#732e23aa;
+  color:#ffdc90;
+  border-color:#d1a65d;
+}
+@media (max-width:640px) { .person-entry .hongchen-pin { margin-left:0; } }
 .person-entry {
   position: relative;
   padding: clamp(18px, 3cqh, 36px) var(--record-inset);
