@@ -13,23 +13,27 @@ export function IdentityWizard({name, initial, onBack, onDone}: {
   onDone: (identity: Identity) => void
 }) {
   const [route, setRoute] = useState<Identity['route'] | undefined>(initial?.route)
-  const [draft, setDraft] = useState<Omit<Identity,'route'>>(initial ?? {
-    name, gender: '', appearance: '', age: 0, race: '', guise: '人族', bonds: [],
+  // Keep the ordinary race and the breaker's optional choices independent until submission.
+  const [draft, setDraft] = useState<Omit<Identity,'route'>>({
+    name, gender: initial?.gender ?? '', appearance: initial?.appearance ?? '', age: initial?.age ?? 0,
+    race: initial?.race === demon ? '' : initial?.race ?? '',
+    guise: initial?.race === demon ? initial.guise : '', bonds: initial?.bonds ?? [],
   })
-  const update = (change: Partial<Omit<Identity,'route'>>) => setDraft({...draft, ...change})
-  const {gender, appearance, age, race, guise, bonds} = draft
+  const update = (change: Partial<typeof draft>) => setDraft(prev => ({...prev, ...change}))
+  const {gender, appearance, age, bonds} = draft
+  const breaker = route === routes[1]
+  const race = breaker ? demon : draft.race
+  const guise = breaker ? draft.guise || draft.race || '人族' : race
   function chooseRace(next: string) {
-    if (next === race) return
     if (next === demon) {
       setRoute(routes[1])
-      update({race: demon})
     } else {
-      if (race === demon) setRoute(undefined)
-      update({race: next, guise: next, bonds: []})
+      if (breaker) setRoute(routes[0])
+      update({race: next})
     }
   }
-  const breaker = route === routes[1]
-  const profile = {...draft, route, name: draft.name.trim(), appearance: appearance.trim()}
+  const profile = {...draft, route, race, guise, bonds: breaker ? bonds : [],
+    name: draft.name.trim(), appearance: appearance.trim()}
   const missing = [
     !profile.name && '姓名', !gender && '性别', !profile.appearance && '样貌穿着',
     !(Number.isSafeInteger(age) && age > 0) && '年龄', !race && '种族', !route && '故事背景',
@@ -68,11 +72,10 @@ export function IdentityWizard({name, initial, onBack, onDone}: {
         <legend>种族</legend>
         <div className="identity-options races">
           {Object.keys(races).map(r => <button type="button" key={r} aria-pressed={race === r}
-            disabled={r === demon && route === routes[0]} onClick={() => chooseRace(r)}>{r}</button>)}
+            onClick={() => chooseRace(r)}>{r}</button>)}
         </div>
         <p aria-live="polite">{races[race] || '点选族名，查看族源与天赋。'}</p>
-        {route === routes[0] && <small>「前世因果」无法选择域外天魔。<button className="identity-clear" type="button"
-          onClick={() => setRoute(undefined)}>取消故事背景选择</button></small>}
+        {route === routes[0] && <small>选择域外天魔会切换至「破局之人」。</small>}
         {race === demon && <label className="identity-guise">相貌与能力均与
           <select aria-label="显现族相" value={guise} onChange={e => update({guise: e.target.value})}>
             {Object.keys(races).map(r => <option key={r}>{r}</option>)}
@@ -82,12 +85,10 @@ export function IdentityWizard({name, initial, onBack, onDone}: {
         <legend>故事背景</legend>
         <div className="identity-options routes">
           {routes.map((r,i) => <button type="button" key={r} aria-pressed={route === r}
-            disabled={!i && race === demon} onClick={() => {
-              if (i) chooseRace(demon)
-              setRoute(r)
-            }}>
-            {r}<small>{i ? '以域外天魔之身入世，可自定旧识。' : race === demon
-              ? '域外天魔无法选择前世因果，请在上方改选种族。' : '沿前世因果入世，承续旧日命途。'}</small>
+            onClick={() => setRoute(r)}>
+            {r}<small>{i ? '以域外天魔之身入世，可自定旧识。' : breaker
+              ? draft.race ? '切换后恢复原种族 · ' + draft.race : '切换后请选择常规种族。'
+              : '沿前世因果入世，承续旧日命途。'}</small>
           </button>)}
         </div>
         <StoryOutline name={profile.name || '你'} />
