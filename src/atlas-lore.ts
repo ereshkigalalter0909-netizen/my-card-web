@@ -18,7 +18,13 @@ export type AtlasIndex = {
 function pairs(text: string, key: string) {
   const block = text.match(new RegExp('\\b' + key + '\\s*=\\s*\\{([^}]*)\\}'))?.[1] ?? ''
   const result = new Map<string,string>()
-  for (const [,k,v] of block.matchAll(/['"]([^'"\r\n]+)['"]\s*:\s*['"]([^'"\r\n]+)['"]/g)) result.set(k,v)
+  // A ternary's colon separates two paths, not a character and a path.
+  // Read both literal branches only when they refer to the same profile.
+  const fields=/(?:^|,)\s*['"]([^'"\r\n]+)['"]\s*:\s*(?:[\w$]+\s*\?\s*['"]([^'"\r\n]+)['"]\s*:\s*)?['"]([^'"\r\n]+)['"]/g
+  for (const [,k,alternate,v] of block.matchAll(fields)) {
+    if(alternate && alternate!==v && alternate.replace(/([-_])新([^_-]+)$/, '$1$2')!==v) continue
+    result.set(k,v)
+  }
   return result
 }
 function names(text = '') {
@@ -144,6 +150,7 @@ export function atlasIndex(places:Place[], entries:LorebookEntry[], state:Zhutia
   const competitors=pairs(events,'TOURNAMENT_CHAR_MAP')
   for(const [name,path] of competitors) {
     add('中州论道台',name,'事件')
+    if(outsideMortalMap(path)) continue
     const site=path.split('-').at(-2)
     if(site) add(site,name,'事件')
   }

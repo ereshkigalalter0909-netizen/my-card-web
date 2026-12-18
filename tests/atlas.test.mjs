@@ -38,6 +38,20 @@ test('atlas preserves unpaired 新 names, combines lore sites and respects death
     assert.ok(!index.byPerson.has('访客') && !index.byPerson.has('新访客'))
   }
 })
+test('branch paths never become atlas names or import other realms through same-name sites',()=>{
+  const book=[{comment:'世界事件触发器',content:`
+    var TOURNAMENT_CHAR_MAP = {
+      '苏青檀': isNewOutline18 ? '南疆-药神谷-新苏青檀' : '南疆-药神谷-苏青檀',
+      '罗元': isNewOutline18 ? '北原-神锻天宫-新罗元' : '北原-神锻天宫-罗元',
+      '梦涵': '灵界-天剑圣地-新梦涵'
+    };
+  `},{comment:'灵界-玲珑绣阁-新云纤纤'},{comment:'仙界-药神谷-新远客'}]
+  const {byPerson}=indexAtlas(state,book,{})
+  assert.deepEqual([...byPerson.keys()],['月姬','苏青檀','罗元','梦涵'])
+  assert.deepEqual(byPerson.get('苏青檀').map(x=>x.place.name),['中州论道台','药神谷'])
+  assert.deepEqual(byPerson.get('罗元').map(x=>x.place.name),['中州论道台','神锻天宫'])
+  assert.deepEqual(byPerson.get('梦涵').map(x=>x.place.name),['中州论道台'])
+})
 test('map coordinates and unique keys',()=>{
   assert.equal(new Set(places.map(p=>p.name)).size,places.length)
   assert.ok(places.every(p=>p.x>0 && p.x<1672 && p.y>0 && p.y<941 && p.description))
