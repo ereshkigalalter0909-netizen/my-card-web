@@ -7,16 +7,25 @@ export type Realm = typeof realms[number]
 export const sections = ['灵兽','灵药鉴赏','法器鉴赏','功法鉴赏'] as const
 export type Section = typeof sections[number]
 export type Category = '男性' | '女性' | Section
-export type Discovery = { realm:Realm; kind:Section; name:string; source:string; first:string; grade:string; detail:string }
+export const medicineTypes = ['药草','丹药'] as const
+export type MedicineType = typeof medicineTypes[number]
+export type Discovery = { realm:Realm; kind:Section; name:string; source:string; first:string; grade:string; detail:string; medicine?:MedicineType }
 type Fields = Record<string,unknown>
 const obj = (v:unknown):Fields => v && typeof v==='object' && !Array.isArray(v) ? v as Fields : {}
 const text = (v:unknown) => typeof v==='string' ? v.trim() : ''
 export const isRealm = (v:unknown):v is Realm => realms.some(r=>r===v)
 const herbs = new Set(formulas.flatMap(r=>Object.keys(r.药材)))
+const pills = new Set(formulas.map(r=>r.丹药.名称))
+export function medicineType({name,item}:{name:string;item?:Discovery}):MedicineType {
+  if(herbs.has(name)) return '药草'
+  if(pills.has(name)) return '丹药'
+  return item?.medicine ?? (/[丹丸散膏汤剂]$/.test(name) ? '丹药' : '药草')
+}
 const ignored = /^(?:无|暂且无|暂无|未知|空|未装备|未习得|未绑定|未修炼|未选择|无名|无功法|未获得|无本命法宝|无主修功法|null|undefined|\d+)(?:$|[（(])/u
 
 export function validDiscoveries(value:unknown) {
   return Array.isArray(value) && value.every(v => v && isRealm(v.realm) && sections.includes(v.kind)
+    && (v.medicine===undefined || medicineTypes.includes(v.medicine))
     && [v.name,v.source,v.first,v.grade,v.detail].every(s=>typeof s==='string'))
 }
 
@@ -56,7 +65,7 @@ export function rows(v:unknown) {
 
 const gearType=/法器|法宝|灵宝|古宝|秘宝|神器|凡器|圣器|仙器|真宝|符宝|武器|防具|装备|兵器|宝器|灵器|玄天之宝/
 const artType=/功法|神通|术法|秘笈|秘籍|心法|技法|剑诀|法诀/
-const herbType=/草药|药材|灵草|灵药|灵植|丹药|灵丹|仙草|仙药|灵果/
+const herbType=/药草|草药|药材|灵草|灵药|灵植|丹药|灵丹|仙草|仙药|灵果/
 export const isUndead = (beast:{类型:string;介绍:string}) =>
   /仙僵|僵尸|尸傀|炼尸|傀儡/.test(beast.类型) || /仙僵|僵尸仙|神魂尸傀/.test(beast.介绍)
 
@@ -66,7 +75,7 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
   const player=state.用户面板
   if(realm!=='凡界') return
   const origin=realm
-  function add(kind:Section, source:string, label:string, data:Fields={}) {
+  function add(kind:Section, source:string, label:string, data:Fields={}, medicine?:MedicineType) {
     const name=catalogName(kind,label)
     if(!name || ignored.test(name) || Number(data.数量??1)<=0 || (kind==='灵兽' && people.has(name))) return
     const key=itemKey({kind,name})
@@ -77,6 +86,7 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
       return !v || v==='无' ? '' : ['器灵','必杀技','神通'].includes(k) ? k+' · '+v : v
     }).filter(Boolean))].join('\n')
     found.set(key,{kind,name,realm:previous?.realm??origin,source:previous?.source??source,first:previous?.first??first,
+      medicine:medicine??previous?.medicine,
       grade:grade && grade!=='无' ? grade : previous?.grade??'', detail:detail||previous?.detail||''})
   }
   for(const beast of state.灵兽面板??[]) {
@@ -91,7 +101,10 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
   if(!player) return
   function inventory(name:string,data:Fields, fallback='') {
     const type=[data.类型,data.分类,data.子类,fallback].map(text).join(' ')
-    if(herbType.test(type)||listed('灵药鉴赏',name)) add('灵药鉴赏','储物栏',name,data)
+    if(herbType.test(type)||listed('灵药鉴赏',name)) {
+      const medicine=/丹药|灵丹/.test(type) ? '丹药' : /药草|草药|药材|灵草|灵植|仙草|灵果/.test(type) ? '药草' : undefined
+      add('灵药鉴赏','储物栏',name,data,medicine)
+    }
     else if(artType.test(type)) add('功法鉴赏','储物栏',name,data)
     else if(gearType.test(type)||listed('法器鉴赏',name)) add('法器鉴赏','储物栏',name,data)
     else if(listed('功法鉴赏',name)) add('功法鉴赏','储物栏',name,data)
@@ -126,7 +139,7 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
 
 const seeds:Partial<Record<Realm,Partial<Record<Section,string[]>>>> = {
   凡界:{
-    灵药鉴赏:[...herbs,...formulas.map(f=>f.丹药.名称)],
+    灵药鉴赏:[...herbs,...pills],
     灵兽:Object.keys(mortalCollections.灵兽),
     法器鉴赏:['勿忘剑','明秀剑','魂幡','金纹红玉棺椁','银花玉坠','霜月白绫','万魂幡',...Object.keys(mortalCollections.法器鉴赏)],
     功法鉴赏:['天命蚕丝','九幽玄天神功','归息篇',...Object.keys(mortalCollections.功法鉴赏)],

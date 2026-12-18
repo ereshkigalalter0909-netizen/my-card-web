@@ -181,6 +181,9 @@
   .folio-portals button:enabled:is(:hover,:focus-visible) img { transform: scale(1.05); }
 }
 .folio-tools > span { color: var(--foil); margin-right: 12px; }
+.folio-medicines { display: flex; gap: 8px; margin-right: 8px; }
+.folio-medicines button { min-height: 38px; font: 20px var(--brush); }
+.folio-medicines small { margin-left: 9px; font: 12px var(--serif); color: var(--foil); }
 .folio-tools { margin: 14px 0; flex-wrap: wrap; color: #d8c8ac; font-size: 14px; }
 .folio-tools label { gap: 4px; }
 .folio-tools input { accent-color: #e4b977; }
@@ -333,6 +336,8 @@
   }
   .folio-name { font-size: 13px; letter-spacing: 0; }
   .folio-tools { gap: 6px; margin: 10px 0; }
+  .folio-medicines { width: 100%; margin: 0; }
+  .folio-medicines button { flex: 1; }
   .folio-tools button { padding: 5px 9px; }
   .folio-tools label:last-child { width: 100%; }
   .folio-tools input[type=search] { flex: 1; }

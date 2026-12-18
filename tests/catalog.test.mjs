@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {chapters,encounters,ensureCodex,mortalRoster,profiles,rewindCodex,trackCodex} from '../src/codex.ts'
-import {collectionList,introduction,validDiscoveries} from '../src/catalog.ts'
+import {collectionList,introduction,medicineType,validDiscoveries} from '../src/catalog.ts'
 
 function scene(state={},cardData={}) {
   return {state:{
@@ -10,6 +10,22 @@ function scene(state={},cardData={}) {
   },cardData}
 }
 const save=(...list)=>({messages:list.map(variablesAfter=>({variablesAfter})),variables:list.at(-1)})
+
+test('灵药鉴赏分卷保留丹方条目和旧存档中已耗尽的物品分类',()=>{
+  const list=all=>collectionList(all,'凡界','灵药鉴赏')
+  const names=(all,type)=>list(all).filter(e=>medicineType(e)===type).map(e=>e.name)
+  assert.deepEqual(names([],'药草'),['凝露草','青灵芝','赤血参'])
+  assert.deepEqual(names([],'丹药'),['回灵丹','小还元丹'])
+  const got=scene({用户面板:{背包:{丹药:[{名称:'玉露',数量:1}]}}},
+    {用户面板:{持有物品:{玉露:{类型:'丹药'},山牡丹:{类型:'药草'}}}})
+  const history=save(got,scene())
+  const old=trackCodex(history).discoveries.map(e=>({...e,medicine:undefined}))
+  const updated=ensureCodex({...history,codexRevision:4,codex:[],discoveries:old})
+  assert.ok(validDiscoveries(updated.discoveries))
+  assert.deepEqual(names(updated.discoveries,'药草'),['山牡丹','凝露草','青灵芝','赤血参'])
+  assert.deepEqual(names(updated.discoveries,'丹药'),['玉露','回灵丹','小还元丹'])
+  assert.equal(list(updated.discoveries).filter(e=>e.item).length,2)
+})
 
 test('凡界宗门、人物和秘境的藏品默认上锁，地名、持有者在场及介绍文字不解锁藏品',()=>{
   const source=scene({在场人物:[{姓名:'柳飞絮'},{姓名:'古月阴荒'}],

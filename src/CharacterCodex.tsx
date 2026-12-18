@@ -3,7 +3,7 @@ import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
 import { canonical, chapters, encounters, mortalRoster, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
 import { linkedPortraits } from './linkedPortraits'
-import { collectionList, realms, sections, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
+import { collectionList, realms, sections, medicineType, medicineTypes, type MedicineType, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
 import './codex.css'
 
 function Portrait({person, known}: {person:Profile; known:boolean}) {
@@ -109,6 +109,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   const modal = useRef<HTMLDialogElement>(null)
   const [realm,chooseRealm] = useState<Realm>()
   const [category,chooseCategory] = useState<Category>()
+  const [medicine,setMedicine] = useState<MedicineType>('药草')
   const [search,setSearch] = useState('')
   const [metOnly,setMetOnly] = useState(false)
   const [leaf,select] = useState<Leaf>()
@@ -126,7 +127,11 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     }
     return {entries,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
   },[chat])
-  const rows=realm && category ? book.entries(realm,category) : []
+  const entries=realm && category ? book.entries(realm,category) : []
+  const groups=category==='灵药鉴赏' ? medicineTypes.map(type=>({
+    type, rows:entries.filter(entry=>medicineType(entry)===type),
+  })) : undefined
+  const rows=groups?.find(group=>group.type===medicine)?.rows ?? entries
   const list=rows.filter(p=>(!metOnly||p.met||p.item) && (p.name.includes(search.trim())||p.name===canonical(search)))
   const people=category==='男性'||category==='女性'
 
@@ -141,7 +146,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   function back() {
     if (episode) play(undefined)
     else if (leaf) select(undefined)
-    else if (category) {chooseCategory(undefined);setSearch('');setMetOnly(false)}
+    else if (category) {chooseCategory(undefined);setMedicine('药草');setSearch('');setMetOnly(false)}
     else if (realm) chooseRealm(undefined)
     else onClose()
   }
@@ -175,11 +180,16 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     </div>}
     {category && <div hidden={!!leaf} className="folio-index">
       <div className="folio-tools">
-        <span>已收录　{rows.filter(e=>e.met||e.item).length} / {rows.length}</span>
+        {groups ? <div className="folio-medicines" role="group" aria-label="灵药分类">
+          {groups.map(({type,rows})=><button key={type} aria-pressed={medicine===type}
+            onClick={()=>{if(type!==medicine){setMedicine(type);setSearch('')}}}>
+            {type}<small>{rows.filter(e=>e.item).length} / {rows.length}</small>
+          </button>)}
+        </div> : <span>已收录　{rows.filter(e=>e.met||e.item).length} / {rows.length}</span>}
         <label><input type="checkbox" checked={metOnly} onChange={e=>setMetOnly(e.target.checked)} />只看已解锁</label>
         <label><Search size={16}/><input type="search" placeholder={people?'查找姓名':'查找名称'} aria-label="查找条目" value={search} onChange={e=>setSearch(e.target.value)} /></label>
       </div>
-      <div className={'folio-grid'+(people?'':' folio-items')} role="region" aria-label="图鉴名录" tabIndex={0} key={category+Number(metOnly)+search}>
+      <div className={'folio-grid'+(people?'':' folio-items')} role="region" aria-label="图鉴名录" tabIndex={0} key={category+medicine+Number(metOnly)+search}>
         {list.map(p=><button key={p.name} disabled={!p.met&&!p.item} onClick={()=>select(p)}>
           {category==='男性'||category==='女性' ? p.person && <Portrait person={p.person} known={!!p.met}/> :
             <ItemPortrait kind={category} name={p.name} known={!!(p.met||p.item)}/>}

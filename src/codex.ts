@@ -51,7 +51,7 @@ export function validCodex(value:unknown, floors:number) {
 }
 
 // Recheck saved panels once for newly catalogued names and secret-realm treasures.
-const revision=4
+const revision=5
 const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
 
 // Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.
@@ -93,7 +93,7 @@ export function trackCodex(chat:ChatSession):IndexedChat {
     if(!backfill) items.set(key,e)
     else {
       const earlier=items.get(key)
-      items.set(key,{...e,name:catalogName(e.kind,e.name),first:earlier?.first??e.first,
+      items.set(key,{...e,medicine:earlier?.medicine??e.medicine,name:catalogName(e.kind,e.name),first:earlier?.first??e.first,
         source:earlier?.source??e.source,grade:e.grade||earlier?.grade||'',detail:e.detail||earlier?.detail||''})
     }
   }
