@@ -10,6 +10,7 @@ import { IdentityWizard } from './IdentityWizard'
 import { validIdentity, type Identity } from './identity'
 import App from './App'
 import { EntryFrame } from './EntryFrame'
+import { CloudThunderFrame } from './ImperialMotifs'
 import { useInkTransition } from './useInkTransition'
 
 const sessionKey = 'zhutian-entry-name'
@@ -58,9 +59,9 @@ export default function Entry({ account, admin }: { account: string; admin: bool
         window.scrollTo(0, 0)
         setScreen('opening')
       }} /> : <nav className="entry-menu" aria-label="仙途">
-        <button id="btn-continue-game" data-sound="open" aria-haspopup="dialog" onClick={() => setScreen('saves')}>继续仙途</button>
-        <button id="btn-new-game" data-sound="open" onClick={newGame}>重新入世</button>
-        {admin && <button data-sound="open" onClick={() => setScreen('author')}>世界书管理</button>}
+        <button id="btn-continue-game" data-sound="open" aria-haspopup="dialog" onClick={() => setScreen('saves')}><CloudThunderFrame />继续仙途</button>
+        <button id="btn-new-game" data-sound="open" onClick={newGame}><CloudThunderFrame />重新入世</button>
+        {admin && <button data-sound="open" onClick={() => setScreen('author')}><CloudThunderFrame />世界书管理</button>}
       </nav>}
       {screen === 'menu' && <form className="discord-account" action="/api/auth/logout" method="post">
         <span>Discord · {account}</span><button data-sound="back" type="submit">退出登录</button>

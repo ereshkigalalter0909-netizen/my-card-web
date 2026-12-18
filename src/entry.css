@@ -40,23 +40,25 @@
 
 .entry-menu { display: grid; gap: 14px; width: min(100%, 365px); }
 .entry-menu button {
+  position: relative;
   padding: 0 0 0 .18em;
-  min-height: 57px;
-  border: 1px solid #dfb574bf;
-  border-radius: 5px;
-  background: linear-gradient(115deg, #a345358c, #712c3085 85%);
-  box-shadow: inset 0 0 0 3px #48141940, inset 0 0 0 4px #f1c88745;
-  color: #fff0d0;
+  min-height: 62px;
+  border: 1px solid #c4a26599;
+  border-radius: 0;
+  background: linear-gradient(125deg, #24181bb3, #111318ad 65%, #172328b3);
+  color: #f4e4c6;
   font: 400 clamp(23px, 1.8vw, 27px)/1.2 var(--brush);
   letter-spacing: .18em;
-  text-shadow: 0 1px 4px #400e0caa;
+  text-shadow: 0 1px 4px #080709aa;
   transition: border-color .18s, background-color .18s;
 }
+.entry-menu .cloud-corners { inset: 4px; text-align: left; color: #e0bf7e; opacity: .85; }
+.entry-menu .cloud-corners svg { width: 22px; stroke-width: 1.5; }
 .entry-menu button:is(:hover, :focus-visible) {
-  border-color: #f2ce91;
-  background-color: #ffb36a55;
+  border-color: #e0bf7e;
+  background-color: #d5aa6959;
 }
-.entry-menu button:active { background-color: #46151999; }
+.entry-menu button:active { background-color: #11131888; }
 .entry-actions { display: grid; grid-template-columns: auto 1fr; gap: 16px; }
 .entry-back, .save-picker header button {
   display: flex;
