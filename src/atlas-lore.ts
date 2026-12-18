@@ -1,6 +1,9 @@
 import type { LorebookEntry } from './sillytavern/importer'
 import type { ZhutianGameState } from './gameState'
 import type { Place } from './atlas'
+import { mortalRoster } from './codex.ts'
+
+const mortalNames = mortalRoster.map(p=>p.name)
 
 type Source = '在场' | '存档' | '人物志' | '区域关联' | '事件'
 export type Association = { place: Place; source: Source }
@@ -178,6 +181,8 @@ export function atlasIndex(places:Place[], entries:LorebookEntry[], state:Zhutia
 
   // Resolve paired names before ranking locations, even if the 新 form appeared first.
   const identities=new Set([...known].map(alias))
+  // A save or story branch may contain only the 新 spelling of a roster character.
+  for(const name of mortalNames) identities.add(name)
   for(const {name} of candidates) identities.add(name)
   const variants=new Map<string,string>()
   for(const name of identities) {

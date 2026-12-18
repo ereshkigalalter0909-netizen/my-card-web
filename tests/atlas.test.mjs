@@ -21,6 +21,13 @@ test('atlas merges paired 新 names before ranking positions and counting portra
     assert.equal(info.variants.get('月姬'),'新月姬')
   }
 })
+test('a save containing only 新月姬 still shows 月姬 even before the worldbook loads',()=>{
+  const current={...state,在场人物:[{姓名:'新月姬'}]}
+  const cave=places.find(p=>p.name==='万蛊噬龙窟')
+  const info=atlasDetails(cave,current,[],{})
+  assert.deepEqual(info.people,['月姬'])
+  assert.equal(info.associations.get('月姬').source,'在场')
+})
 test('atlas preserves unpaired 新 names, combines lore sites and respects death flags',()=>{
   const book=[{comment:'南疆-百毒城-新访客'},{comment:'南疆-十万大山-访客'},{comment:'南疆-百毒城-新雨'}]
   const {byPerson}=indexAtlas(state,book,{})
