@@ -59,12 +59,13 @@
   inset: 0;
   z-index: -1;
   background: url('./entry-plaque.svg') center / 100% 100% no-repeat;
-  filter: drop-shadow(0 3px 5px #14080580);
-  transition: filter .2s, transform .2s;
+  opacity: .62;
+  filter: saturate(.58) drop-shadow(0 2px 4px #14080540);
+  transition: opacity .2s, transform .2s;
 }
 .entry-menu button:is(:hover, :focus-visible) { color: #fff3cc; }
 .entry-menu button:is(:hover, :focus-visible)::before {
-  filter: brightness(1.48) drop-shadow(0 0 6px #e9a44f66);
+  opacity: .82;
 }
 .entry-menu button:active::before { transform: scale(.985); }
 .entry-actions { display: grid; grid-template-columns: auto 1fr; gap: 16px; }
