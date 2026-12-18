@@ -347,6 +347,8 @@ function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:
   const active=info.associations.has(name)?name:info.people[0]
   const location=info.associations.get(active)
   const faces=useRef<HTMLDivElement>(null)
+  const viewer=useRef<HTMLDialogElement>(null)
+  const [portrait,setPortrait]=useState('')
   useLayoutEffect(()=>{
     const group=faces.current
     const chosen=group?.querySelector<HTMLElement>('[aria-pressed=true]')
@@ -363,7 +365,15 @@ function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:
       <h3>关联人物　{info.people.length}</h3>
       {error && <p>世界书暂未载入，仅显示存档记录。</p>}
       {loading && <p>正在翻阅世界书…</p>}
-      <div className="atlas-faces" ref={faces}>{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===active} onClick={()=>setName(n)}>
+      <div className="atlas-faces" ref={faces}>{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===active} onClick={e=>{
+        setName(n)
+        // Use the displayed portrait, including save-specific overrides. Initials only select the person.
+        const image=e.currentTarget.querySelector('img')
+        if(image){
+          setPortrait(image.currentSrc || image.src)
+          viewer.current?.showModal()
+        }
+      }}>
         <CharacterPortrait opening={opening} name={n}/></button>)}</div>
       {location && <p className="atlas-who"><strong>{active}</strong> <small>{location.source} · {location.place.name}</small></p>}
       <h3>任务与见闻　{info.tasks.length}</h3>
@@ -376,5 +386,15 @@ function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:
       </details>)}
       {!loading && !info.tasks.length && <p>暂无当地任务记录</p>}
     </div>
+    <dialog className="atlas-portrait" ref={viewer} aria-label={active+'的立绘'}
+      onCancel={e=>e.stopPropagation()} onClose={()=>setPortrait('')}
+      onClick={e=>{if(e.target===e.currentTarget)e.currentTarget.close()}}>
+      <div className="atlas-portrait-frame">
+        {portrait && <img src={portrait} alt={active+'的立绘'} referrerPolicy="no-referrer" onError={()=>viewer.current?.close()}/>}
+        <header><span className="ink-title">{active}</span>
+          <button className="atlas-close" aria-label="关闭立绘" onClick={()=>viewer.current?.close()}><X size={22}/></button>
+        </header>
+      </div>
+    </dialog>
   </aside>
 }
