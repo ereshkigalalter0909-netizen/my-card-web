@@ -47,10 +47,22 @@ test('branch paths never become atlas names or import other realms through same-
     };
   `},{comment:'灵界-玲珑绣阁-新云纤纤'},{comment:'仙界-药神谷-新远客'}]
   const {byPerson}=indexAtlas(state,book,{})
-  assert.deepEqual([...byPerson.keys()],['月姬','苏青檀','罗元','梦涵'])
-  assert.deepEqual(byPerson.get('苏青檀').map(x=>x.place.name),['中州论道台','药神谷'])
+  assert.deepEqual([...byPerson.keys()],['月姬','罗元','梦涵'])
   assert.deepEqual(byPerson.get('罗元').map(x=>x.place.name),['中州论道台','神锻天宫'])
   assert.deepEqual(byPerson.get('梦涵').map(x=>x.place.name),['中州论道台'])
+})
+test('苏青檀 remains a legend, not a locatable mortal in either storyline',()=>{
+  const current={...state,在场人物:[{姓名:'新苏青檀'}],世界定位:{...state.世界定位,
+    区域人物:[{姓名:'苏青檀',当前位置:'药神谷'}]}}
+  const book=[...entries,{comment:'南疆-药神谷-新苏青檀'}]
+  for(const save of [state,current]){
+    const index=indexAtlas(save,book,{})
+    assert.ok(![...index.byPerson.keys()].some(name=>name.includes('苏青檀')))
+    for(const site of ['药神谷','登仙台','中州论道台','万蛊噬龙窟','南疆']){
+      const info=atlasDetails(places.find(p=>p.name===site),save,book,{},index)
+      assert.ok(!info.people.some(name=>name.includes('苏青檀')),site)
+    }
+  }
 })
 test('map coordinates and unique keys',()=>{
   assert.equal(new Set(places.map(p=>p.name)).size,places.length)
@@ -118,7 +130,7 @@ test('short titles, shared profiles and landmark aliases are resolved',()=>{
   for(const [site,names] of [
     ['腾格里汗国',['托娅·阿勒坦','诺敏·阿勒坦','博萨月']],
     ['张家城',['张心慈','张夜麟','张百辟','素手医师']],
-    ['药神谷',['苏青檀','张仇']],['阴罗宗',['将臣','旱魃']],
+    ['药神谷',['张仇']],['阴罗宗',['将臣','旱魃']],
     ['风雪神山',['三月']],['北原王家',['王腾']],['白虎都城',['白令仪']],
   ]) {
     for (const name of names) assert.ok(index.byPerson.get(name)?.some(link=>link.place.name===site),name)

@@ -82,6 +82,8 @@ export function atlasIndex(places:Place[], entries:LorebookEntry[], state:Zhutia
   const add=(site:string, raw:string, source:Source, fallback?:Fallback)=>{
     const place=landmarks.get(site)
     const name=alias(raw)
+    // 苏青檀 belongs to 灵界. Mortal legends and legacy event bindings do not place her here.
+    if(name==='苏青檀' || name==='新苏青檀') return
     if (!place || !name || name==='无' || name==='四大仙僵' || landmarks.has(name)) return
     candidates.push({name,place,source,fallback})
   }
