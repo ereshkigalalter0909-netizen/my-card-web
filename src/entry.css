@@ -38,36 +38,35 @@
 }
 .entry-heading h1 span { color: #c4a26b; }
 
-.entry-menu { display: grid; gap: 18px; width: min(100%, 365px); }
+.entry-menu { display: grid; gap: 14px; width: min(100%, 365px); }
 .entry-menu button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1em;
-  padding: 14px;
-  border: 1px solid #bb955956;
-  border-inline: 0;
+  position: relative;
+  isolation: isolate;
+  padding: 0 0 0 .18em;
+  min-height: clamp(54px, 4.4vw, 62px);
+  border: 0;
   border-radius: 0;
-  background: linear-gradient(90deg, transparent, #100f12db 20% 80%, transparent);
+  background: transparent;
   color: #f6e3bf;
   font: 400 clamp(24px, 2vw, 30px)/1.2 var(--brush);
   letter-spacing: .18em;
-  text-shadow: 0 2px 5px #000;
+  text-shadow: 0 2px 4px #170300;
+  transition: color .18s;
 }
-.entry-menu button::before, .entry-menu button::after {
+.entry-menu button::before {
   content: '';
-  width: 7px;
-  height: 7px;
-  border: 1px solid #cda66a;
-  transform: rotate(45deg);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('./entry-plaque.svg') center / 100% 100% no-repeat;
+  filter: drop-shadow(0 3px 5px #14080580);
+  transition: filter .2s, transform .2s;
 }
-.entry-menu button:is(:hover, :focus-visible) {
-  background: linear-gradient(90deg, transparent, #611c1deb 30% 70%, transparent);
-  border-color: #debb75;
-  color: #ffe2a4;
+.entry-menu button:is(:hover, :focus-visible) { color: #fff3cc; }
+.entry-menu button:is(:hover, :focus-visible)::before {
+  filter: brightness(1.48) drop-shadow(0 0 6px #e9a44f66);
 }
-.entry-menu button:is(:hover, :focus-visible)::before,
-.entry-menu button:is(:hover, :focus-visible)::after { background: #e4c078; }
+.entry-menu button:active::before { transform: scale(.985); }
 .entry-actions { display: grid; grid-template-columns: auto 1fr; gap: 16px; }
 .entry-back, .save-picker header button {
   display: flex;
