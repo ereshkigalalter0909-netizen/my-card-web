@@ -1,5 +1,6 @@
 import type { Variables } from './sillytavern/chat'
 import formulas from './card/recipes.json' with { type:'json' }
+import { pillNotes } from './pill.ts'
 import mortalCollections from './card/mortal-collections.json' with { type:'json' }
 
 export const realms = ['凡界','灵界','仙界','魔界'] as const
@@ -175,6 +176,13 @@ export function introduction(item:Discovery) {
   const formula=formulas.find(f=>f.丹药.名称===item.name)
   const uses=formulas.filter(f=>Object.hasOwn(f.药材,item.name)).map(f=>f.丹药.名称)
   const detail=item.detail.trim()
+  if(item.kind==='灵药鉴赏' && formula) {
+    const pill=formula.丹药
+    const lines=[formula.分类,pill.适用境界 && '适用境界 · '+pill.适用境界,pill.定位 && '定位 · '+pill.定位,
+      '功效 · '+pill.作用,...pillNotes(pill),'丹方 · '+Object.keys(formula.药材).join('、')].filter(Boolean)
+    const lore=lines.join('\n')
+    return detail && !lore.includes(detail) ? lore+'\n'+detail : lore
+  }
   if(item.realm==='凡界' && item.kind!=='灵药鉴赏') {
     const entries:Record<string,string>=mortalCollections[item.kind]
     if(Object.hasOwn(entries,item.name)) {

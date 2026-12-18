@@ -190,7 +190,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
         <label><Search size={16}/><input type="search" placeholder={people?'查找姓名':'查找名称'} aria-label="查找条目" value={search} onChange={e=>setSearch(e.target.value)} /></label>
       </div>
       <div className={'folio-grid'+(people?'':' folio-items')} role="region" aria-label="图鉴名录" tabIndex={0} key={category+medicine+Number(metOnly)+search}>
-        {list.map(p=><button key={p.name} disabled={!p.met&&!p.item} onClick={()=>select(p)}>
+        {list.map(p=><button key={p.name} aria-label={p.name+(!p.met&&!p.item?'，未解锁':'')} disabled={!p.met&&!p.item} onClick={()=>select(p)}>
           {category==='男性'||category==='女性' ? p.person && <Portrait person={p.person} known={!!p.met}/> :
             <ItemPortrait kind={category} name={p.name} known={!!(p.met||p.item)}/>}
           <span className="folio-name">{p.name}</span>

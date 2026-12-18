@@ -51,7 +51,7 @@ export function validCodex(value:unknown, floors:number) {
 }
 
 // Recheck saved panels once for newly catalogued names and secret-realm treasures.
-const revision=5
+const revision=6
 const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
 
 // Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.

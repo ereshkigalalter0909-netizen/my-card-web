@@ -1,9 +1,11 @@
 import formulas from './card/recipes.json'
 import { isRecord } from './session'
+import { pillNotes, type Pill } from './pill'
 
 export type Recipe = {
   药材: Record<string, number>
-  丹药: { 名称: string; 数量: number; 品阶: string; 作用: string }
+  丹药: Pill
+  分类?: string
 }
 type Fields = Record<string, unknown>
 export type ItemLocks = Record<string, Fields | null>
@@ -27,17 +29,18 @@ export function validRecipe(value: unknown): value is Recipe {
 
 export const recipes = (formulas as unknown[]).filter(validRecipe)
 export function doses(recipe: Recipe) {
-  return Object.entries(recipe.药材).flatMap(([name, n]) => Array<string>(n).fill(name))
+  return Object.keys(recipe.药材)
 }
 export function matchRecipe(selected: string[]) {
-  const key = JSON.stringify([...selected].sort())
+  const key = JSON.stringify([...new Set(selected)].sort())
   return recipes.find(recipe => JSON.stringify(doses(recipe).sort()) === key)
 }
 
 export function herbKind(name: string, data: Fields) {
   const type = data.类型
   if (type === '灵药' || type === '灵草' || type === '灵药品' || type === '灵药类') return '灵药'
-  if (type === '草药' || type === '药材' || type === '草药类' || type === '草药灵药' || type === '草药灵药品') return '草药'
+  if (type === '药草' || type === '草药' || type === '药材' || type === '草药类' || type === '草药灵药' || type === '草药灵药品') return '草药'
+  if ((!type || type==='灵植' || type==='灵果' || type==='仙草' || type==='仙药') && recipes.some(r=>Object.hasOwn(r.药材,name))) return '灵药'
   if (type === '材料') {
     if (data.分类 === '灵药' || data.子类 === '灵药') return '灵药'
     if (data.分类 === '草药' || data.子类 === '草药' || recipes.some(r => Object.hasOwn(r.药材, name))) return '草药'
@@ -57,13 +60,16 @@ export function herbsIn(raw?: Fields) {
   })
 }
 
-export function batchSummary({ 药材, 丹药 }: Recipe) {
-  return Object.entries(药材).map(([name, n]) => name + ' ×' + n).join('、') + ' → ' + 丹药.名称 + ' ×' + 丹药.数量
+export function batchSummary(recipe: Recipe) {
+  return doses(recipe).join('、') + ' → ' + recipe.丹药.名称 + (recipe.丹药.数量>1 ? ' ×'+recipe.丹药.数量 : '')
 }
 
 // Plan against the actual inventory at send time. Never edit the source snapshot.
 export function planBatch(raw: Fields | undefined, recipe: Recipe): Batch | null {
   if (!validRecipe(recipe)) return null
+  // Pending recipes from older saves may still require several portions of one herb.
+  const current=matchRecipe(doses(recipe))
+  if(current?.丹药.名称===recipe.丹药.名称) recipe=current
   const bag = inventory(raw)
   const before: ItemLocks = {}, after: ItemLocks = {}
   for (const [name, n] of Object.entries(recipe.药材)) {
@@ -80,7 +86,7 @@ export function planBatch(raw: Fields | undefined, recipe: Recipe): Batch | null
   const count = isRecord(old) ? Number(old.数量 ?? 1) : 0
   if (!Number.isSafeInteger(count) || count < 0 || !positive(count + 数量)) return null
   before[名称] = isRecord(old) ? old : null
-  after[名称] = { 品阶, 作用, ...before[名称], 类型: '丹药', 数量: count + 数量 }
+  after[名称] = { 品阶, ...before[名称], 作用:[作用,...pillNotes(recipe.丹药)].join('\n'), 类型: '丹药', 数量: count + 数量 }
   const amounts = Object.fromEntries(Object.entries(after).map(([key, item]) => [key, item?.数量 ?? 0]))
   const message = '[本轮物品变量 · 炼丹]\n' + batchSummary(recipe) +
     '\n成丹信息 ' + JSON.stringify(recipe.丹药) +

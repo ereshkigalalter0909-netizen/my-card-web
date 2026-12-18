@@ -11,7 +11,7 @@ export function testAlchemy() {
     if (!value) throw new Error(label)
   }
   const formula: Recipe = {
-    药材: { 凝露草: 2, 青灵芝: 1 },
+    药材: { 凝露草: 1, 青灵芝: 1 },
     丹药: { 名称: '回灵丹', 数量: 1, 品阶: '一品', 作用: '恢复灵力' },
   }
   for (const n of [0, 1, 2, 9, 10, 2.5]) {
@@ -19,7 +19,13 @@ export function testAlchemy() {
   }
   for (const recipe of recipes) {
     check(matchRecipe(doses(recipe).reverse()) === recipe, '丹方唯一且药序无关')
+    const bag=Object.fromEntries(doses(recipe).map(name=>[name,{类型:'药草',数量:1}]))
+    const planned=planBatch({用户面板:{持有物品:bag}},recipe)
+    check(planned?.after[recipe.丹药.名称]?.数量===1 && doses(recipe).every(name=>planned.after[name]===null),'每味一份可炼'+recipe.丹药.名称)
   }
+  const legacy=recipes.find(r=>r.丹药.名称==='小还元丹')!
+  const stock={凝露草:{类型:'药草',数量:1},青灵芝:{类型:'材料',数量:1},赤血参:{类型:'药材',数量:1}}
+  check(!!planBatch({用户面板:{持有物品:stock}},{...legacy,药材:{...legacy.药材,凝露草:2}}),'旧存档不再需要两份凝露草')
   const start = createCardChat(0, '简单', '听雪客')
   const stats = start.variables.stats
   const decision = { title: '寻药', action: 0, dice: 0, before: stats }
@@ -50,7 +56,7 @@ export function testAlchemy() {
   check(next.variables.stats.pills === 3 && bag.丹药.find(x => x.名称 === '回灵丹')?.数量 === 3, '丹药及镜像数值')
   check(bag.材料.some(x => x.名称 === '石块') && herbsIn(next.variables.cardData).length === 1, '其他物品正常更新')
   const items = (next.variables.cardData!.用户面板 as { 持有物品: Record<string, { 数量: number; 产地?: string }> }).持有物品
-  check(!items.青灵芝 && items.凝露草.数量 === 1 && items.凝露草.产地 === '幽谷', '移除耗尽药材，部分消耗保留原属性')
+  check(!items.青灵芝 && items.凝露草.数量 === 2 && items.凝露草.产地 === '幽谷', '移除耗尽药材，部分消耗保留原属性')
   check(herbsIn(raw).length === 2 && truncateChatAt(next, 1).variables.stats.pills === 2, '回退原库存')
   check(finish(branchChat(next, 1)).variables.stats.pills === 3 && !branchChat(pending, 1).pendingAlchemy, '分支重掷')
   check(parseBackup(JSON.stringify({ version: 1, exportedAt: 1, lorebooks: [], presets: [], settings: [], chats: [next] })).chats.length === 1, '存档可恢复')

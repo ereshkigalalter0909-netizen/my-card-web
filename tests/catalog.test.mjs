@@ -14,17 +14,26 @@ const save=(...list)=>({messages:list.map(variablesAfter=>({variablesAfter})),va
 test('灵药鉴赏分卷保留丹方条目和旧存档中已耗尽的物品分类',()=>{
   const list=all=>collectionList(all,'凡界','灵药鉴赏')
   const names=(all,type)=>list(all).filter(e=>medicineType(e)===type).map(e=>e.name)
-  assert.deepEqual(names([],'药草'),['凝露草','青灵芝','赤血参'])
-  assert.deepEqual(names([],'丹药'),['回灵丹','小还元丹'])
+  assert.equal(names([],'药草').length,50)
+  assert.equal(names([],'丹药').length,20)
+  assert.equal(new Set(list([]).map(e=>e.name)).size,70)
   const got=scene({用户面板:{背包:{丹药:[{名称:'玉露',数量:1}]}}},
     {用户面板:{持有物品:{玉露:{类型:'丹药'},山牡丹:{类型:'药草'}}}})
   const history=save(got,scene())
   const old=trackCodex(history).discoveries.map(e=>({...e,medicine:undefined}))
   const updated=ensureCodex({...history,codexRevision:4,codex:[],discoveries:old})
   assert.ok(validDiscoveries(updated.discoveries))
-  assert.deepEqual(names(updated.discoveries,'药草'),['山牡丹','凝露草','青灵芝','赤血参'])
-  assert.deepEqual(names(updated.discoveries,'丹药'),['玉露','回灵丹','小还元丹'])
+  assert.deepEqual(names(updated.discoveries,'药草'),['山牡丹',...names([],'药草')])
+  assert.deepEqual(names(updated.discoveries,'丹药'),['玉露',...names([],'丹药')])
   assert.equal(list(updated.discoveries).filter(e=>e.item).length,2)
+})
+
+test('新丹方记载适用境界、材料、药效与禁忌，药草反查丹方',()=>{
+  const item=name=>({name,realm:'凡界',kind:'灵药鉴赏',detail:''})
+  assert.match(introduction(item('破障丹')),/元婴期[\s\S]*一生只能服用一次[\s\S]*天枢芝、碎星苔、鎏光草、曦光花/)
+  assert.match(introduction(item('绎云丹')),/汐澜草、朔月瑾、玄水莲、云苓穗、素缨草、青琅玕、忘忧草/)
+  assert.match(introduction(item('云苓穗')),/凝元丹、绎云丹、净秽丹/)
+  assert.match(introduction(item('归年延寿丹')),/六十年/)
 })
 
 test('凡界宗门、人物和秘境的藏品默认上锁，地名、持有者在场及介绍文字不解锁藏品',()=>{
