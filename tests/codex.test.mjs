@@ -14,6 +14,17 @@ const seen = (...snapshots) => encounters(chat(...snapshots))
 const find = name => mortalRoster.find(p=>p.name===name)
 const woman = find('月姬')
 
+test('mortal roster refresh rechecks old cast appearances without restoring removed entries',()=>{
+  const removed=['苏青檀','补月痕','羽洛','擎怒','柳白衣','叶非凡','凌风']
+  for(const name of removed) assert.equal(find(name),undefined)
+  const old={codexRevision:3,codex:removed.map(name=>({name,first:'山村'})),discoveries:[]}
+  const met=encounters({...chat(scene(60,true,'无','千问'),scene(80,true,'无','Chatgpt'),scene(0,false)),...old})
+  assert.deepEqual([...met.keys()],['千问','ChatGPT'])
+  for(const name of met.keys()) assert.equal(find(name).sex,'女')
+  assert.equal(met.get('ChatGPT').peak,80)
+  assert.equal(seen(scene(100,false,'同伴','ChatGPT')).size,0)
+})
+
 test('codex has unique biographies and never unlocks from a regional listing or hidden observer',()=>{
   assert.equal(new Set(mortalRoster.map(p=>p.name)).size,mortalRoster.length)
   assert.ok(mortalRoster.every(p=>p.name && p.bio && p.place && p.region))

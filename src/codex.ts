@@ -21,23 +21,24 @@ const aliases = new Map(Object.entries({
   诺敏:'诺敏·阿勒坦',托娅:'托娅·阿勒坦',伽璃:'伽璃·药罗剌',阿芸:'阿芸·艾尼瓦尔',
   莱丽塔妮:'莱丽塔妮·阿跌',婉珠:'叶勒婉珠',天蝉变:'天婵变',天蚕变:'天婵变',灵儿:'勿忘',
   昙鸾:'昙鸾菩萨',莲隐:'莲隐师太',
+  千问大小姐:'千问',小白龙:'ChatGPT',GPT:'ChatGPT',
   陨星圣祖:'斯瑞格斯',玄阳真人:'李伯阳',玄阳真人李伯阳:'李伯阳',
 }))
 export function canonical(name:string) {
   const key=name.trim().replace(/^(?:本命)?仙僵[·・：:]?\s*/u,'')
-  return aliases.get(key) ?? key
+  return /^chatgpt$/i.test(key) ? 'ChatGPT' : aliases.get(key) ?? key
 }
 const known=new Set(profiles.map(p=>p.name))
 const available=new Set(mortalRoster.map(p=>p.name))
 // Existing main cast only. Adding a biography alone must not create a storyline.
 const storyCast=new Set([
-  '古月阴荒','月姬','林清雪','张心慈','素手医师','苏青檀','澹台烬瑶','灵月曦','夜幽',
+  '古月阴荒','月姬','林清雪','张心慈','素手医师','千问','ChatGPT','澹台烬瑶','灵月曦','夜幽',
   '苏媚儿','勿忘','神斩','柳飞絮','曦瑶','姬皓月','姬清舞','姬灵均','凰','姚江雪',
   '三月','裴清婉','洛幽','天玑子','薇薇','冷若曦','凝霜画','沈冰夷','天婵变','阿芙佳朵',
-  '阴月魔妃','罗刹雪','玲涟','熵梦','苏清晏','赵曦月','补月痕','诺敏·阿勒坦','托娅·阿勒坦',
+  '阴月魔妃','罗刹雪','玲涟','熵梦','苏清晏','赵曦月','诺敏·阿勒坦','托娅·阿勒坦',
   '叶勒婉珠','博萨月','郑淼安','慕容月','宇文瑶','赵玄砚','赵桃嫣','伽璃·药罗剌','阿芸·艾尼瓦尔',
   '莱丽塔妮·阿跌','夜千泷','楚清寒','阮清秋','邱雨霞','幽兰','阮心柔','莲心','姬媚',
-  '幻花','银华','涂山小九','涂山玉','涂山鸾','羽洛','绯烟','卫阚骁','苍钺','温雨烟','温白皎',
+  '幻花','银华','涂山小九','涂山玉','涂山鸾','绯烟','卫阚骁','苍钺','温雨烟','温白皎',
   '白令仪','敖凝霜','烛云','璃月','月咏','浅间咲','聆溪','幽蘅','杨婵','殷姤','涵妭','降尘','逅卿',
 ])
 
@@ -50,7 +51,7 @@ export function validCodex(value:unknown, floors:number) {
 }
 
 // Recheck saved panels once for newly catalogued names and secret-realm treasures.
-const revision=3
+const revision=4
 const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
 
 // Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.
