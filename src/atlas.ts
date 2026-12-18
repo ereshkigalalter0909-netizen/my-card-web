@@ -72,5 +72,5 @@ export function atlasDetails(place: Place, state: ZhutianGameState, entries: Lor
       tasks.set(q.标题,{status:q.状态,hint:q.提示 || q.奖励 || '暂无更多描述'})
     }
   }
-  return { people:[...people.keys()], associations:people, tasks:[...tasks] }
+  return { people:[...people.keys()], associations:people, variants:index.variants, tasks:[...tasks] }
 }

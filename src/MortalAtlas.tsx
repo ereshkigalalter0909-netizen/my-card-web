@@ -326,7 +326,8 @@ function AtlasArt({detail,width,height}:{detail:boolean;width:number;height:numb
 
 function AtlasFinder({index,onPick,loading}:{index:ReturnType<typeof indexAtlas>;onPick:(p:Place,n:string)=>void;loading:boolean}) {
   const [query,setQuery]=useState('')
-  const matches=[...index.byPerson].filter(([name])=>name.includes(query.trim()))
+  const term=query.trim()
+  const matches=[...index.byPerson].filter(([name])=>name.includes(term) || index.variants.get(name)?.includes(term))
   return <section className="atlas-finder" aria-label="寻人">
     <input autoFocus type="search" placeholder="输入人物姓名" aria-label="人物姓名" value={query}
       onChange={e=>setQuery(e.target.value)}/>
@@ -374,7 +375,7 @@ function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:
           viewer.current?.showModal()
         }
       }}>
-        <CharacterPortrait opening={opening} name={n}/></button>)}</div>
+        <CharacterPortrait key={info.variants.get(n) ?? n} opening={opening} name={n} variant={info.variants.get(n)}/></button>)}</div>
       {location && <p className="atlas-who"><strong>{active}</strong> <small>{location.source} · {location.place.name}</small></p>}
       <h3>任务与见闻　{info.tasks.length}</h3>
       {info.tasks.map(([title,t])=><details key={title} className="atlas-task">

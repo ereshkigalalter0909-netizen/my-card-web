@@ -9,6 +9,28 @@ const state = {
   剧情标记:{天命主线:[],红尘支线:[{标题:'探查异动',提示:'前往酒泉城',状态:'进行中'}]}
 }
 const details=(name,flags={})=>atlasDetails(places.find(p=>p.name===name),state,entries,flags)
+test('atlas merges paired 新 names before ranking positions and counting portraits',()=>{
+  const book=[{comment:'南疆-万蛊噬龙窟-新月姬'},{comment:'南疆-百毒城-月姬'}]
+  const cave=places.find(p=>p.name==='万蛊噬龙窟')
+  for(const names of [['月姬'],['新月姬'],['新月姬','月姬']]){
+    const current={...state,在场人物:names.map(姓名=>({姓名}))}
+    const index=indexAtlas(current,book,{})
+    assert.deepEqual([...index.byPerson], [['月姬',[{place:cave,source:'在场'}]]])
+    const info=atlasDetails(cave,current,book,{},index)
+    assert.deepEqual(info.people,['月姬'])
+    assert.equal(info.variants.get('月姬'),'新月姬')
+  }
+})
+test('atlas preserves unpaired 新 names, combines lore sites and respects death flags',()=>{
+  const book=[{comment:'南疆-百毒城-新访客'},{comment:'南疆-十万大山-访客'},{comment:'南疆-百毒城-新雨'}]
+  const {byPerson}=indexAtlas(state,book,{})
+  assert.deepEqual(byPerson.get('访客').map(x=>x.place.name),['百毒城','十万大山'])
+  assert.ok(byPerson.has('新雨') && !byPerson.has('雨') && !byPerson.has('新访客'))
+  for(const flags of [{访客_死亡:true},{新访客_死亡:true}]) {
+    const index=indexAtlas(state,book,flags)
+    assert.ok(!index.byPerson.has('访客') && !index.byPerson.has('新访客'))
+  }
+})
 test('map coordinates and unique keys',()=>{
   assert.equal(new Set(places.map(p=>p.name)).size,places.length)
   assert.ok(places.every(p=>p.x>0 && p.x<1672 && p.y>0 && p.y<941 && p.description))

@@ -25,10 +25,11 @@ function CastImage({ name, src, thumbnail = false }: { name: string; src?: strin
     referrerPolicy="no-referrer" onError={() => setFailed(src)} />
 }
 
-export function CharacterPortrait({ name, opening }: { name: string; opening: number }) {
+export function CharacterPortrait({ name, opening, variant }: { name: string; opening: number; variant?: string }) {
   const portraits = usePublishedPortraits()
-  const [saved] = useState(() => readPortrait(portraitKey(opening, name)))
+  const [saved] = useState(() => readPortrait(portraitKey(opening, name)) ?? (variant && readPortrait(portraitKey(opening, variant))))
   const src = saved ?? portraits.get(name.trim()) ?? linkedPortraits.get(name.trim())
+    ?? (variant && (portraits.get(variant) ?? linkedPortraits.get(variant)))
   return <CastImage name={name} src={src} />
 }
 

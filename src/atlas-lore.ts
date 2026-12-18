@@ -6,6 +6,7 @@ type Source = '在场' | '存档' | '人物志' | '区域关联' | '事件'
 export type Association = { place: Place; source: Source }
 export type AtlasIndex = {
   byPerson: Map<string, Association[]>
+  variants: Map<string, string>
   landmarks: Map<string, Place>
 }
 
@@ -66,16 +67,14 @@ export function atlasIndex(places:Place[], entries:LorebookEntry[], state:Zhutia
   const events=script('世界事件触发器'), zones=script('区域加载'), cast=script('动态内容控制权')
   const aliases=pairs(cast,'NAME_ALIAS')
   const landmarks=landmarksFor(places)
-  const byPerson=new Map<string,Association[]>()
-  const add=(site:string, raw:string, source:Source)=>{
+  type Fallback = 'domain' | 'region'
+  const candidates:{name:string;place:Place;source:Source;fallback?:Fallback}[]=[]
+  const alias=(raw:string)=>aliases.get(raw.trim()) ?? raw.trim()
+  const add=(site:string, raw:string, source:Source, fallback?:Fallback)=>{
     const place=landmarks.get(site)
-    const name=aliases.get(raw.trim()) ?? raw.trim()
+    const name=alias(raw)
     if (!place || !name || name==='无' || name==='四大仙僵' || landmarks.has(name)) return
-    if (source!=='在场' && String(flags[name+'_死亡'])==='true') return
-    const links=byPerson.get(name) ?? []
-    if (links.some(x=>x.place===place || x.source==='在场' || x.source==='存档')) return
-    links.push({place,source})
-    byPerson.set(name,links)
+    candidates.push({name,place,source,fallback})
   }
 
   // #27 includes sub-locations and actual people in the same dictionary.
@@ -101,7 +100,7 @@ export function atlasIndex(places:Place[], entries:LorebookEntry[], state:Zhutia
       if (outsideMortalMap(person.当前位置)) continue
       const site=findSite(person.当前位置,landmarks,false) ?? findSite(person.当前位置,landmarks,true)
       if(site) add(site.name,person.姓名,'存档')
-      else if(here) regional.set(aliases.get(person.姓名) ?? person.姓名,here.region)
+      else if(here) regional.set(person.姓名,here.region)
     }
   }
 
@@ -167,19 +166,35 @@ export function atlasIndex(places:Place[], entries:LorebookEntry[], state:Zhutia
     const body=script(title)
     for (const name of people) if(body.includes(name)) add(site,name,'区域关联')
   }
-  // A short title may give only the domain. Keep it there unless there is a finer link.
   for (const [name,title] of characters) {
-    if(byPerson.has(aliases.get(name) ?? name) || outsideMortalMap(title)) continue
+    if(outsideMortalMap(title)) continue
     const [domain,location]=title.split('-')
-    if(landmarks.get(domain)?.kind==='R') add(landmarks.has(location)?location:domain,name,'区域关联')
+    if(landmarks.get(domain)?.kind==='R') add(landmarks.has(location)?location:domain,name,'区域关联','domain')
   }
   for (const lead of leads) for (const site of lead.sites) {
     for (const name of lead.people ?? []) add(site,name,'事件')
   }
-  // A name-only save entry is evidence for the region, not a reason to lose
-  // more precise worldbook associations or pin someone to the player's scene.
-  for(const [name,region] of regional) {
-    if (!byPerson.get(name)?.some(link=>link.place.region===region)) add(region,name,'存档')
+  for(const [name,region] of regional) add(region,name,'存档','region')
+
+  // Resolve paired names before ranking locations, even if the 新 form appeared first.
+  const identities=new Set([...known].map(alias))
+  for(const {name} of candidates) identities.add(name)
+  const variants=new Map<string,string>()
+  for(const name of identities) {
+    if(name.startsWith('新') && identities.has(name.slice(1))) variants.set(name.slice(1),name)
   }
-  return {byPerson,landmarks}
+  const byPerson=new Map<string,Association[]>()
+  const dead=(name:string)=>String(flags[name+'_死亡'])==='true'
+  for(const {name:raw,place,source,fallback} of candidates) {
+    const name=raw.startsWith('新') && identities.has(raw.slice(1)) ? raw.slice(1) : raw
+    const variant=variants.get(name)
+    if(source!=='在场' && (dead(name) || (variant && dead(variant)))) continue
+    const links=byPerson.get(name) ?? []
+    if(fallback==='domain' && links.length) continue
+    if(fallback==='region' && links.some(x=>x.place.region===place.name)) continue
+    if(links.some(x=>x.place===place || x.source==='在场' || x.source==='存档')) continue
+    links.push({place,source})
+    byPerson.set(name,links)
+  }
+  return {byPerson,landmarks,variants}
 }
