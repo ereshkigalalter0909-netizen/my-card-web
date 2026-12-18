@@ -2,7 +2,7 @@ import { useId } from 'react'
 
 const points = Array.from({ length: 8 }, (_, index) => index * 45)
 
-export function CangxuanBrandSeal() {
+export function CangxuanBrandSeal({ text = '苍玄' }: { text?: '苍玄' | '诸天' }) {
   const lacquer = useId()
   return <svg className="brand-emblem" viewBox="0 0 52 52" aria-hidden="true">
     <defs>
@@ -18,8 +18,8 @@ export function CangxuanBrandSeal() {
       <path d="M7 14l2-3m33 23 2-3M11 42l3 .6m24-34 3 .4" opacity=".8" strokeWidth=".9" />
     </g>
     <g className="brand-emblem-script" textAnchor="middle" fill="#f9e1b6">
-      <text x="26" y="24.5">苍</text>
-      <text x="26" y="39.5">玄</text>
+      <text x="26" y="24.5">{text[0]}</text>
+      <text x="26" y="39.5">{text[1]}</text>
     </g>
   </svg>
 }

@@ -46,7 +46,7 @@ export function EntryFrame({ entered = false, children }: { entered?: boolean; c
     </div>
     {entered ? children : <section className="entry-content">
       <div className="entry-heading">
-        <CangxuanBrandSeal />
+        <CangxuanBrandSeal text="诸天" />
         <h1 id="entry-title">诸天<span> · </span>苍玄界</h1>
       </div>
       {children}
