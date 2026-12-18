@@ -61,7 +61,7 @@ export function IdentityWizard({name, initial, onBack, onDone}: {
         </div>
       </fieldset>
       <label>样貌穿着
-        <textarea required rows={3} placeholder="墨发高束，身披红色长袍，背负巨剑。"
+        <textarea required rows={3} placeholder="示例：墨发高束，身披红色长袍，背负巨剑。"
           value={appearance} onChange={e => update({appearance: e.target.value})} />
       </label>
       <label>年龄
