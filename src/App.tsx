@@ -14,6 +14,8 @@ import { daoStates, defaultPresets, isRecord, type DifficultyLevel, type Stats }
 import { createCardChat, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
 import { db, presetId, rememberChat, saveChat } from './sillytavern/database'
 import { PromptLibraryPanel } from './PromptLibraryPanel'
+import { ReadingSettings } from './ReadingSettings'
+import { useReading } from './useReading'
 import { ChatArchive } from './ChatArchive'
 import { panelRows } from './systemContent'
 import { PanelSort } from './PanelSort'
@@ -105,6 +107,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   onReturnMenu: () => void
 }) {
   const [chat, setChat] = useState(() => resume ? restoreScenes(resume) : createCardChat(start, mode, name, identity))
+  const reading = useReading()
   const openingChat = useRef<ChatSession | null>(resume ? null : chat)
   const [toast, setToast] = useState('')
   const { api, setApi, stream, generating, generate, stop } = useSillytavern(chat, commit, setToast)
@@ -425,7 +428,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
 
   const overlayNames: Record<Overlay, string> = { memory: '记忆库', archive: '存档与楼层分支', presets: '天机预设', shop: 'MudShooter的小卖部', detail: details[1] ?? '详情', confirm: '请确认' }
 
-  return <div className="game" data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
+  return <div className="game" style={reading.style} data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
     <header className="topbar">
       <div className="brand"><CangxuanBrandSeal /><div><h1>诸天<span> · </span>苍玄界</h1><p><MapPin size={12} aria-hidden="true" />{location.当前界域}／{location.当前大域}／{location.当前区域}／{location.当前场景}</p></div></div>
       <div className="display-controls"><SoundToggle /><FullscreenToggle /></div>
@@ -600,6 +603,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           }} />}
 
         {overlay === 'presets' && <PromptLibraryPanel chat={chat} draft={draft} config={presets} api={api} busy={busy}
+          reading={<ReadingSettings {...reading} />}
           onApply={(config, nextApi) => {
             setApi(nextApi)
             setPresets(config)

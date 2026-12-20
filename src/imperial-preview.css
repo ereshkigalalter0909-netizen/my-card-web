@@ -552,7 +552,12 @@
 .narrative .astrolabe { width: 45px; }
 .narrative .reader { padding: clamp(21px, 3vw, 55px) clamp(20px, 6vw, 124px); }
 .narrative .reader :is(.story-turn, .stream, .decision, .brush-divider) { width: min(100%, 1120px); margin-inline: auto; }
-.narrative .story-turn p, .narrative .stream { font-size: clamp(16px, calc(14px + .35vw), 22px); }
+.game { --auto-story-size: clamp(16px, calc(14px + .35vw), 22px); }
+.narrative .story-turn p, .narrative .stream { font-size: var(--auto-story-size); }
+.narrative .story-turn > :is(p, .stream), .narrative .player-message > p, .game .reading-sample p {
+  font-size: var(--story-size, var(--auto-story-size));
+  font-family: var(--story-font, var(--serif));
+}
 .narrative .sword-accent { top: -116px; right: 8px; width: clamp(150px, 17vw, 260px); }
 .systems-page { margin: 0 auto; min-height: min(680px, 80vh); }
 .systems-page-heading { padding: clamp(22px, 4vw, 52px) clamp(0px, 3vw, 37px) 18px; }

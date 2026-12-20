@@ -24,6 +24,7 @@ function download(data: unknown, name: string) {
 }
 
 type Props = {
+  reading: React.ReactNode
   chat: ChatSession
   draft: string
   config: Presets
@@ -98,7 +99,7 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
   </>
 }
 
-export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: Props) {
+export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply, reading }: Props) {
   const [tab, setTab] = useState('接口设置')
   const [enabled, setEnabled] = useState(config.worldBook)
   const [library, setLibrary] = useState<PromptLibrary>()
@@ -183,9 +184,10 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
   const plan = preview && waveRequest(preview.messages, preview.wave)
   return <form className="parameters prompt-library" noValidate onChange={() => setStatus('')} onSubmit={e => { e.preventDefault(); void apply(e.currentTarget) }}>
     <nav aria-label="天机设置" className="library-tabs">
-      {['接口设置', '世界书', '叙事预设'].map(label => <button key={label} type="button" aria-pressed={tab === label}
+      {['接口设置', '世界书', '叙事预设', '阅读设置'].map(label => <button key={label} type="button" aria-pressed={tab === label}
         onClick={() => { setTab(label); setPreview(undefined) }}>{label}</button>)}
     </nav>
+    {tab === '阅读设置' && reading}
     <section hidden={tab !== '接口设置'} onChange={() => setPreview(undefined)}>
       <ApiSettingsFields settings={api} />
     </section>
@@ -239,8 +241,8 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply }: 
         <PresetEditor preset={selected} update={updatePreset} />
       </section>
     </>}
-    {status && <p role="status">{status}</p>}
-    <div className="modal-actions">
+    {tab !== '阅读设置' && status && <p role="status">{status}</p>}
+    <div className="modal-actions" hidden={tab === '阅读设置'}>
       <button type="button" id="btn-preview-prompt" disabled={loading || !library}
         onClick={async e => {
           const split = new FormData(e.currentTarget.form!).has('split')

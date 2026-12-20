@@ -14,6 +14,35 @@
 .library-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--gold-line); margin-bottom: 6px; }
 .library-tabs button { flex: 1; padding: 10px 0; border: 0; background: transparent; color: #c5b298; }
 .library-tabs button[aria-pressed=true] { color: #ffda92; box-shadow: inset 0 -2px #ca9a54; background: linear-gradient(transparent,#a7732524); }
+.reading-settings { display: grid; gap: 14px; padding-block: 6px; }
+.reading-settings h3, .reading-heading label { font: 600 16px var(--serif); color: #f4dfb6; }
+.reading-heading, .reading-slider { display: flex; align-items: center; gap: 10px; }
+.reading-heading output { color: #eac27e; font: 14px var(--sans); font-variant-numeric: tabular-nums; }
+.reading-settings button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 5px 10px; color: #ead6b5;
+  border: 1px solid var(--gold-line); background: #d5be770a;
+}
+.reading-settings button:enabled:hover { border-color: #c9a263; }
+.reading-settings button[aria-pressed=true] {
+  background: linear-gradient(120deg,#703127,#48211c);
+  color: #ffebbd; border-color: #dbb06c; box-shadow: inset 0 0 0 3px #301813;
+}
+.reading-slider input[type=range] { flex: 1; cursor: pointer; margin: 0; padding-inline: 0; }
+.reading-fonts { display: grid; grid-template-columns: repeat(5,1fr); gap: 8px; }
+.reading-fonts button { font-size: 18px; padding: 9px 2px; }
+.reading-sample {
+  background: linear-gradient(110deg,#281d19,#101d20);
+  border-block: 1px solid var(--gold-line); padding: 14px 18px;
+}
+.reading-sample p { margin-top: 6px; font-weight: 500; line-height: 1.92; letter-spacing: .02em; color: #f5ead6; }
+@media (max-width: 600px) {
+  .library-tabs { gap: 2px; font-size: 13px; }
+  .reading-fonts { grid-template-columns: repeat(6,1fr); }
+  .reading-fonts button { grid-column: span 2; }
+  .reading-fonts button:nth-last-child(-n+2) { grid-column: span 3; }
+  .reading-heading button { font-size: 12px; padding-inline: 6px; }
+}
 .prompt-library .muted { font-size: 13px; line-height: 1.8; color: #d0bfa7; }
 .prompt-library .api-connection, .sampling-fields { margin: 14px 0; gap: 10px; }
 .api-connection select { width: 100%; min-width: 0; }
