@@ -76,23 +76,47 @@
 }
 .herb-list button { align-items: center; justify-content: space-between; }
 .herb-list button span:first-child { display: grid; gap: 3px; }
-.herb-list button span:last-child, .formula-list button span, .formula-list button b { display: flex; align-items: center; gap: 5px 10px; }
+.herb-list button span:last-child, .formula-list button b { display: flex; align-items: center; gap: 5px 10px; }
 .herb-list button span:last-child { flex: none; color: #f7cb82; }
-.formula-list button { flex-direction: column; }
 .formula-book select {
   margin-left: auto; max-width: 53%; min-width: 0; padding: 5px;
   border: 1px solid var(--gold-line); color: #ebc689; background: #211913;
   font: 14px var(--serif);
 }
-.alchemy .formula-entry button { border: none; padding-bottom: .3em; }
-.formula-entry { border-bottom: 1px solid #ddb96533; }
+.formula-entry { --art-size: clamp(46px, 4cqw, 84px); --art-gap: clamp(9px, .72cqw, 16px); border-bottom: 1px solid #ddb96533; }
+.alchemy .formula-entry button {
+  display: grid;
+  grid-template-columns: var(--art-size) minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--art-gap);
+  border: none;
+  padding-bottom: .3em;
+}
+.formula-art {
+  grid-row: 1 / 3;
+  display: grid;
+  place-items: center;
+  position: relative;
+  overflow: hidden;
+  width: var(--art-size);
+  aspect-ratio: 1;
+  border: 1px solid #b99459a6;
+  background: radial-gradient(ellipse at 45% 40%, #45352980, #100f10cc);
+  box-shadow: inset 0 0 0 3px #151414, inset 0 0 0 4px #c69a512b;
+  font: 400 calc(var(--art-size) * .5)/1 var(--brush);
+  color: #c6a26fa6;
+}
+.formula-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* Center-crop the codex sheet's 2:3 cells without stretching them. */
+.formula-art > [role="img"] { position: absolute; inset: -25% 0; background-size: 300% 200%; }
+.formula-heading { display: flex; gap: 6px; }
+.formula-heading > span, .formula-parts { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 10px; }
 .formula-entry details { padding: 0 .8em .7em; font-size: .92em; color: #d5c5ae; }
-.formula-entry summary { cursor: pointer; color: #dfbd89; padding-block: .2em; }
+.formula-entry summary { cursor: pointer; color: #dfbd89; padding-block: .2em; padding-left: calc(var(--art-size) + var(--art-gap)); }
 .formula-entry details p { margin-top: .45em; line-height: 1.7; }
 .formula-entry details p + p, .batch-result .formula-warning { color: #efae93; }
 .formula-list button:disabled { opacity: 1; }
-.formula-list button span { width: 100%; flex-wrap: wrap; }
-.formula-list button b { font: 500 .92em var(--serif); margin-left: auto; color: #f7cd85; gap: 2px; }
+.formula-list button b { flex: none; font: 500 .92em/2.5 var(--serif); align-self: flex-start; margin-left: auto; color: #f7cd85; gap: 2px; }
 .formula-list button:disabled b, .formula-list small[data-lack="true"] { color: #d59986; }
 .empty-herbs { text-align: center; margin: 0 auto; padding: min(11cqh, 6em) 0 0; max-width: 16em; }
 .empty-herbs svg { color: #ac895c; }

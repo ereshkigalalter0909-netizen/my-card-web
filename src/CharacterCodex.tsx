@@ -3,7 +3,8 @@ import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
 import { canonical, chapters, encounters, mortalRoster, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
 import { linkedPortraits } from './linkedPortraits'
-import { collectionList, realms, sections, medicineType, medicineTypes, type MedicineType, type Category, type Discovery, type Realm, type Section, itemKey, introduction } from './catalog'
+import { collectionList, realms, sections, medicineType, medicineTypes, type MedicineType, type Category, type Discovery, type Realm, type Section, introduction } from './catalog'
+import { ItemIllustration } from './ItemIllustration'
 import './codex.css'
 
 function Portrait({person, known}: {person:Profile; known:boolean}) {
@@ -65,27 +66,13 @@ function Story({episode, finish}: {episode:Episode; finish:()=>void}) {
 
 const views = {凡界:'mortal',灵界:'sect',仙界:'immortal',魔界:'demon'}
 const categories: Category[] = ['男性','女性',...sections]
-// Hosted illustrations take precedence. Keys use the category and normalized name.
-const itemIllustrations:Record<string,string> = {}
-const sheets = {
-  灵药鉴赏:{file:'medicines',names:['凝露草','青灵芝','赤血参','回灵丹','小还元丹','九转仙丹']},
-  功法鉴赏:{file:'manuals',names:['天命蚕丝','九幽玄天神功','归息篇','太清大黄庭','太和天罡符箓']},
-}
 function ItemPortrait({kind,name,known}:{kind:Section;name:string;known:boolean}) {
-  const [failed,setFailed]=useState(false)
   if(!known) return <span className="folio-art unknown" data-kind={kind}>
     <span><LockKeyhole size={12}/>未解锁</span>
   </span>
-  const url=itemIllustrations[itemKey({kind,name})]
-  const sheet=kind==='灵药鉴赏'||kind==='功法鉴赏'?sheets[kind]:undefined
-  const index=sheet?.names.indexOf(name)??-1
   return <span className="folio-art item-art">
-    {url && !failed ? <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={()=>setFailed(true)}/> :
-      sheet && index>=0 ? <span role="img" aria-label={name} style={{
-        backgroundImage:'url(/ornaments/codex-'+sheet.file+'.webp)',
-        backgroundPosition:(index%3)*50+'% '+Math.floor(index/3)*100+'%',
-      }}/> :
-      <><b aria-hidden="true">{name[0]}</b><small>{failed?'立绘加载失败':'立绘待补'}</small></>}
+    <ItemIllustration kind={kind} name={name} fallback={failed =>
+      <><b aria-hidden="true">{name[0]}</b><small>{failed?'立绘加载失败':'立绘待补'}</small></>} />
   </span>
 }
 type Leaf = {name:string; person?:Profile; met?:Encounter; item?:Discovery}

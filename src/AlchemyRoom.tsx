@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BookOpen, Check, Flame, Leaf, Plus, Search, X } from 'lucide-react'
 import { capacity, doses, herbsIn, matchRecipe, planBatch, recipes, type Recipe } from './alchemy'
 import { pillNotes } from './pill'
+import { ItemIllustration } from './ItemIllustration'
 import './alchemy.css'
 
 const groupOf=(recipe:Recipe)=>recipe.分类 ?? '回灵与补益类'
@@ -77,9 +78,13 @@ export function AlchemyRoom({ raw, pending, busy, onQueue }: Props) {
           const pill=r.丹药
           return <div className="formula-entry" key={pill.名称}>
             <button disabled={busy || !enough} aria-pressed={match === r} onClick={() => setSelected(parts)}>
-              <span><strong>{pill.名称}</strong><small>{pill.适用境界 ?? pill.定位 ?? pill.品阶}</small>
+              <span className="formula-art" aria-hidden="true">
+                <ItemIllustration kind="灵药鉴赏" name={pill.名称} fallback={() => '丹'} />
+              </span>
+              <span className="formula-heading">
+                <span><strong>{pill.名称}</strong><small>{pill.适用境界 ?? pill.定位 ?? pill.品阶}</small></span>
                 <b>{match === r ? <><Check size={15} />已配</> : enough ? '按方配药' : '缺药'}</b></span>
-              <span>{parts.map(name => <small key={name} data-lack={!stock.has(name)}>{name}</small>)}</span>
+              <span className="formula-parts">{parts.map(name => <small key={name} data-lack={!stock.has(name)}>{name}</small>)}</span>
             </button>
             <details><summary>{pill.禁忌?'功效与禁忌':pill.限制?'功效与限制':'查看功效'}</summary>
               <p>{pill.作用}</p>
