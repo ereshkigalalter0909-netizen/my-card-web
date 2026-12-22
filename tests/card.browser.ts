@@ -38,7 +38,7 @@ export function testCard() {
   check(cardCatalog(first.variables.cardData!).arts[0][3] === '天阶', 'real item grade')
   const temple = chats.find(chat => chat.name === '真武秘境')!
   check(temple.variables.state.世界定位.区域人物.filter(p => p.姓名 === '杨婵').length === 1, '玄天观附近有一位杨婵')
-  check(temple.variables.state.用户面板.本命法宝 === '北方黑驰衮角荡魔雄剑', '玄天观本命法宝')
+  check(temple.variables.state.用户面板.本命法宝 === '北方黑驰衮角断魔雄剑', '玄天观本命法宝')
   check(!!temple.discoveries?.some(item => item.name === '北方黑驰衮角断魔雄剑' &&
     item.grade === '玄天之宝' && item.detail.includes('杨婵')), '玄天观雄剑收录到已有图鉴条目')
   check(chats[18].variables.state.灵兽面板[0].名称 === '幽蘅', 'per-opening variables')
