@@ -18,8 +18,11 @@ export function testCard() {
   }
   const chats = card.stories.map((_, i) => createCardChat(i, '困难', '听雪客'))
   check(chats.length === 19, 'opening count')
+  check(!JSON.stringify(card.initial).includes('勿忘剑'), '默认开局不预置勿忘剑')
   for (const chat of chats) {
     const opening = chat.messages[0]
+    check(!JSON.stringify(opening.variablesAfter).includes('勿忘剑'), chat.name + '初始变量不含勿忘剑')
+    check(!chat.discoveries?.some(item => item.name === '勿忘剑'), chat.name + '不提前解锁勿忘剑')
     check(chat.variables.state.用户面板.姓名 === '听雪客' && chat.messages.length === 1, 'player')
     check(opening.parsed.maintext && !/<initvar>|<UpdateVariable>|\{\{user\}\}/i.test(opening.parsed.maintext), 'opening text')
     const prompt = assembleChatPrompt(chat, '四处看看', library)
@@ -34,6 +37,7 @@ export function testCard() {
   const first = chats[0]
   check(cardCatalog(first.variables.cardData!).arts[0][3] === '天阶', 'real item grade')
   check(chats[18].variables.state.灵兽面板[0].名称 === '幽蘅', 'per-opening variables')
+  check(chats[18].variables.state.用户面板.本命法宝 === '魂幡', '古墓苏醒保留魂幡')
   const parser = new StreamTagParser()
   const raw = '<think>内部<maintext>隐藏</maintext></think><maintext>雨落。</maintext><option>回山\n开门</option><sum>下雨</sum><vars>{"用户面板":{"灵力":42,"持有物品":{"回灵丹":{"数量":3,"类型":"丹药"}}}}</vars>'
   const preview = previewVariables(first, parser.feed(raw).patch)
