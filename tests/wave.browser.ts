@@ -34,7 +34,8 @@ export function testWave() {
   check(enabled(preset,'wave-restate-expand')===true && !enabled(upgraded,'wave-timebar'),'new defaults independent')
   check(!before.matchedEntries.some(m => m.entry.comment === '美食家系统'), 'keyword absent')
   check(after.matchedEntries.some(m => m.entry.comment === '美食家系统'), 'keyword present')
-  check(after.messages.some(m => m.role === 'user' && m.content === '打开美食家系统，听雪客、诸天_重置_3.8、5'), 'card macros')
+  const action = after.messages.findLast(m => m.role === 'user')?.content
+  check(after.roll?.receipt && action === '打开美食家系统，听雪客、诸天_重置_3.8、5\n\n' + after.roll.receipt, 'card macros and current roll')
   check(after.messages.every(m => m.content.trim() && !/\{\{(?:random|setvar|getvar|\/\/)/i.test(m.content)), 'preset macros')
   check(after.systemPrompt.includes('当前推进速度：随步而行'), 'preset variables resolved')
   check(after.systemPrompt.includes('<main_clock>') === false && !after.systemPrompt.includes('<weather_continuity>'), 'optional time and weather start off')

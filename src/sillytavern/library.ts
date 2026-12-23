@@ -171,7 +171,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     cardBookId, chat.identity, !ids.includes(cardBookId))
   const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
-    dicePrompt: roll?.prompt,
+    dicePrompt: roll?.prompt, diceReceipt: roll?.receipt,
     pinnedContext: pinnedContext(chat), inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,

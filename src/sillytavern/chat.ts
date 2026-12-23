@@ -121,6 +121,13 @@ export function previewVariables(chat: ChatSession, patch: Record<string, unknow
 
 // The narrator supplies the resolved stats. Project the entire world including this reply
 // before freezing a separate copy for history.
+export function missingRollNotice({ dice, rollLabel, thinking }: ParsedReply) {
+  if (!dice || !rollLabel || !thinking) return
+  if (/(?:抽取骰点?|玩家原始骰点?|玩家骰点)[\s*]*[=:：＝][\s*【「]*未投掷/.test(thinking)) {
+    return '模型写了「未投掷」，本层实掷为 ' + rollLabel + '。请核对本层结果。'
+  }
+}
+
 export function appendAssistantReply(chat: ChatSession, id: number, content: string, decision: Decision, after: Stats, reply = parseReply(content), batch?: Batch): ChatSession {
   const timestamp = Date.now()
   const { opening } = chat.variables

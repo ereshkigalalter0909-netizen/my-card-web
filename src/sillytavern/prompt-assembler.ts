@@ -20,6 +20,7 @@ export interface AssembleOptions extends MacroContext, Pick<ScanOptions, 'maxDep
   pinnedContext?: string
   inventoryMessage?: string
   dicePrompt?: string
+  diceReceipt?: string
   memory?: (budget: number) => string
   variableGuide?: string
   budgetBookId?: string
@@ -217,7 +218,8 @@ export function assemblePrompt(options: AssembleOptions) {
 
   const memory = options.memory?.(historyBudget / 8)
   if (memory) messages.push({ role: 'system', content: memory })
-  if (input) messages.push({ role: 'user', content: input })
+  // Append only after lore matching, macro expansion and history assembly.
+  if (input) messages.push({ role: 'user', content: options.diceReceipt ? input + '\n\n' + options.diceReceipt : input })
   if (options.dicePrompt) messages.push({ role: 'system', content: options.dicePrompt })
   if (options.pinnedContext) messages.push({ role: 'system', content: options.pinnedContext })
   if (options.inventoryMessage) messages.push({ role: 'system', content: options.inventoryMessage })

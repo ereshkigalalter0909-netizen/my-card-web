@@ -50,3 +50,62 @@ test('difficulty selects one built-in CoT and the matching dice engine per save'
   }
   assert.ok(entries.slice(-2).every(e => e.disable))
 })
+
+test('the current action carries its actual roll even without tools or trailing system messages', async t => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+  t.after(() => server.close())
+  const load = file => server.ssrLoadModule('/src/' + file + '.ts')
+  const { prepareChatPrompt } = await load('sillytavern/library')
+  const { createCardChat, appendAssistantReply, missingRollNotice } = await load('sillytavern/chat')
+  const { createApiRouter } = await load('sillytavern/api-router')
+  const { cardBookId, wavePresetId } = await load('card/state')
+  const library = { books: [{ id: cardBookId, entries: world }], activeLorebookIds: [cardBookId], worldBook: true,
+    presets: [{ id: wavePresetId, settings: preset }], activePresetId: wavePresetId }
+  const draw = '我抽取了天命主角系统后，默默的收拾着自身…'
+  const social = '捂着受创发闷的胸口咳出淤血，不再靠近，只顺着她的话半真半假地拿云纤纤的暗手扯虎皮震慑她'
+  const action = messages => messages.findLast(m => m.role === 'user').content
+  for (const difficulty of ['简单', '困难', '真实修仙', '全员恶仙']) {
+    const chat = createCardChat(0, difficulty, '测试')
+    for (const input of [draw, social]) {
+      const prompt = await prepareChatPrompt(chat, input, library)
+      const { value, fields, dice, label } = prompt.roll
+      assert.equal(fields.curMode, input === draw ? 'system_selection' : 'social_check')
+      assert.equal(value, dice.rollResult)
+      assert.ok(value > 0 && value <= 100)
+      const sent = []
+      const router = createApiRouter({ baseUrl: 'https://example.invalid/v1', apiKey: '', model: 'test' }, {
+        wave: { reference: true, output: false },
+        fetch: async (_, request) => {
+          const body = JSON.parse(request.body)
+          sent.push(action(body.messages))
+          if (body.tools) return new Response('unsupported tools', { status: 400 })
+          return Response.json({ choices: [{ message: { content: '<maintext>风停了。</maintext>' } }] })
+        },
+      })
+      await router.generate(prompt.messages, new AbortController().signal)
+      assert.equal(sent.length, 2)
+      assert.equal(sent[0], sent[1])
+      const note = sent[0].slice(input.length)
+      assert.ok(sent[0].startsWith(input))
+      assert.ok(note.includes(fields.curMode))
+      assert.ok(note.includes((input === draw ? '抽取骰 = ' : '玩家原始骰：') + value + ' 点'))
+      if (dice.npcRoll) assert.ok(note.includes('对手原始骰：' + dice.npcRoll + ' 点'))
+      else assert.ok(!note.includes('对手原始骰'))
+      if (difficulty !== '全员恶仙') continue
+      const next = appendAssistantReply(chat, 2, '<maintext>风停了。</maintext>',
+        { title: input, action: 1, dice: value, rollLabel: label, before: chat.variables.stats }, chat.variables.stats)
+      const exempt = await prepareChatPrompt(next, '领取奖励', library)
+      assert.equal(next.messages.at(-1).parsed.title, input)
+      assert.equal(exempt.roll.value, 0)
+      assert.doesNotMatch(action(exempt.messages), /玩家原始骰|抽取骰/)
+      assert.ok(!exempt.messages.some(m => m.content.includes(note)))
+      const disabled = await prepareChatPrompt(chat, input, library, false)
+      assert.equal(action(disabled.messages), input)
+      const parsed = next.messages.at(-1).parsed
+      const thinking = input === draw ? '抽取骰 = 未投掷（默认绑定）' : '* 玩家原始骰：未投掷（顺延实时区间）'
+      assert.ok(missingRollNotice({ ...parsed, thinking }).includes(label))
+      assert.ok(!missingRollNotice({ ...parsed, thinking, dice: 0 }))
+      assert.ok(!missingRollNotice({ ...parsed, thinking: '玩家原始骰：32 点，对手原始骰：未投掷' }))
+    }
+  }
+})

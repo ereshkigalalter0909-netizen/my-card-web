@@ -51,7 +51,15 @@ export function adjudicate(difficulty: DifficultyLevel, input: string, data: Rec
     userRealm: String(player?.修为境界 ?? '凡人'), userHp: String(player?.生命 ?? 100), userMp: String(player?.灵力 ?? 100),
     presentStr: names.join('、') || '无（空场/暗处窥伺）', exemptReason: roll.exemptReason ?? '',
   }
-  return { prompt, label, fields, dice: { ...roll, difficulty: mode, playerTier: tier }, value: roll.rollResult ?? 0 }
+  // Some adapters drop trailing system messages or omit tool descriptions.
+  // Keep the authoritative raw values with this action, without rolling again.
+  const receipt = roll.shouldBypass ? undefined : [
+    '【本轮已掷骰 · ' + roll.protocolMode + '】',
+    (roll.protocolMode === 'system_selection' ? '抽取骰 = ' : '玩家原始骰：') + roll.rollResult + ' 点（' + tier + '）',
+    npc?.npcRoll ? '对手原始骰：' + npc.npcRoll + ' 点（' + npc.npcTier + '）' : '',
+    '以上为本轮唯一原始点数，按当前难度规则结算，禁止补掷或沿用旧骰。正文不显示骰点。',
+  ].filter(Boolean).join('\n')
+  return { prompt, receipt, label, fields, dice: { ...roll, difficulty: mode, playerTier: tier }, value: roll.rollResult ?? 0 }
 }
 
 // Only interpolate known data. Never execute code from a published Tavern template.

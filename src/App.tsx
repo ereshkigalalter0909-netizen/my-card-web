@@ -11,7 +11,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, Archive, BookOpen, Bug, ChevronDown, Compass, Feather, Flame, History, MapPin, RotateCcw, Send, Settings2, Sparkles, Sword, X, Zap } from 'lucide-react'
 import { goods, openings, openingWorlds, panels } from './demoContent'
 import { daoStates, defaultPresets, isRecord, type DifficultyLevel, type Stats } from './session'
-import { createCardChat, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
+import { createCardChat, missingRollNotice, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
 import { db, presetId, rememberChat, saveChat } from './sillytavern/database'
 import { PromptLibraryPanel } from './PromptLibraryPanel'
 import { ReadingSettings } from './ReadingSettings'
@@ -506,6 +506,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             </article></>}
             {(stream?.replace ? turns.slice(0, -1) : turns).map(({ id, parsed, variablesAfter }, index) => {
               const { before, dice, title, maintext } = parsed
+              const rollNotice = missingRollNotice(parsed)
               const after = variablesAfter.stats
               const position = index + (second ? 2 : 1)
               return <article key={id} className="story-turn second-turn">
@@ -514,6 +515,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
                 <div className="turn-meta"><span><BookOpen size={15} /> 第 {position + 1} 层</span>
                   <button id={`btn-turn-${id}-snapshot`} onClick={() => { setPreview(position); setOverlay('archive') }}>查看快照</button>
                 </div>
+                {rollNotice && <div className="reasoning"><p>{rollNotice}</p></div>}
                 <Thought text={parsed.thinking} />
                 <StoryBody text={maintext} />
                 <details className="reasoning"><summary id={`toggle-turn-${id}-reasoning`}>本层天机推演<ChevronDown size={15} /></summary>
