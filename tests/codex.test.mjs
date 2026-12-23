@@ -15,8 +15,9 @@ const find = name => mortalRoster.find(p=>p.name===name)
 const woman = find('月姬')
 
 test('mortal roster refresh rechecks old cast appearances without restoring removed entries',()=>{
-  const removed=['苏青檀','补月痕','羽洛','擎怒','柳白衣','叶非凡','凌风']
+  const removed=['苏青檀','补月痕','羽洛','擎怒','柳白衣','叶非凡','凌风','姚江雪','勿忘']
   for(const name of removed) assert.equal(find(name),undefined)
+  for(const name of ['姚江雪','勿忘','灵儿']) assert.equal(seen(scene(100,true,'同伴',name)).size,0)
   const old={codexRevision:3,codex:removed.map(name=>({name,first:'山村'})),discoveries:[]}
   const met=encounters({...chat(scene(60,true,'无','千问'),scene(80,true,'无','Chatgpt'),scene(0,false)),...old})
   assert.deepEqual([...met.keys()],['千问','ChatGPT'])

@@ -28,12 +28,15 @@ export function canonical(name:string) {
   const key=name.trim().replace(/^(?:本命)?仙僵[·・：:]?\s*/u,'')
   return /^chatgpt$/i.test(key) ? 'ChatGPT' : aliases.get(key) ?? key
 }
-const known=new Set(profiles.map(p=>p.name))
+// Keep non-catalogued characters recognizable on the map and out of beast discoveries.
+const unlisted = ['姚江雪','勿忘']
+export const mortalNames = [...mortalRoster.map(p=>p.name), ...unlisted]
+const known=new Set([...profiles.map(p=>p.name), ...unlisted])
 const available=new Set(mortalRoster.map(p=>p.name))
 // Existing main cast only. Adding a biography alone must not create a storyline.
 const storyCast=new Set([
   '古月阴荒','月姬','林清雪','张心慈','素手医师','千问','ChatGPT','澹台烬瑶','灵月曦','夜幽',
-  '苏媚儿','勿忘','神斩','柳飞絮','曦瑶','姬皓月','姬清舞','姬灵均','凰','姚江雪',
+  '苏媚儿','神斩','柳飞絮','曦瑶','姬皓月','姬清舞','姬灵均','凰',
   '三月','裴清婉','洛幽','天玑子','薇薇','冷若曦','凝霜画','沈冰夷','天婵变','阿芙佳朵',
   '阴月魔妃','罗刹雪','玲涟','熵梦','苏清晏','赵曦月','诺敏·阿勒坦','托娅·阿勒坦',
   '叶勒婉珠','博萨月','郑淼安','慕容月','宇文瑶','赵玄砚','赵桃嫣','伽璃·药罗剌','阿芸·艾尼瓦尔',

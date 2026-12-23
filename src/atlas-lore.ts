@@ -1,9 +1,7 @@
 import type { LorebookEntry } from './sillytavern/importer'
 import type { ZhutianGameState } from './gameState'
 import type { Place } from './atlas'
-import { mortalRoster } from './codex.ts'
-
-const mortalNames = mortalRoster.map(p=>p.name)
+import { mortalNames } from './codex.ts'
 
 type Source = '在场' | '存档' | '人物志' | '区域关联' | '事件'
 export type Association = { place: Place; source: Source }
