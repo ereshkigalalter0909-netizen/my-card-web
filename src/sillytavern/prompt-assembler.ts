@@ -2,6 +2,7 @@ import { identityBookId } from '../identity'
 import { isRecord } from '../session'
 import type { ChatPreset, Lorebook, Role } from './importer'
 import { scanLorebooks, type ScanOptions } from './lorebook-engine'
+import { contextMeter, type ContextOptions } from './context-report'
 
 export type PromptMessage = { role: Role; content: string }
 interface MacroContext {
@@ -25,6 +26,7 @@ export interface AssembleOptions extends MacroContext, Pick<ScanOptions, 'maxDep
   variableGuide?: string
   budgetBookId?: string
   countTokens?: (message: PromptMessage) => number
+  monitor?: ContextOptions
 }
 
 export const defaultFormat = '请按顺序输出 <maintext>剧情正文</maintext>、<option>每行一个行动选项</option>、<sum>本层摘要</sum>、<vars>变量更新 JSON 对象</vars>。'
@@ -138,6 +140,7 @@ export function assemblePrompt(options: AssembleOptions) {
   const order = resolveOrder(settings, options.characterId)
   const prompts = new Map(rows(settings.prompts).map(p => [p.identifier, p]))
   const messages: PromptMessage[] = []
+  const meter = options.monitor && contextMeter(options.monitor)
   const atDepth: { message: PromptMessage; depth: number; order: number }[] = []
   const outlets = new Map<string, string[]>()
   const world = new Map<number, PromptMessage[]>()
@@ -151,6 +154,7 @@ export function assemblePrompt(options: AssembleOptions) {
     }
     const position = entry.position ?? 0
     const message = { role: role(entry.role), content: expand(entry.content!) }
+    meter?.world(message,match)
     if (match.bookId === options.budgetBookId && position !== 7) bundled.add(message)
     if (position === 4) {
       atDepth.push({ message, depth: entry.depth ?? 4, order: score })
@@ -196,6 +200,7 @@ export function assemblePrompt(options: AssembleOptions) {
       const content = expandPreset(raw).replace(/\{\{outlet::([^{}]+)\}\}/gi, (_, name: string) => outlets.get(name.trim())?.join('\n') ?? '')
       if (!content.trim()) continue
       const message = { role: role(item.role ?? prompt?.role), content }
+      if (meter && !meter.preset(message,id,String(prompt?.name || id),raw)) continue
       if (prompt?.injection_position === 1) {
         atDepth.push({ message, depth: Number(prompt.injection_depth ?? 4), order: Number(prompt.injection_order ?? 100) })
       } else messages.push(message)
@@ -218,6 +223,7 @@ export function assemblePrompt(options: AssembleOptions) {
 
   const memory = options.memory?.(historyBudget / 8)
   if (memory) messages.push({ role: 'system', content: memory })
+  const tailStart = messages.length
   // Append only after lore matching, macro expansion and history assembly.
   if (input) messages.push({ role: 'user', content: options.diceReceipt ? input + '\n\n' + options.diceReceipt : input })
   if (options.dicePrompt) messages.push({ role: 'system', content: options.dicePrompt })
@@ -229,12 +235,15 @@ export function assemblePrompt(options: AssembleOptions) {
   // Only history is expendable. If fixed content alone exceeds the estimate,
   // report it instead of silently deleting rule entries or blocking the request.
   let contextWarning = ''
+  const limit = Math.round(historyBudget / .8)
+  const reserve = Number(settings.openai_max_tokens ?? settings.max_tokens) || Math.floor(limit * .1)
+  const tail = new Set(messages.slice(tailStart))
+  let historyRemaining = historyIndex < 0 ? 0 : historyBudget
   if (options.budgetBookId && (bundled.size || memory)) {
-    const context = historyBudget / .8
-    const reserve = Number(settings.openai_max_tokens ?? settings.max_tokens) || Math.floor(context * .1)
     const historySet = new Set(history)
     const fixed = messages.reduce((n, m) => n + (historySet.has(m) ? 0 : countTokens(m)), 0)
-    const remaining = context - reserve - fixed
+    const remaining = limit - reserve - fixed
+    historyRemaining = Math.min(historyRemaining,remaining)
     if (remaining < 0) contextWarning = '按保守估算，固定提示词和回复预留已超过预设上下文。已保留世界书，接口可能拒绝请求。'
     const omitted = new Set<PromptMessage>()
     for (const m of history) {
@@ -246,5 +255,6 @@ export function assemblePrompt(options: AssembleOptions) {
   }
   const systemPrompt = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n')
   const promptChars = messages.reduce((n, message) => n + message.content.length, 0)
-  return { messages, matchedEntries, systemPrompt, historyBudget, historyTokens, contextWarning, promptChars }
+  const measured = meter?.finish(messages,history,options.history.length,limit,reserve,historyRemaining-historyTokens,tail)
+  return { messages, matchedEntries, systemPrompt, historyBudget, historyTokens, contextWarning, promptChars, ...measured }
 }

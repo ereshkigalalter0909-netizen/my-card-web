@@ -15,6 +15,8 @@ import { publishedWorld } from './published'
 import { memoryPrompt, summaryForNext } from './memory'
 import { characterPrompt } from './character-memory'
 import { scheduleBook, stageFor, type Selection } from './scheduler'
+import { selectSceneContext } from './context-policy'
+import { contextCost } from './context-report'
 
 export interface PromptLibrary {
   books: Lorebook[]
@@ -31,7 +33,7 @@ const previousWave = 'wave-1209-resurrection'
 export function upgradeWave(current: ChatPreset, previous: ChatPreset): ChatPreset {
   const settings = structuredClone(current.settings)
   for (const key of ['temperature','top_p','openai_max_context','openai_max_tokens',
-    'frequency_penalty','presence_penalty','function_calling','wave_output']) {
+    'frequency_penalty','presence_penalty','function_calling','wave_output','web_context_engine']) {
     if (Object.hasOwn(previous.settings,key)) settings[key] = previous.settings[key]
   }
   const old = new Map(resolveOrder(previous.settings).map(row => [row.identifier,row.enabled]))
@@ -182,7 +184,8 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     formatPrompt: roll ? '当前环境由网页独立判定，不要在变量中输出当前环境。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,
     variables: chat.variables.cardData ? { ...chat.variables.cardData, 难度: difficulty } : { ...state, ...stats, 难度: difficulty },
   }
-  return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings), wave }
+  return { options, roll, summary, presetName: preset.name, sampling: sampling(preset.settings), wave,
+    builtInPreset:preset.id === wavePresetId, split }
 }
 
 export function assembleChatPrompt(...args: Parameters<typeof optionsFor>) {
@@ -258,6 +261,17 @@ async function prepareOnce(chat: ChatSession, input: string, library: PromptLibr
   pre.patch = scenePatch(pre.patch)
   const dispatchFailed = !!dispatch && indices.some((index,i) => stageFor(matches[index].entry) &&
       pre.errors.some(error => error.startsWith(job.items[i].name + ' · ')))
+  const smart = !!(dispatch && chat.variables.cardData && !pre.errors.length &&
+    (options.preset.settings.web_context_engine ?? info.builtInPreset) === true)
+  const deferred = smart ? selectSceneContext(matches,{
+    bookId:cardBookId, data:chat.variables.cardData!, input, previous:options.history.at(-1)?.content ?? '',
+    mode:[info.roll?.fields.curMode,info.roll?.fields.curIntent].join(' '),
+  }) : []
+  for (const name of dispatch?.deferred ?? []) deferred.push({name,reason:'本轮未命中目录条件',tokens:0})
+  options.monitor = {smart,bookId:cardBookId,trimNoise:smart && info.builtInPreset,
+    selections:pre.breakdown ?? [],deferred,auxiliaryHistory:info.split ? (info.summary ? 8 : 2) : undefined}
+  // Matching still uses the original scan window. Only expand the history budget for narration.
+  if (smart) options.countTokens = contextCost
   const breakdown: Selection[] = [...(pre.breakdown ?? [])]
   for (const {bookId,entry,matchedKeywords,depth} of matches) {
     if (!entry.content?.trim() || (dispatch && bookId === cardBookId && stageFor(entry))) continue

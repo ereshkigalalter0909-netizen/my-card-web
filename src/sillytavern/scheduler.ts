@@ -65,6 +65,7 @@ export function scheduleBook(book: Lorebook, input: string, previous: string, re
     aliases:{...aliases}, rules:[],
   }
   const recent = previous + '\n' + input
+  const deferred: string[] = []
   const entries = book.entries.map(entry => {
     if (!active(entry)) return entry
     if (stageFor(entry)) return {...entry, content:'[前端调度]', preventRecursion:true}
@@ -78,7 +79,8 @@ export function scheduleBook(book: Lorebook, input: string, previous: string, re
     }
     const relevant = catalogRelevant(entry,input,recent,realm,system)
     if (relevant === undefined) return entry
+    if (!relevant) deferred.push(String(entry.comment))
     return {...entry, constant:relevant, disable:!relevant, excludeRecursion:true, preventRecursion:true}
   })
-  return {schedule,book:{...book,entries}}
+  return {schedule,book:{...book,entries},deferred}
 }

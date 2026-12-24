@@ -1,0 +1,54 @@
+.context-monitor {
+  color: #ebdec6;
+  --accent: #e8c688;
+  --quiet: #c1af98;
+  --hair: #d5be7738;
+  background: linear-gradient(128deg,#211a1aed,#111a1df5);
+  border: 1px solid var(--hair);
+  margin: 10px 0;
+  font: 13px/1.6 var(--sans);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  min-width: 0;
+  text-align: left;
+}
+.context-monitor > summary {
+  list-style: none; display: flex; align-items: center; gap: 6px; padding: 9px 11px;
+  cursor: pointer; color: var(--accent); font: 600 13px/1.5 var(--sans);
+}
+.context-monitor > summary::-webkit-details-marker { display: none }
+.context-monitor > summary span { margin-left: auto; font-size: 11px; color: var(--quiet); font-weight: 400 }
+.context-monitor[open] > summary svg:last-child { transform: rotate(180deg) }
+.context-monitor .context-body { padding: 0 clamp(9px, 2vw, 16px) 10px }
+.context-monitor .context-stats {
+  display: grid; grid-template-columns: repeat(3,1fr); text-align: center; padding: 10px 0;
+  border-block: 1px solid var(--hair); color: var(--quiet); font-size: 12px;
+}
+.context-stats span + span { border-left: 1px solid var(--hair) }
+.context-monitor .context-stats b { display: block; color: var(--accent); font: 600 clamp(14px,3.6vw,19px)/1.6 var(--serif) }
+.context-monitor .context-note, .context-monitor .context-rows small { display: block; color: var(--quiet); font: 12px/1.65 var(--sans); margin: 0 }
+.context-monitor .context-note { margin-top: 8px }
+.context-monitor .context-groups { margin-block: 9px }
+.context-monitor .context-body button {
+  background: none; color: inherit; min-height: 0; border: none; border-radius: 0;
+  font: inherit; padding: 4px 0; box-shadow: none; cursor: pointer; width: 100%; margin: 0; letter-spacing: normal;
+}
+.context-monitor .context-groups button { display: grid; grid-template-columns: 7.3em 1fr 4.5em; align-items: center; text-align: left; font-size: 12px }
+.context-monitor .context-groups button span:last-child { text-align: right }
+.context-monitor .context-body button:hover, .context-monitor .context-body button[aria-pressed=true] { color: var(--accent); background: #d5be7710 }
+.context-groups i { display: block; height: 4px; background: #cab48e21 }
+.context-groups i i { background: linear-gradient(90deg, #977548, #efd592); min-width: 1px }
+.context-monitor .context-switch { display: grid; grid-template-columns: 1fr 1fr; border-block: 1px solid var(--hair) }
+.context-monitor .context-switch button { padding: 7px 0 }
+.context-monitor .context-switch button[aria-pressed=true] { box-shadow: inset 0 -2px var(--accent) }
+.context-monitor .context-body .context-search {
+  display: flex; align-items: center; gap: 6px; margin: 10px 0 2px; color: var(--quiet); padding: 0 9px;
+  border: 1px solid var(--hair); background: #0002;
+}
+.context-monitor .context-search input[type=search] {
+  height: 34px; min-width: 0; width: 100%; margin: 0; background: none; border: 0; color: inherit; padding: 0; font: inherit;
+}
+.context-monitor .context-search input::placeholder { color: var(--quiet) }
+.context-rows { max-height: min(280px,36dvh); overflow: auto; scrollbar-width: thin; scrollbar-color: #927547 transparent }
+.context-rows [role=listitem] { display: flex; justify-content: space-between; gap: 8px; padding: 7px 2px; border-bottom: 1px solid var(--hair); overflow-wrap: anywhere }
+.context-rows b { color: var(--accent); font-weight: 500; white-space: nowrap }

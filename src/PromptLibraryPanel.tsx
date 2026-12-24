@@ -1,5 +1,6 @@
 import { booksForIdentity } from './identity'
-import { cardBookId } from './card/state'
+import { cardBookId, wavePresetId } from './card/state'
+import { ContextMonitor } from './ContextMonitor'
 import { ApiSettingsFields } from './ApiSettingsFields'
 import { readApiSettings, saveLocalApi, type ApiSettings } from './sillytavern/api-router'
 import { sampling, savePromptSettings } from './sillytavern/library'
@@ -77,6 +78,12 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
             update({ ...preset, settings: { ...settings, [key]: v, ...(alias in settings ? { [alias]: v } : {}) } })
           }} /></label>)}
     </div>
+    <section className="wave-settings">
+      <h3>世界运行引擎</h3>
+      <label><input type="checkbox" checked={(settings.web_context_engine ?? preset.id === wavePresetId) === true}
+        onChange={e=>update({...preset,settings:{...settings,web_context_engine:e.target.checked}})}/> 按场景精简上下文</label>
+      <small>内置世界书启用时，根据当前行动与在场人物选取规则，完整保留已加载的人物设定。分离模式下，次接口仅接收变量更新所需资料与近期剧情。</small>
+    </section>
     {wave && <section className="wave-settings">
       <h3>浪潮工具</h3>
       <label><input type="checkbox" checked={wave.reference}
@@ -255,14 +262,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply, re
     {preview && plan && <div className="preview">
       <strong>触发 {preview.matchedEntries.length} 条 · 提示词共 {preview.promptChars.toLocaleString()} 字符 · 历史预算估算 {preview.historyTokens} / {preview.historyBudget}</strong>
       <p>{preview.scriptInfo}</p>
-      {!!preview.breakdown.length && <details>
-        <summary>本轮条目明细 · {preview.breakdown.length} 项</summary>
-        <small>按字数从多到少排列，每千字符按约 800 Token 粗估，实际用量以模型为准。</small>
-        <ol>{preview.breakdown.map((row,i)=><li key={i}>
-          <strong>{row.name}</strong> · {row.reason}<br/>
-          <small>{row.chars.toLocaleString()} 字符 · 约 {Math.ceil(row.chars * .8).toLocaleString()} Token</small>
-        </li>)}</ol>
-      </details>}
+      <ContextMonitor report={preview.contextReport} expanded/>
       {preview.scriptErrors.map((e,i)=><p role="status" key={i}>{e}</p>)}
       {preview.contextWarning && <p role="status">{preview.contextWarning}</p>}
       {plan.warning && <p role="status">{plan.warning}</p>}

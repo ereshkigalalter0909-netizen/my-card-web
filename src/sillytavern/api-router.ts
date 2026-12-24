@@ -149,6 +149,7 @@ async function readReply(response: Response, signal: AbortSignal, streaming: boo
 
 export function createApiRouter(settings: ApiSettings, deps: {
   wave?: WaveOptions
+  auxiliary?: PromptMessage[]
   fetch?: typeof fetch; timeoutMs?: number; parser?: StreamTagParser
   sampling?: { temperature?: number; top_p?: number; max_tokens?: number; frequency_penalty?: number; presence_penalty?: number }
 } = {}) {
@@ -243,7 +244,7 @@ export function createApiRouter(settings: ApiSettings, deps: {
     const { result } = await call('story', messages, signal, onProgress)
     if (!settings.secondary?.enabled) return result
     // One auxiliary request keeps the summary and variable patch on the same turn.
-    const context = [...messages]
+    const context = [...(deps.auxiliary ?? messages)]
     const last = context.at(-1)
     if (last?.role === 'system' && last.content.startsWith('[当前变量状态]')) {
       context[context.length - 1] = { ...last, content: last.content.split('\n\n[输出格式]\n')[0] }

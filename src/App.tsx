@@ -1,4 +1,5 @@
 import { restoreScenes } from './environment'
+import { ContextMonitor } from './ContextMonitor'
 import { initializeScene, loadPromptLibrary } from './sillytavern/library'
 import { panelIntent } from './artwork'
 import { MemoryPanel } from './MemoryPanel'
@@ -504,7 +505,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
               {opening === 0 ? <p>「把灯移开。」<EntityReference id="btn-entity-qinghe" name="沈青禾" summary="天剑门外门弟子，炼气五层。" onOpen={() => showDetail(panelRows(state)[6][0])} />从石阶暗处走了出来，青衫尽湿。她低头看了一眼阵纹，掌中紧攥的<EntityReference id="btn-entity-ribbon" name="红色发绳" summary="沈青禾的旧信物，内侧有银线织成的「归」字。" onOpen={() => showDetail(['红尘杂物', '红色发绳', '沈青禾幼时所佩，内侧以银线织了一个「归」字。', '信物'])} />染着一点新鲜的血。你默运<EntityReference id="btn-entity-cultivation" name={world.art} summary="天剑外门的入门心法，能收束游散灵气。" onOpen={() => showDetail(panelRows(state)[0][0])} />，按住灯盏。</p> : <p>{second.parsed.maintext}</p>}
               <details className="reasoning"><summary id="toggle-reasoning"><Sparkles size={16} /> 天机推演 <span>骰点与变量</span><ChevronDown size={15} /></summary><p>天道骰 14 / 20 · 环境察觉达标。{world.clue}显现，{world.contact}进入在场人物，暂未消耗灵力。</p></details>
             </article></>}
-            {(stream?.replace ? turns.slice(0, -1) : turns).map(({ id, parsed, variablesAfter }, index) => {
+            {(stream?.replace ? turns.slice(0, -1) : turns).map(({ id, parsed, variablesAfter, contextReport }, index) => {
               const { before, dice, title, maintext } = parsed
               const rollNotice = missingRollNotice(parsed)
               const after = variablesAfter.stats
@@ -523,6 +524,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
                   {!dice && parsed.sum !== maintext && <p>本层总结 · {parsed.sum}</p>}
                   {parsed.promptInfo && <p>{parsed.promptInfo}</p>}
                 </details>
+                <ContextMonitor report={contextReport}/>
               </article>
             })}
             {stream && <article className="story-turn second-turn">

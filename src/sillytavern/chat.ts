@@ -23,6 +23,7 @@ type Decision = { title: string; action: number | null; dice: number; rollLabel?
 export type ParsedReply = Decision & Pick<ParsedTags, 'maintext' | 'options' | 'sum'> &
   Partial<Pick<ParsedTags, 'thinking' | 'varsRaw' | 'patch' | 'warnings'>>
 export type ChatMessage = {
+  contextReport?: import('./context-report').ContextReport
   memorySummary?: string
   memoryChanges?: MemoryChange[]
   id: number

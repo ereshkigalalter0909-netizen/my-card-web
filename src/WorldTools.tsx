@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ContextMonitor } from './ContextMonitor'
 import { FlaskConical, ImagePlus } from 'lucide-react'
 import { card, cardBookId, wavePresetId, wavePresetName } from './card/state'
 import { difficulties, type DifficultyLevel } from './session'
@@ -101,6 +102,7 @@ export function WorldPreview({ entries, row, select }: { entries: Row[]; row: Ro
     {error && <p role="alert">{error}</p>}
     {prompt && <>
       <p>{prompt.scriptInfo}</p>
+      <ContextMonitor report={prompt.contextReport}/>
       {prompt.scriptErrors.map((e,i)=><p className="we-warning" key={i}>{e}</p>)}
       <strong>触发 {prompt.matchedEntries.length} 条 · 当前条目{prompt.matchedEntries.some(m => m.entry.uid === row.uid) ? '已命中' : '未命中'} · 提示词共 {prompt.promptChars.toLocaleString()} 字符</strong>
       {prompt.contextWarning && <p className="we-warning">{prompt.contextWarning}</p>}
