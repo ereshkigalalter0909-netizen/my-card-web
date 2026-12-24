@@ -1,0 +1,875 @@
+// Built-in rules ported from 苍玄界 v62. Executed in the same isolated VM as
+// downstream relationship and event templates that consume the broadcasts.
+async function selectCharacters({getvar,getwi,getChatMessages}, config, record) {
+var safeGet = function(path, def) {
+    var v = getvar(path);
+    return (v !== undefined && v !== null && v !== '') ? v : def;
+};
+const safeGetWi = title => getwi(null,title)
+globalThis.__safeGetWi = safeGetWi
+var stripMeta62 = function(s) {
+    return String(s || '')
+        .replace(/<UpdateVariable>[\s\S]*?<\/UpdateVariable>/gi, '')
+        .replace(/<JSONPatch>[\s\S]*?<\/JSONPatch>/gi, '')
+        .replace(/<(?:think|thinking)>[\s\S]*?<\/(?:think|thinking)>/gi, '');
+};
+const getSafeRecentText = () => stripMeta62(getChatMessages('-2--1').map(m => m.message).join(' '))
+globalThis.__getSafeRecentText = getSafeRecentText
+const __isNewOutline = config.newOutline
+globalThis.__use_new_outline = __isNewOutline
+globalThis.__detectOutlineMode = async () => __isNewOutline
+
+const normalizeCharName = raw => {
+    const name = typeof raw === 'string' ? raw.trim() : ''
+    return Object.hasOwn(config.aliases,name) ? config.aliases[name] : name
+}
+const dead = new Set(Object.entries(safeGet('stat_data.剧情标记',{}))
+    .filter(([k,v]) => k.endsWith('_死亡') && (v === true || v === 'true'))
+    .map(([k]) => normalizeCharName(k.slice(0,-3))))
+const isCharDead = name => dead.has(normalizeCharName(name))
+// 全角色世界书标题(comment)精确映射表（错误映射已全部修正为灵界/实际精确标题）
+var CHAR_WI_MAP = {
+    '苏媚儿': '灵界-天剑山-苏媚儿',
+    '勿忘': '灵界-天剑山-勿忘',
+    '灵儿': '灵界-天剑山-勿忘',
+    '梵楚': '西漠-幽冥魔宗-梵楚',
+    '楚清寒': '东荒-合欢宗-楚清寒',
+    '神斩': '中州-天剑圣地-神斩',
+    '叶非凡': '灵界-天命神教-叶非凡/天命主角or反派',
+    '曦瑶': '中州-天命神教-曦瑶',
+    '夜千泷': '东荒-合欢宗-夜千泷',
+    '姬皓月': '中州-大雍-姬皓月',
+    '姬清舞': '中州-大雍-姬清舞',
+    '姬灵均': '中州-大雍-姬灵均',
+    '凰': '中州-墨家机关城-凰/人偶',
+    '玄阳真人李伯阳': '仙界-玉清道宫-玄阳真人',
+    '玄阳真人': '仙界-玉清道宫-玄阳真人',
+    '李伯阳': '仙界-玉清道宫-玄阳真人',
+    '李白狮': '灵界-玉清道宫-李白狮',
+    '李穆魁': '李穆魁',
+    '梦逍遥': '梦逍遥',
+    '洛璃': '灵界_神农谷',
+    '幽蘅': '幽蘅',
+    '三月': '北原-三月',
+    '阮清秋': '东荒-合欢宗-阮清秋',
+    '邵神韵': '北原/四海-北海龙墓-邵神韵',
+    '月姬': '南疆-万蛊噬龙窟-月姬',
+    '裴清婉': '北原-裴清婉',
+    '柳飞絮': '中州-天剑圣地-柳飞絮',
+    '涂山小九': '东荒-青丘国-涂山小九',
+    '涂山玉': '东荒-青丘国-涂山玉',
+    '涂山鸾': '东荒-青丘国-涂山鸾',
+    '林清雪': '南疆-药神谷-林清雪',
+    '敖凝霜': '四海-东海龙宫-敖凝霜',
+    '烛云': '南疆-南海龙宫-烛云',
+    '赵曦月': '西漠-万魔窟-赵曦月',
+    '渊煞魔王': '西漠-幽冥魔宗-渊煞魔王',
+    '萧衍': '中州-天剑圣地-萧衍',
+    '司空玄': '北原-万法楼-司空玄',
+    '柳白衣': '灵界-天剑山-柳白衣',
+    '苏青檀': '南疆-药神谷-苏青檀',
+    '洛幽': '北原-归墟魔渊-洛幽',
+    '司命玄': '中州-天命神教-司命玄',
+    '凌风': '中州-玉清道宫-凌风',
+    '洛溪月': '洛溪月',
+    '吞渊': '灵界-饕餮一脉-吞渊&酥娘',
+    '酥娘': '灵界-饕餮一脉-吞渊&酥娘',
+    '叱骨': '西漠-幽冥魔宗-叱骨',
+    '阴月魔妃': '西漠-幽冥魔宗-阴月魔妃',
+    '梵天': '西漠-幽冥魔宗-梵天',
+    '罗刹雪': '西漠-幽冥魔宗-罗刹雪',
+    '苏清晏': '西漠-万宝楼-苏清晏',
+    '玲涟': '西漠-幽冥魔宗-玲涟',
+    '万蛊之祖': '南疆-万毒神教-万蛊之祖',
+    '万骸老祖': '南疆-万毒神教-万骸老祖',
+    '夜烬': '南疆-万毒神教-夜烬',
+    '离恨': '南疆-万毒神教-离恨',
+    '夜幽': '南疆-万毒神教-夜幽',
+    '姚江雪': '灵界-玉清道宫-姚江雪',
+    '擎怒': '东荒-迦楼罗天-擎怒',
+    '羽洛': '灵界-迦楼罗天-羽洛',
+    '聆溪': '未知-秘境-聆溪',
+    '天玑子': '神锻天宫-天玑子',
+    '罗元': '北原-神锻天宫-罗元',
+    '邱雨霞': '东荒-合欢宗-邱雨霞',
+    '林微月': '灵界-玲珑绣阁-林微月',
+    '幽兰': '东荒-合欢宗-幽兰',
+    '云纤纤': '灵界-玲珑绣阁-云纤纤',
+    '杨婵': '杨婵',
+    '王腾': '北原-王家-王腾',
+    '绯烟': '东荒-绯家-绯烟',
+    '灵月曦': '南疆-生命之森-灵月曦',
+    '阮心柔': '东荒-合欢宗-阮心柔',
+    '莲心': '东荒-合欢宗-莲心',
+    '澹台烬瑶': '澹台烬瑶',
+    '幻花': '东荒-合欢宗-幻花',
+    '薇薇': '北原-薇薇',
+    '冷若曦': '北原-岭雪宗-冷若曦',
+    '璃月': '四海-东海龙宫-璃月',
+    '天婵变': '天蝉变',
+    '天蝶': '天蝶',
+    '熵梦': '西漠-幽冥魔宗-熵梦',
+    '银华': '东荒-合欢宗-银华',
+    '阿芙佳朵': '北原-王庭雪帐-阿芙佳朵',
+    '姬媚': '东荒-合欢宗-姬媚',
+    '凝霜画': '北原-岭雪宗-凝霜画',
+    '沈冰夷': '北原-岭雪宗-沈冰夷',
+    '殷姤': '九幽，殷姤',
+    '梦涵': '灵界-天剑山-梦涵',
+    '顾清霜': '中州-天剑圣地-顾清霜',
+    '龙公': '龙公',
+    '殷凫': '殷凫',
+    '夔牛': '夔牛',
+    '犼': '犼',
+    '阴罗宗太上长老': '阴罗宗太上长老',
+    '三相星影': '明皓仙子、毓秀仙子、丰雅仙子、三相星影',
+    '明皓仙子': '明皓仙子、毓秀仙子、丰雅仙子、三相星影',
+    '毓秀仙子': '明皓仙子、毓秀仙子、丰雅仙子、三相星影',
+    '丰雅仙子': '明皓仙子、毓秀仙子、丰雅仙子、三相星影',
+    '星宿仙尊': '星宿仙尊',
+    '涵妭': '九幽，涵妭',
+    '四大仙僵': '阴罗宗、四大仙僵、将臣、赢勾、旱魃、后卿',
+    '将臣': '阴罗宗、四大仙僵、将臣、赢勾、旱魃、后卿',
+    '赢勾': '阴罗宗、四大仙僵、将臣、赢勾、旱魃、后卿',
+    '旱魃': '阴罗宗、四大仙僵、将臣、赢勾、旱魃、后卿',
+    '后卿': '阴罗宗、四大仙僵、将臣、赢勾、旱魃、后卿',
+    '降尘': '九幽，降尘',
+    '逅卿': '九幽，逅卿',
+    '月咏': '东瀛-常夜幕府-月咏',
+    '浅间咲': '东瀛-伊势大社-浅间咲',
+    '胡天语': '胡天语',
+    '吴子胥': '吴子胥',
+    '古月阴荒': '南疆-古月阴荒',
+    '张心慈': '南疆-张心慈',
+    '张夜麟': '南疆-张夜麟、张百辟',
+    '张百辟': '南疆-张夜麟、张百辟',
+    '素手医师': '南疆-素手医师',
+    '永恺': '冥界-永恺',
+    '诺敏·阿勒坦': '西漠-诺敏·阿勒坦',
+    '托娅·阿勒坦': '西漠-托娅·阿勒坦',
+    '叶勒婉珠': '西漠-叶勒婉珠',
+    '博萨月': '西漠-博萨月',
+    '郑淼安': '西漠-郑淼安',
+    '慕容月': '西漠-慕容月',
+    '宇文瑶': '西漠-宇文瑶',
+    '赵玄砚': '西漠-赵玄砚',
+    '赵桃嫣': '西漠-赵桃嫣',
+    '伽璃·药罗剌': '西漠-伽璃·药罗剌',
+    '阿芸·艾尼瓦尔': '西漠-阿芸·艾尼瓦尔',
+    '莱丽塔妮·阿跌': '西漠-莱丽塔妮·阿跌',
+    '赫烈勒图': '西漠-赫烈勒图',
+    '卫阚骁': '东荒-卫阚骁',
+    '苍钺': '灵界-穷奇一脉-苍钺',
+    '温雨烟': '东荒-温雨烟',
+    '温白皎': '东荒-温白皎',
+    '白令仪': '东荒-白令仪',
+    '叶白魁': '灵界-人物-叶白魁',
+    '陆燕池': '灵界-人物-陆燕池',
+    '赵灵泽': '灵界-人物-赵灵泽',
+    '赵冥': '灵界-人物-赵冥',
+    '惛飏圣祖': '惛飏圣祖',
+    '轩辕梦凰': '轩辕梦凰',
+    '袁天罡': '袁天罡',
+    '芸生': '灵界-人物-芸生',
+    // 万妖盟与灵界新宗门补全
+    '烛九歌': '灵界-烛九歌',
+    '烛寂渊': '灵界-颛顼大陆-空幽烛龙',
+    '烛玄夜': '灵界-颛顼大陆-空幽烛龙',
+    '玄汐': '灵界-冥海玄龟-玄汐',
+    '玄沧老祖': '灵界_冥海玄龟',
+    '玄溟': '灵界_冥海玄龟',
+    '噬苍': '灵界_凶兽饕餮',
+    '饕煞': '灵界_凶兽饕餮',
+    '啮骨': '灵界-饕餮一脉-四部众与血膳司',
+    '馋影': '灵界-饕餮一脉-四部众与血膳司',
+    '饕雪': '灵界-饕餮一脉-四部众与血膳司',
+    '姜雪柔': '灵界-饕餮一脉-四部众与血膳司',
+    '饕横': '灵界-饕餮一脉-四部众与血膳司',
+    '夜翎': '灵界-穷奇一脉-夜翎',
+    '厉桀': '灵界-穷奇一脉-厉桀与墨枭',
+    '墨枭': '灵界-穷奇一脉-厉桀与墨枭',
+    '陆云飞': '灵界-青鸾族',
+    '陆飞鸿': '灵界-青鸾族',
+    '李慧珠': '灵界-南皋-五光天工城',
+    '雷荒': '灵界_南皋_紫霄雷城',
+    '雷狱': '灵界_南皋_紫霄雷城',
+    '雷万鹤': '灵界_南皋_紫霄雷城',
+    '鲲无极': '灵界_南皋_天鹏圣城',
+    '叶擎天': '灵界_南皋_天鹏圣城',
+    '赵炎陵': '灵界_南皋_焚天凰城',
+    '赵焚天': '灵界_南皋_焚天凰城',
+    '虞拂衣': '灵界_扶摇仙宗',
+    '谢折风': '灵界_扶摇仙宗',
+    '风万里': '灵界_扶摇仙宗',
+    '齐紫宁': '灵界_紫霄仙府',
+    '齐道衡': '灵界_紫霄仙府',
+    '姜无咎': '灵界_紫霄仙府',
+    '霍惊雷': '灵界_紫霄仙府',
+    '张霄云': '灵界_玉清道宫',
+    // 魔界双圣城核心人物
+    '绯晏圣祖': '魔界-人物-绯晏圣祖',
+    '萨洛美': '魔界-人物-绯晏圣祖',
+    '斯瑞格斯': '魔界-陨星圣祖',
+    '陨星圣祖': '魔界-陨星圣祖',
+    '烬夜圣祖': '魔界-人物-烬夜圣祖',
+    '巴尔': '魔界-人物-烬夜圣祖',
+    'ChatGPT': 'ChatGPT',
+    '幽怜': '魔界-夜碛城-幽怜',
+    // 灵界皞荼大陆 · 赤霄山天师府与栖桃村赵琰
+    '张玄宸': '灵界-天师府-张玄宸',
+    '张九真': '灵界-天师府-三杰',
+    '张鬼敕': '灵界-天师府-三杰',
+    '张昭钺': '灵界-天师府-三杰',
+    '张绾灵': '灵界-天师府-张绾灵',
+    '张天衢': '灵界-皞荼大陆-天师府',
+    '张鸣霆': '灵界-皞荼大陆-天师府',
+    '张镇岳': '灵界-皞荼大陆-天师府',
+    '张赤阳': '灵界-皞荼大陆-天师府',
+    '赵琰': '灵界-皞荼大陆-赵琰',
+    // 灵界皦辟大陆 · 遗迹角色与玄蛇鬼沼双姝
+    '商瑶瑟': '灵界-皦辟大陆-商瑶瑟',
+    '秦红绡': '灵界-皦辟大陆-秦红绡',
+    '申屠狰': '灵界-皦辟大陆-申屠狰',
+    '桑络': '灵界-皦辟大陆-桑络',
+    '墨绯璃': '灵界-皦辟大陆-墨绯璃',
+    '墨素璃': '灵界-皦辟大陆-墨素璃',
+    // 灵界颛顼大陆 · 永霜死廷与巫王、四霜将
+    '燕北冥': '灵界-永霜死廷-燕北冥',
+    '玄晦': '灵界-永霜死廷-四霜将',
+    '陆沉霜': '灵界-永霜死廷-四霜将',
+    '白挽月': '灵界-永霜死廷-四霜将',
+    '刑骨': '灵界-永霜死廷-四霜将',
+    // 灵界钧天溟海 · 沧渊鲛国九位核心角色与七城配角
+    '沧瑶光': '灵界-沧渊鲛国-沧瑶光',
+    '沧清漪': '灵界-沧渊鲛国-沧清漪',
+    '素锦娘': '灵界-沧渊鲛国-素锦娘',
+    '泠晚晴': '灵界-沧渊鲛国-泠晚晴',
+    '湛疏影': '灵界-沧渊鲛国-湛疏影',
+    '岑晚歌': '灵界-沧渊鲛国-岑晚歌',
+    '海无涯': '灵界-沧渊鲛国-海无涯',
+    '亢玄戈': '灵界-沧渊鲛国-亢玄戈',
+    '亢惊澜': '灵界-沧渊鲛国-亢惊澜',
+    '溟华老祖': '灵界-钧天溟海-沧渊鲛国',
+    '澜戟': '灵界_钧天溟海_潮汐皇城',
+    '赤溟': '灵界_钧天溟海_怒涛蛟渊城',
+    '贝千机': '灵界_钧天溟海_天绡织梦城',
+    '泠澄心': '灵界_钧天溟海_泣珠丹华城',
+    '铁鳞': '灵界_钧天溟海_千帆蜃市城',
+    '岑清商': '灵界_钧天溟海_幻音歌魅城',
+    '屠沧': '灵界_钧天溟海_镇渊寒溟城',
+    // 仙界 · 羿灼华、颜天婵与羿幽华
+    '羿灼华': '仙界-朱明仙域-羿灼华',
+    '颜天婵': '仙界-灵缘斋-颜天婵',
+    '静澜仙尊': '仙界-灵威仙域-灵缘斋',
+    '晏素心': '仙界-灵威仙域-灵缘斋',
+    '云岫真人': '仙界-灵威仙域-灵缘斋',
+    '季映真': '仙界-灵威仙域-灵缘斋',
+    '梅霜华': '仙界-灵威仙域-灵缘斋',
+    '羿幽华': '仙界-玄方仙域-羿幽华'
+};
+
+// 开启【{{USER}}-新剧情大纲】时生效的双版本覆盖表
+var NEW_CHAR_OVERRIDE = {
+    '梦涵': '灵界-天剑山-新梦涵',
+    '勿忘': '灵界-天剑山-新勿忘',
+    '灵儿': '灵界-天剑山-新勿忘',
+    '顾清霜': '中州-天剑圣地-新顾清霜',
+    '邵神韵': '北原/四海-北海龙墓-新邵神韵',
+    '苏青檀': '南疆-药神谷-新苏青檀',
+    '姚江雪': '中州-玉清道宫-新姚江雪',
+    '柳飞絮': '中州-天剑圣地-新柳飞絮',
+    '云纤纤': '灵界-玲珑绣阁-新云纤纤',
+    '林微月': '灵界-玲珑绣阁-新林微月',
+    '涂山鸾': '东荒-青丘国-新涂山鸾',
+    '司命玄': '中州-天命神教-新司命玄',
+    '月姬': '南疆-万蛊噬龙窟-新月姬',
+    '罗元': '北原-神锻天宫-新罗元',
+    '苍钺': '灵界-穷奇一脉-苍钺',
+    '夜翎': '灵界-穷奇一脉-夜翎',
+    '厉桀': '灵界-穷奇一脉-厉桀与墨枭',
+    '墨枭': '灵界-穷奇一脉-厉桀与墨枭'
+};
+
+let reason = '在场人物'
+const reasons = new Map()
+var priorityChars = new Set();       // 高优必载（在场/区域/对话点名，绝不裁剪）
+var ambientChars = new Set();        // 环境关联预载（受省Token上限约束）
+var explicitPresentSet = new Set();  // 在场人物与区域人物白名单
+
+var addPriority = function(raw, isExplicit) {
+    var n = normalizeCharName(raw);
+    if (n && !isCharDead(n)) {
+        if (!reasons.has(n)) reasons.set(n,reason)
+        priorityChars.add(n);
+        if (isExplicit) explicitPresentSet.add(n);
+    }
+};
+var addAmbient = function(raw) {
+    var n = normalizeCharName(raw);
+    if (n && !isCharDead(n) && !priorityChars.has(n)) ambientChars.add(n);
+};
+
+// 1. 重置全局广播容器
+globalThis.__loaded_specs = new Set();
+globalThis.__linked_locations = new Set();
+
+// 2. 收集在场人物与区域人物（最高优先级）
+function parseCharSource(source) {
+    const list = Array.isArray(source) ? source : typeof source === 'string' ? [source] : Object.keys(source || {})
+    for (const person of list) addPriority(typeof person === 'string' ? person : person?.姓名, true)
+}
+parseCharSource(safeGet('stat_data.在场人物', {}))
+reason = '区域人物'
+parseCharSource(safeGet('stat_data.世界定位.区域人物', []))
+// 3. 扫描最近 2 条消息 + 当前任务
+var recentText = getSafeRecentText();
+var tasksStr = taskContext(safeGet('stat_data.MudShooter的小卖部', {}));
+// 剧情总结仅供回顾，不据此加载人物。
+var scanCorpus = recentText + ' ' + tasksStr;
+
+var ALL_KNOWN_CHARS = [
+    { name: '梦涵', keys: __isNewOutline ? ['梦涵', '无霜剑仙', '勿忘剑'] : ['梦涵', '阿涴', '无霜剑仙', '勿忘剑'] },
+    { name: '勿忘', keys: ['勿忘', '灵儿'] },
+    { name: '苏媚儿', keys: ['苏媚儿', '媚儿', '情蛊'] },
+    { name: '柳飞絮', keys: ['柳飞絮', '皓月首席'] },
+    { name: '林微月', keys: ['林微月', '玲珑圣女'] },
+    { name: '云纤纤', keys: ['云纤纤', '云阁主'] },
+    { name: '林清雪', keys: ['林清雪', '先天魂衰'] },
+    { name: '苏青檀', keys: ['苏青檀', '青檀仙子'] },
+    { name: '涂山小九', keys: ['涂山小九', '小九'] },
+    { name: '涂山玉', keys: ['涂山玉'] },
+    { name: '叶白魁', keys: ['叶白魁', '星陨青冥剑', '天鹏圣女'] },
+    { name: '陆燕池', keys: ['陆燕池', '青鸾圣女'] },
+    { name: '赵灵泽', keys: ['赵灵泽', '火凰圣女'] },
+    { name: '赵冥', keys: ['赵冥', '火凰圣子', '焚天烬灭枪'] },
+    { name: '惛飏圣祖', keys: ['惛飏圣祖', '惛飏'] },
+    { name: '轩辕梦凰', keys: ['轩辕梦凰', '小凤凰'] },
+    { name: '袁天罡', keys: ['袁天罡', '天魁星'] },
+    { name: '芸生', keys: ['芸生', '紫霄浮尘'] },
+    { name: '烛九歌', keys: ['烛九歌', '烛寂渊', '烛玄夜', '空幽烛龙'] },
+    { name: '玄汐', keys: ['玄汐', '玄沧老祖', '玄溟', '冥海玄龟'] },
+    { name: '吞渊', keys: ['吞渊', '酥娘', '饕媚'] },
+    { name: '噬苍', keys: ['噬苍', '饕煞', '饕餮'] },
+    { name: '啮骨', keys: ['啮骨'] },
+    { name: '馋影', keys: ['馋影'] },
+    { name: '饕雪', keys: ['饕雪', '姜雪柔'] },
+    { name: '饕横', keys: ['饕横'] },
+    { name: '陆云飞', keys: ['陆云飞', '陆飞鸿'] },
+    { name: '李慧珠', keys: ['李慧珠'] },
+    { name: '雷荒', keys: ['雷荒', '雷狱', '雷万鹤'] },
+    { name: '鲲无极', keys: ['鲲无极', '叶擎天'] },
+    { name: '赵炎陵', keys: ['赵炎陵', '赵焚天'] },
+    { name: '虞拂衣', keys: ['虞拂衣', '谢折风', '风万里'] },
+    { name: '齐紫宁', keys: ['齐紫宁', '齐道衡', '姜无咎', '霍惊雷'] },
+    { name: '绯晏圣祖', keys: ['绯晏圣祖', '萨洛美', '血棘圣矛'] },
+    { name: '斯瑞格斯', keys: ['斯瑞格斯', '陨星圣祖', '蚀星魔眼巨剑'] },
+    { name: '烬夜圣祖', keys: ['烬夜圣祖', '巴尔', '猩红魇月镰'] },
+    { name: '涂山鸾', keys: ['涂山鸾'] },
+    { name: '曦瑶', keys: ['曦瑶', '星谕'] },
+    { name: '赵曦月', keys: ['赵曦月', '昭阳公主'] },
+    { name: '邵神韵', keys: ['邵神韵', '妖尊琉璃', '纯血龙祖'] },
+    { name: '顾清霜', keys: ['顾清霜', '清霜', '天剑圣主'] },
+    { name: '萧衍', keys: ['萧衍'] },
+    { name: '柳白衣', keys: ['柳白衣'] },
+    { name: '玄阳真人李伯阳', keys: ['玄阳真人', '李伯阳', '玄阳', '老君山掌教'] },
+    { name: '李白狮', keys: ['李白狮'] },
+    { name: '张霄云', keys: ['张霄云'] },
+    { name: '李穆魁', keys: ['李穆魁', '井中月', '剑开天门', '两袖青龙'] },
+    { name: '梦逍遥', keys: ['梦逍遥', '酒神咒', '逍遥神剑', '仙风云体术'] },
+    { name: '洛璃', keys: ['洛璃'] },
+    { name: '幽蘅', keys: ['幽蘅', '红玉棺', '红玉棺椁'] },
+    { name: '凌风', keys: ['凌风'] },
+    { name: '绯烟', keys: ['绯烟'] },
+    { name: '浅间咲', keys: ['浅间咲'] },
+    { name: '月咏', keys: ['月咏', '女天皇'] },
+    { name: '姚江雪', keys: ['姚江雪', '江雪'] },
+    { name: '沈冰夷', keys: ['沈冰夷', '冰夷'] },
+    { name: '凝霜画', keys: ['凝霜画'] },
+    { name: '冷若曦', keys: ['冷若曦'] },
+    { name: '裴清婉', keys: ['裴清婉', '清婉', '素华'] },
+    { name: '罗刹雪', keys: ['罗刹雪', '血屠卫'] },
+    { name: '楚清寒', keys: ['楚清寒'] },
+    { name: '阮清秋', keys: ['阮清秋'] },
+    { name: '邱雨霞', keys: ['邱雨霞'] },
+    { name: '幽兰', keys: ['幽兰'] },
+    { name: '阮心柔', keys: ['阮心柔'] },
+    { name: '莲心', keys: ['莲心'] },
+    { name: '姬媚', keys: ['姬媚'] },
+    { name: '幻花', keys: ['幻花'] },
+    { name: '银华', keys: ['银华'] },
+    { name: '夜千泷', keys: ['夜千泷'] },
+    { name: '姬皓月', keys: ['姬皓月', '昭武女帝'] },
+    { name: '姬清舞', keys: ['姬清舞'] },
+    { name: '姬灵均', keys: ['姬灵均'] },
+    { name: '月姬', keys: ['月姬', '万蛊噬龙窟'] },
+    { name: '永恺', keys: ['永恺', '洁白玉佩', '守护灵', '逆天之法'] },
+    { name: '敖凝霜', keys: ['敖凝霜', '东海龙皇'] },
+    { name: '璃月', keys: ['璃月'] },
+    { name: '烛云', keys: ['烛云'] },
+    { name: '洛溪月', keys: ['洛溪月'] },
+    { name: '天玑子', keys: ['天玑子', '小天玑'] },
+    { name: '殷凫', keys: ['殷凫'] },
+    { name: '殷姤', keys: ['殷姤'] },
+    { name: '降尘', keys: ['降尘'] },
+    { name: '涵妭', keys: ['涵妭'] },
+    { name: '逅卿', keys: ['逅卿'] },
+    { name: '夔牛', keys: ['夔牛'] },
+    { name: '犼', keys: ['犼', '望天吼'] },
+    { name: '阿芙佳朵', keys: ['阿芙佳朵'] },
+    { name: '薇薇', keys: ['薇薇'] },
+    { name: '三月', keys: ['三月'] },
+    { name: '灵月曦', keys: ['灵月曦', '精灵女王'] },
+    { name: '熵梦', keys: ['熵梦'] },
+    { name: '玲涟', keys: ['玲涟'] },
+    { name: '苏清晏', keys: ['苏清晏'] },
+    { name: '杨婵', keys: ['杨婵', '断魔雄剑'] },
+    { name: '古月阴荒', keys: ['古月阴荒', '大爱仙尊', '炼天魔尊'] },
+    { name: '胡天语', keys: ['胡天语'] },
+    { name: '吴子胥', keys: ['吴子胥'] },
+    { name: '张心慈', keys: ['张心慈'] },
+    { name: '张夜麟', keys: ['张夜麟', '夜麒麟'] },
+    { name: '张百辟', keys: ['张百辟'] },
+    { name: '素手医师', keys: ['素手医师'] },
+    { name: '澹台烬瑶', keys: ['澹台烬瑶'] },
+    { name: '天婵变', keys: ['天婵变', '天蝉变', '天蚕变'] },
+    { name: '天蝶', keys: ['天蝶'] },
+    { name: '星宿仙尊', keys: ['星宿仙尊'] },
+    { name: '三相星影', keys: ['三相星影', '明皓', '毓秀', '丰雅'] },
+    { name: '龙公', keys: ['龙公'] },
+    { name: '叶非凡', keys: ['叶非凡', '天命录'] },
+    { name: '罗元', keys: ['罗元'] },
+    { name: '梵楚', keys: ['梵楚'] },
+    { name: '渊煞魔王', keys: ['渊煞魔王', '渊煞'] },
+    { name: '叱骨', keys: ['叱骨', '战伐长老'] },
+    { name: '阴月魔妃', keys: ['阴月魔妃', '毒妃'] },
+    { name: '司命玄', keys: ['司命玄'] },
+    { name: '王腾', keys: ['王腾'] },
+    { name: '神斩', keys: ['神斩'] },
+    { name: '司空玄', keys: ['司空玄', '万法楼主'] },
+    { name: '洛幽', keys: ['洛幽', '幽冥女帝'] },
+    { name: '聆溪', keys: ['聆溪'] },
+    { name: '擎怒', keys: ['擎怒', '金圣子'] },
+    { name: '羽洛', keys: ['羽洛', '绝影圣女'] },
+    { name: '万蛊之祖', keys: ['万蛊之祖'] },
+    { name: '万骸老祖', keys: ['万骸老祖'] },
+    { name: '夜烬', keys: ['夜烬'] },
+    { name: '离恨', keys: ['离恨'] },
+    { name: '夜幽', keys: ['夜幽'] },
+    { name: '阴罗宗太上长老', keys: ['阴罗宗太上长老'] },
+    { name: '四大仙僵', keys: ['四大仙僵', '将臣', '赢勾', '旱魃', '后卿'] },
+    { name: '卫阚骁', keys: ['卫阚骁', '白虎武仙', '北方虎族'] },
+    { name: '苍钺', keys: ['苍钺', '穷奇'] },
+    { name: '夜翎', keys: ['夜翎'] },
+    { name: '厉桀', keys: ['厉桀'] },
+    { name: '墨枭', keys: ['墨枭'] },
+    { name: '温雨烟', keys: ['温雨烟', '南方虎族', '温家'] },
+    { name: '温白皎', keys: ['温白皎'] },
+    { name: '白令仪', keys: ['白令仪'] },
+    { name: '诺敏·阿勒坦', keys: ['诺敏', '可敦', '西漠的苍狼'] },
+    { name: '托娅·阿勒坦', keys: ['托娅', '西漠的白鹿'] },
+    { name: '博萨月', keys: ['博萨月', '大伊都干'] },
+    { name: '叶勒婉珠', keys: ['叶勒婉珠', '婉珠', '赫烈皇后'] },
+    { name: '郑淼安', keys: ['郑淼安', '镇西将军', '第五部'] },
+    { name: '慕容月', keys: ['慕容月', '东明女帝'] },
+    { name: '宇文瑶', keys: ['宇文瑶'] },
+    { name: '赵玄砚', keys: ['赵玄砚', '大明皇后'] },
+    { name: '赵桃嫣', keys: ['赵桃嫣', '桃嫣', '西漠双娇'] },
+    { name: '伽璃·药罗剌', keys: ['伽璃', '药罗剌'] },
+    { name: '阿芸·艾尼瓦尔', keys: ['阿芸', '逐月舞阁', '西漠双娇'] },
+    { name: '莱丽塔妮·阿跌', keys: ['莱丽塔妮', '阿跌氏'] },
+    { name: '幽怜', keys: ['幽怜', '怜花君', '涵虚茶寮'] },
+    { name: 'ChatGPT', keys: ['ChatGPT', '白龙娘', '傻白龙'] },
+    { name: '赫烈勒图', keys: ['赫烈勒图', '勒图', '赫烈皇帝'] },
+    { name: '张玄宸', keys: ['张玄宸', '玄宸天师', '赤霄掌教'] },
+    { name: '张九真', keys: ['张九真', '天师府三杰'] },
+    { name: '张鬼敕', keys: ['张鬼敕', '司鬼堂'] },
+    { name: '张昭钺', keys: ['张昭钺'] },
+    { name: '张绾灵', keys: ['张绾灵'] },
+    { name: '张天衢', keys: ['张天衢'] },
+    { name: '张鸣霆', keys: ['张鸣霆'] },
+    { name: '张镇岳', keys: ['张镇岳'] },
+    { name: '张赤阳', keys: ['张赤阳'] },
+    { name: '赵琰', keys: ['赵琰', '栖桃村', '雾隐桃源', '守梦暖灯', '守梦引魂灯', '紫莲桃木佩', '裂纹紫晶花钿'] },
+    { name: '商瑶瑟', keys: ['商瑶瑟', '羽霓仙子', '抚莲琴主', '紫莲瑶瑟琴', '玄羽遗天境', '韶音神坛'] },
+    { name: '秦红绡', keys: ['秦红绡', '红绡夫人', '倾阙舞主', '醉红尘古阙', '红绡幻宫', '倾阙舞坛'] },
+    { name: '申屠狰', keys: ['申屠狰', '铁枷凶将', '噬臂狂戟', '锁兵古陵', '铁枷镇狱台'] },
+    { name: '桑络', keys: ['桑络', '千丝鬼偶娘', '牵线司命', '千丝偶冢', '百灵缝魂殿'] },
+    { name: '墨绯璃', keys: ['墨绯璃', '绯月蛇主', '玄鳞女皇', '绯月蛇神殿', '玄蛇鬼沼'] },
+    { name: '墨素璃', keys: ['墨素璃', '素鳞神女', '白蛇圣女', '玉瞳蛇姬', '金瞳玉缚'] },
+    { name: '燕北冥', keys: ['燕北冥', '永霜巫王', '凛冬之主', '寒骸大帝', '哀霜断魂剑', '统御霜冠', '永霜王座'] },
+    { name: '玄晦', keys: ['玄晦', '霜相大巫妖', '寒骨祭坛', '命匣冰窟'] },
+    { name: '陆沉霜', keys: ['陆沉霜', '霜陨死骑'] },
+    { name: '白挽月', keys: ['白挽月', '寒魄女妖'] },
+    { name: '刑骨', keys: ['刑骨', '霜骸龙将'] },
+    { name: '沧瑶光', keys: ['沧瑶光', '瑶光鲛皇', '沧渊女皇', '定海沧溟珠'] },
+    { name: '沧清漪', keys: ['沧清漪', '清漪殿下', '踏月皇女'] },
+    { name: '素锦娘', keys: ['素锦娘', '织梦城主', '锦娘宗师'] },
+    { name: '泠晚晴', keys: ['泠晚晴', '晚晴丹女', '碧潭珠女'] },
+    { name: '湛疏影', keys: ['湛疏影', '幽渊大祭司', '寒溟雪鲛'] },
+    { name: '岑晚歌', keys: ['岑晚歌', '晚歌圣女', '紫扇魅音', '紫澜摄魂扇'] },
+    { name: '海无涯', keys: ['海无涯', '海大掌柜', '执秤蛟主', '定海衡天秤'] },
+    { name: '亢玄戈', keys: ['亢玄戈', '霸海蛟王', '玄戈王', '太渊斩浪戟'] },
+    { name: '亢惊澜', keys: ['亢惊澜', '少蛟王', '雷角少帅', '惊澜盘龙戟'] },
+    { name: '溟华老祖', keys: ['溟华老祖'] },
+    { name: '澜戟', keys: ['澜戟'] },
+    { name: '赤溟', keys: ['赤溟'] },
+    { name: '贝千机', keys: ['贝千机'] },
+    { name: '泠澄心', keys: ['泠澄心'] },
+    { name: '铁鳞', keys: ['铁鳞'] },
+    { name: '岑清商', keys: ['岑清商'] },
+    { name: '屠沧', keys: ['屠沧'] },
+    { name: '羿灼华', keys: ['羿灼华', '落日神女', '彤弓尊神', '朱明曜君', '衔日神殿', '落日彤弓舟', '第八残阳', '踏霞', '驺吾'] },
+    { name: '颜天婵', keys: ['颜天婵', '天婵仙子', '天婵少主', '霜华天婵剑', '寒玉冰心殿'] },
+    { name: '静澜仙尊', keys: ['静澜仙尊'] },
+    { name: '晏素心', keys: ['晏素心'] },
+    { name: '云岫真人', keys: ['云岫真人'] },
+    { name: '季映真', keys: ['季映真'] },
+    { name: '梅霜华', keys: ['梅霜华'] },
+    { name: '羿幽华', keys: ['羿幽华', '太阴冥主', '幽月神女', '寂墟女主', '幽月冥墟', '冥月枪槛', '太阴青铜魂笼'] }
+];
+for (const {name,keys} of ALL_KNOWN_CHARS) {
+    if (keys.some(k => scanCorpus.includes(k))) {
+        reason = keys.some(k => recentText.includes(k)) ? '近期提及' : '当前任务'
+        addPriority(name,false)
+    }
+}
+reason = '特定称谓'
+// 单独过滤地名中的“梵天”与鸟类名词中的“凰”
+var cleanCorpusForFantian = scanCorpus.replace(/鎏沙梵天城?|梵天大殿|梵天驿站|梵天战团/g, '');
+if (cleanCorpusForFantian.indexOf('梵天') > -1) {
+    addPriority('梵天', false);
+}
+var cleanCorpusForHuang = scanCorpus.replace(/凤凰|火凰|冰凰|梦凰|焚天凰|凰羽|神凰|金凰|暗凤|九凤/g, '');
+if (/(?:零号机|机关城|人偶|神陨之坑).{0,20}凰|凰.{0,20}(?:零号机|机关城|人偶)/.test(cleanCorpusForHuang)) {
+    addPriority('凰', false);
+}
+
+// 4. 功法与系统关联角色
+reason = '系统关联'
+var mainGongFa = String(safeGet('stat_data.用户面板.功法.主修功法.名称', '')) + String(safeGet('stat_data.用户面板.功法.主修功法.境界', ''));
+if (mainGongFa.indexOf('九幽玄天神功') > -1 && (mainGongFa.indexOf('八') > -1 || mainGongFa.indexOf('九') > -1 || mainGongFa.indexOf('圆满') > -1)) {
+    ['降尘', '殷姤', '涵妭', '逅卿'].forEach(addAmbient);
+}
+var curSysName = String(safeGet('stat_data.MudShooter的小卖部.系统名称', ''));
+if (curSysName.indexOf('万古养尸') > -1 || curSysName.indexOf('天命养尸') > -1) {
+    addPriority('幽蘅', true);
+}
+
+// 5. 精细化区域绑定（含凡界东荒合欢宗、三界玉清道宫 & 三界天剑宗分流）
+var currentWorldRealm = String(safeGet('stat_data.世界定位.当前界域', '凡界'));
+var currentZone = String(safeGet('stat_data.世界定位.当前大域', ''));
+var currentRegion = String(safeGet('stat_data.世界定位.当前区域', ''));
+var currentScene = String(safeGet('stat_data.世界定位.当前场景', ''));
+var subZoneStr = currentRegion + ' ' + currentScene;
+
+// A. 凡界 · 东荒 · 合欢宗专属锁定
+if (
+    currentWorldRealm.indexOf('凡界') > -1 &&
+    (currentZone.indexOf('东荒') > -1 || /(合欢宗|百花谷|红尘万丈楼)/.test(subZoneStr)) &&
+    /(合欢宗|百花谷|红尘万丈楼)/.test(subZoneStr)
+) {
+    ['夜千泷', '苏媚儿', '楚清寒', '阮清秋', '邱雨霞', '幽兰', '阮心柔', '莲心', '姬媚', '幻花', '银华'].forEach(addAmbient);
+    globalThis.__linked_locations.add('凡界-合欢宗');
+}
+
+// B. 三界【玉清道宫】界域分流
+if (subZoneStr.indexOf('玉清道宫') > -1) {
+    if (currentWorldRealm.indexOf('仙界') > -1) {
+        addAmbient('玄阳真人李伯阳');
+        globalThis.__linked_locations.add('仙界_玉清道宫');
+    } else if (currentWorldRealm.indexOf('灵界') > -1) {
+        ['李白狮', '洛溪月', '凌风'].forEach(addAmbient);
+        globalThis.__linked_locations.add('灵界_玉清道宫');
+    } else {
+        ['姚江雪'].forEach(addAmbient);
+        globalThis.__linked_locations.add('凡界_玉清道宫');
+    }
+}
+
+// C. 三界【天剑圣地 / 天剑山 / 天剑仙派】界域分流
+if (/(天剑圣地|天剑山|天剑仙派|万仞剑山|洗剑池|砺剑峰|迎剑坪|葬剑峰|断剑玄关|藏剑古台|玄策山|玄都山|上清峰|镇魔塔)/.test(subZoneStr)) {
+    if (currentWorldRealm.indexOf('仙界') > -1 || /(天剑仙派|玄策山|玄都山|上清峰|镇魔塔)/.test(subZoneStr)) {
+        addAmbient('顾清霜');
+        globalThis.__linked_locations.add('仙界-天剑仙派');
+    } else if (currentWorldRealm.indexOf('灵界') > -1 || /(天剑山|葬剑峰|断剑玄关|藏剑古台|枯坐剑庐)/.test(subZoneStr)) {
+        ['梦逍遥', '李穆魁', '梦涵', '叶非凡', '柳白衣', '苏媚儿'].forEach(addAmbient);
+        globalThis.__linked_locations.add('灵界-天剑山');
+    } else {
+        ['柳飞絮', '萧衍'].forEach(addAmbient);
+        globalThis.__linked_locations.add('凡界-天剑圣地');
+    }
+}
+
+// D. 【林清雪加入药神谷后 · 灵界神农谷联动加载】
+var lxqJoinedYsg = safeGet('stat_data.剧情标记.林清雪_加入药神谷', false);
+if ((lxqJoinedYsg === true || lxqJoinedYsg === 'true') && /(神农谷|云渺迷林|药神谷副宗)/.test(subZoneStr)) {
+    addAmbient('林清雪');
+    globalThis.__linked_locations.add('灵界_神农谷');
+}
+
+var inLing62 = (currentWorldRealm.indexOf('灵界') >= 0 || /颛顼大陆|皦辟大陆|钧天溟海|海王海域|皞荼大陆|南皋大陆|止戈仙台|太初争渡界|沧渊鲛国|永霜死廷/.test(currentZone + ' ' + currentRegion + ' ' + currentScene));
+
+var zoneToChars = [
+    {"pattern":["太和山","颛顼太和道宗","三清祖师殿","玄武镇海台","解剑坪","听雪楼"],"chars":["芸生"],"sect":"灵界-颛顼大陆-太和山","lingOnly":true},
+    {"pattern":["永霜死廷","冰冠王庭","寒骸绝壁","永霜王座","葬魂雪原","寒骨祭坛","命匣冰窟","镇霜长关"],"chars":["燕北冥","玄晦","陆沉霜","白挽月","刑骨"],"sect":"灵界-颛顼大陆-永霜死廷","lingOnly":true},
+    {"pattern":["扶摇仙宗","垂天峰","乘风云港","迎风关","三千御风阶","听风崖","归风渊","遗仙断崖"],"chars":["虞拂衣","谢折风"],"sect":"灵界_扶摇仙宗","lingOnly":true},
+    {"pattern":["紫霄仙府","紫极山","紫霄洞天","万雷天阶","青紫别苑","三十六重天星阵阁","九劫古塔","混沌紫雷渊"],"chars":["齐紫宁","齐道衡"],"sect":"灵界_紫霄仙府","lingOnly":true},
+    {"pattern":["阳翟城"],"chars":["杨清源"],"sect":"灵界-皞荼大陆-阳翟城","lingOnly":true},
+    {"pattern":["霸下城"],"chars":["楚岑"],"sect":"灵界-皞荼大陆-霸下城","lingOnly":true},
+    {"pattern":["应天城"],"chars":["轩辕苦竹"],"sect":"灵界-皞荼大陆-应天城","lingOnly":true},
+    {"pattern":["帝丘城"],"chars":["西陵星璇"],"sect":"灵界-皞荼大陆-帝丘城","lingOnly":true},
+    {"pattern":["云苕城"],"chars":["墨幽乾","墨徒驷","墨余晖"],"sect":"灵界-南皋大陆-云苕城","lingOnly":true},
+    {"pattern":["血衣黄泉门","幽冥血枫谷","鬼门石阙","奈何断魂桥"],"chars":["后土老祖","玄荼老祖","郁阊老祖"],"sect":"灵界-皞荼大陆-血衣黄泉门","lingOnly":true},
+    {"pattern":["天剑山","守剑石院","试剑长道","后山剑坟"],"chars":["梦逍遥","李穆魁","梦涵","叶非凡","柳白衣","苏媚儿"],"sect":"灵界-天剑山","lingOnly":true},
+    {"pattern":["仙游宫","太古貔貅","紫宸藏珍禁地"],"chars":["太古貔貅"],"sect":"灵界-皞荼大陆-仙游宫","lingOnly":true},
+    {"pattern":["天师府","赤霄山","龙虎丹崖","嗣汉天师府","万法箓院","丹火炼器坊","神霄雷坛","伏魔井","镇煞渊"],"chars":["张玄宸","张九真","张鬼敕","张昭钺","张绾灵"],"sect":"灵界-皞荼大陆-天师府","lingOnly":true},
+    {"pattern":["栖桃村","雾隐桃源"],"chars":["赵琰"],"sect":"灵界-皞荼大陆-秘境-栖桃村","lingOnly":true},
+    {"pattern":["玄羽遗天境","落羽天阙","韶音浮岛","落羽浮礁","折翼回廊","韶音神坛"],"chars":["商瑶瑟"],"sect":"灵界-皦辟大陆-秘境-玄羽遗天境","lingOnly":true},
+    {"pattern":["醉红尘古阙","红绡幻宫","沉水舞楼","垂纱水阁","千伞酒庭","倾阙舞坛"],"chars":["秦红绡"],"sect":"灵界-皦辟大陆-秘境-醉红尘古阙","lingOnly":true},
+    {"pattern":["锁兵古陵","断戟泣血谷","铁链魔陵","残戟荒坡","锁灵血堑","铁枷镇狱台"],"chars":["申屠狰"],"sect":"灵界-皦辟大陆-秘境-锁兵古陵","lingOnly":true},
+    {"pattern":["千丝偶冢","百窑鬼偶窟","红线地下城","废窑陈偶廊","染血织丝厅","百灵缝魂殿"],"chars":["桑络"],"sect":"灵界-皦辟大陆-秘境-千丝偶冢","lingOnly":true},
+    {"pattern":["玄蛇鬼沼","蛇沼鬼城","绯月蛇母泽","盘根鬼城","绯月蛇神殿"],"chars":["墨绯璃","墨素璃"],"sect":"灵界-皦辟大陆-秘境-玄蛇鬼沼","lingOnly":true},
+    {"pattern":["沧渊鲛国","海王皇庭"],"chars":["沧瑶光","沧清漪","亢玄戈"],"sect":"灵界-钧天溟海-沧渊鲛国","lingOnly":true},
+    {"pattern":["潮汐皇城","海王圣殿","归潮圣渊","泣月洗髓池","朝海白玉阶"],"chars":["沧瑶光","沧清漪"],"sect":"灵界_钧天溟海_潮汐皇城","lingOnly":true},
+    {"pattern":["怒涛蛟渊城","蛟龙镇海堡","九渊淬雷海坛","怒涛龙坞","血骨演武渊"],"chars":["亢玄戈","亢惊澜"],"sect":"灵界_钧天溟海_怒涛蛟渊城","lingOnly":true},
+    {"pattern":["天绡织梦城","万梭织仙殿","巨贝造舟坞","蜃珠鉴器阁","天海周天阵台"],"chars":["素锦娘"],"sect":"灵界_钧天溟海_天绡织梦城","lingOnly":true},
+    {"pattern":["泣珠丹华城","玉泪丹阁","万丈珊瑚灵药圃","净魂碧潭"],"chars":["泠晚晴"],"sect":"灵界_钧天溟海_泣珠丹华城","lingOnly":true},
+    {"pattern":["千帆蜃市城","万舟登临港","沧海万珍阁","四海护航署","暗潮市"],"chars":["海无涯"],"sect":"灵界_钧天溟海_千帆蜃市城","lingOnly":true},
+    {"pattern":["幻音歌魅城","沧浪天音楼","迷雾蜃镜海","听潮密阁"],"chars":["岑晚歌"],"sect":"灵界_钧天溟海_幻音歌魅城","lingOnly":true},
+    {"pattern":["镇渊寒溟城","镇渊玄冰壁","寒溟晶渊","寂海试炼窟"],"chars":["湛疏影"],"sect":"灵界_钧天溟海_镇渊寒溟城","lingOnly":true},
+    { pattern: ['衔日神殿', '丹霞天柱峰', '停舟天台', '曜阳正殿', '万珍流光库', '落羽温泉池'], chars: ['羿灼华'], sect: '仙界-朱明仙域-衔日神殿' },
+    { pattern: ['灵缘斋', '浮翠仙山', '听缘亭', '迎仙坊', '灵缘正殿', '寒玉冰心殿', '栖霞仙阁', '藏缘秘库'], chars: ['颜天婵'], sect: '仙界-灵威仙域-灵缘斋' },
+    { pattern: ['幽月冥墟', '无风冥狱', '太阴死国', '无风寒原', '迎冥石阶', '素纱冥街', '渡魂司', '太阴冥月殿'], chars: ['羿幽华'], sect: '仙界-玄方仙域-秘境-幽月冥墟' },
+    { pattern: ['洛水城', '天命神教', '问道峰'], chars: ['曦瑶', '叶非凡', '姬清舞'], sect: '天命神教' },
+    { pattern: ['天启城', '紫禁城'], chars: ['姬皓月', '姬清舞', '姬灵均'], sect: '天启城' },
+    { pattern: ['问道梯', '无极台'], chars: ['姚江雪'], sect: '凡界_玉清道宫' },
+    { pattern: ['玉清山'], chars: ['李白狮', '洛溪月', '凌风', '张霄云'], sect: '灵界_玉清道宫' },
+    { pattern: ['老君山'], chars: ['玄阳真人李伯阳'], sect: '仙界_玉清道宫' },
+    { pattern: ['机关城'], chars: ['凰'], sect: '墨家机关城' },
+    { pattern: ['天庭', '天庭洞天', '天庭福地', '凌霄天阙', '监天塔', '宿命星轮殿', '南天登仙门', '仙墓'], chars: ['龙公', '星宿仙尊', '三相星影'], sect: '仙界-天庭' },
+    { pattern: ['大爱盟', '天地一家大爱盟', '大爱圣城', '万象仙港', '万宝仙市', '众生平等殿'], chars: ['胡天语', '吴子胥'], sect: '仙界-天地一家大爱盟' },
+    { pattern: ['天鹏圣城', '飞灵圣殿', '飞灵台'], chars: ['叶白魁'], sect: '天鹏圣城' },
+    { pattern: ['青鸾百花城', '栖凤涧'], chars: ['陆燕池'], sect: '青鸾百花城' },
+    { pattern: ['焚天凰城'], chars: ['赵灵泽', '赵冥'], sect: '焚天凰城' },
+    { pattern: ['斟鄩城', '太微紫宸宫', '大夏'], chars: ['轩辕梦凰', '袁天罡'], sect: '斟鄩城' },
+    { pattern: ['魇眒山'], chars: ['惛飏圣祖'], sect: '魇眒山' },
+    { pattern: ['玲珑绣阁', '天机织台', '鉴心湖', '藏珍楼', '断尘古径'], chars: ['云纤纤', '林微月'], sect: '玲珑绣阁' },
+    { pattern: ['青阳城', '柳家', '柳府', '姚家', '环采阁', '青阳仙坊'], chars: ['柳飞絮', '姚江雪', '林微月'], sect: '青阳城' },
+    { pattern: ['百毒城', '城南破庙', '万蛊集市', '黑瘴巷', '罗家大院'], chars: ['林清雪', '离恨', '夜幽'], sect: '百毒城' },
+    { pattern: ['万毒神教', '蛊神谷'], chars: ['夜幽', '离恨', '夜烬', '万骸老祖'], sect: '万毒神教' },
+    { pattern: ['生命之森'], chars: ['灵月曦'], sect: '南疆' },
+    { pattern: ['青酆山'], chars: ['澹台烬瑶'], sect: '南疆' },
+    { pattern: ['药神谷', '百草涧'], chars: ['林清雪', '苏青檀'], sect: '地点-药神谷' },
+    { pattern: ['神农谷', '云渺迷林', '药神谷副宗'], chars: ['苏青檀', '洛璃'], sect: '灵界_神农谷' },
+    { pattern: ['万蛊噬龙窟'], chars: ['月姬'], sect: '换日教' },
+    { pattern: ['青丘国', '九尾宫'], chars: ['涂山小九', '涂山玉', '涂山鸾'], sect: '青丘国' },
+    { pattern: ['迦楼罗天', '九霄天顶'], chars: ['羽洛', '擎怒'], sect: '迦楼罗天' },
+    { pattern: ['无光幽渊', '极北无光幽渊', '永寂冰堑', '日月双瞳泉'], chars: ['烛九歌'], sect: '灵界-颛顼大陆-空幽烛龙' },
+    { pattern: ['玄溟水府', '万丈海眼', '洛书演天台'], chars: ['玄汐'], sect: '灵界_冥海玄龟' },
+    { pattern: ['黑羽罪谷', '镇厄古碑林'], chars: ['苍钺', '夜翎', '厉桀', '墨枭'], sect: '灵界_凶兽穷奇', lingOnly: true },
+    { pattern: ['万壑饕渊', '千味仙居', '腐渊暗牙', '浊渊食魔', '归寂饕冢'], chars: ['吞渊', '酥娘', '噬苍', '啮骨', '馋影', '饕雪', '饕横'], sect: '灵界_凶兽饕餮', lingOnly: true },
+    { pattern: ['青鸾百花城', '栖凤涧'], chars: ['陆燕池', '陆云飞'], sect: '灵界-青鸾族', lingOnly: true },
+    { pattern: ['五光天工城', '千羽坊市'], chars: ['李慧珠'], sect: '灵界-南皋-五光天工城', lingOnly: true },
+    { pattern: ['紫霄雷城', '九霄淬雷塔', '雷鸣绝域'], chars: ['雷荒'], sect: '灵界_南皋_紫霄雷城', lingOnly: true },
+    { pattern: ['冥翎渊'], chars: ['叶白魁', '李慧珠', '雷荒'], sect: '灵界_南皋_冥翎渊', lingOnly: true },
+    { pattern: ['东海龙宫', '龙渊'], chars: ['敖凝霜', '璃月', '烛云'], sect: '东荒' },
+    { pattern: ['南海龙宫'], chars: ['烛云'], sect: '南疆' },
+    { pattern: ['东越雷池', '雷池'], chars: ['夔牛'], sect: '东荒' },
+    { pattern: ['北方虎族', '白虎圣地', '白虎都城', '妖盟'], chars: ['卫阚骁', '白令仪', '苍钺'], sect: '东荒' },
+    { pattern: ['南方虎族', '温家', '清和仙都', '安和城', '江南'], chars: ['温雨烟', '温白皎'], sect: '东荒' },
+    { pattern: ['龙眼据点', '倒悬龙阁'], chars: ['赵曦月'], sect: '龙眼据点' },
+    { pattern: ['万魔窟', '幽冥魔宗', '黑石深渊'], chars: ['梵楚', '罗刹雪', '赵曦月', '熵梦', '渊煞魔王', '阴月魔妃', '叱骨', '梵天'], sect: '幽冥魔宗' },
+    { pattern: ['酒泉城'], chars: ['苏清晏', '赵桃嫣'], sect: '酒泉城' },
+    { pattern: ['鎏沙梵天城', '胭脂坞'], chars: ['赵桃嫣', '阿芸·艾尼瓦尔'], sect: '鎏沙梵天城' },
+    { pattern: ['腾格里汗国', '苍翰'], chars: ['诺敏·阿勒坦', '托娅·阿勒坦', '博萨月'], sect: '腾格里汗国' },
+    { pattern: ['赫烈王朝', '肃真'], chars: ['赫烈勒图', '叶勒婉珠', '郑淼安'], sect: '赫烈王朝' },
+    { pattern: ['东明皇朝', '代岚'], chars: ['慕容月', '宇文瑶'], sect: '东明皇朝' },
+    { pattern: ['隐秘洞天'], chars: ['赵玄砚', '慕容月'], sect: '东明皇朝' },
+    { pattern: ['赤煌汗庭', '娑逻', '逐月舞阁'], chars: ['伽璃·药罗剌', '阿芸·艾尼瓦尔', '莱丽塔妮·阿跌'], sect: '赤煌汗庭' },
+    { pattern: ['归墟'], chars: ['凰', '聆溪', '洛幽'], sect: '归墟' },
+    { pattern: ['风雪神山', '巨人之心'], chars: ['绯烟', '三月'], sect: '北原' },
+    { pattern: ['北海', '绝灵', '龙墓'], chars: ['邵神韵'], sect: '北原' },
+    { pattern: ['殷墟王陵', '冥殿鬼城'], chars: ['殷凫', '犼'], sect: '殷墟王陵' },
+    { pattern: ['玄天观', '真武秘境'], chars: ['杨婵'], sect: '北原' },
+    { pattern: ['万法楼'], chars: ['司空玄'], sect: '北原' },
+    { pattern: ['阴罗宗', '万尸渊'], chars: ['阴罗宗太上长老', '四大仙僵'], sect: '阴罗宗' },
+    { pattern: ['素华剑宗'], chars: ['裴清婉'], sect: '素华剑宗' },
+    { pattern: ['神锻天宫'], chars: ['天玑子', '罗元'], sect: '神锻天宫' },
+    { pattern: ['王庭雪帐'], chars: ['阿芙佳朵'], sect: '北原' },
+    { pattern: ['岭雪宗', '断缘谷'], chars: ['沈冰夷', '凝霜画', '冷若曦'], sect: '岭雪宗' },
+    { pattern: ['凛极神垣', '北境主城', '天家祖宅'], chars: ['天婵变', '天蝶'], sect: '凛极神垣' },
+    { pattern: ['雪明城'], chars: ['天蝶'], sect: '雪明城' },
+    { pattern: ['张家城', '张家商队', '济世堂', '张家'], chars: ['张心慈', '素手医师', '张夜麟', '张百辟'], sect: '张家' },
+    { pattern: ['幽骸墟', '万骸归寂殿', '星陨浮空魔宫'], chars: ['绯晏圣祖', '陨星圣祖'], sect: '魔界-幽骸墟' },
+    { pattern: ['夜碛城', '烬夜黑曜殿', '涵虚茶寮'], chars: ['烬夜圣祖', '幽怜'], sect: '魔界-夜碛城' },
+    { pattern: ['西星山村', '绝壁之渊'], chars: ['古月阴荒'], sect: '西星山村' },
+    { pattern: ['东瀛', '常夜', '伊势', '鸣神海岸'], chars: ['月咏', '浅间咲'], sect: '东瀛' },
+    { pattern: ['换日教', '酆都'], chars: ['月姬'], sect: '换日教' },
+    { pattern: ['冥界', '忘川'], chars: ['永恺'], sect: '冥界' }
+];
+
+zoneToChars.forEach(function(item) {
+    if (item.lingOnly && !inLing62) return;
+    if (item.pattern.some(function(p) { return subZoneStr.indexOf(p) > -1; })) {
+        item.chars.forEach(addAmbient);
+    }
+});
+
+const custom = new Map()
+for (const rule of config.rules) {
+    if (rule.kind !== '角色') continue
+    custom.set(rule.name,rule)
+    if (!scopeMatches(rule,currentWorldRealm)) continue
+    if (rule.keys.some(k => scanCorpus.includes(k))) {
+        reason = rule.keys.some(k => recentText.includes(k)) ? '近期提及' : '当前任务'
+        addPriority(rule.name,false)
+    } else if (rule.places.some(k => (currentZone+' '+subZoneStr).includes(k))) addAmbient(rule.name)
+}
+// 组装最终列表：高优人物全载；限制环境闲置预载以节省 Token
+var finalCharacterList = Array.from(priorityChars);
+var ambientArr = Array.from(ambientChars);
+var maxAmbientSlots = 6;
+for (var a = 0; a < ambientArr.length && a < maxAmbientSlots; a++) {
+    finalCharacterList.push(ambientArr[a]);
+}
+
+// F. 【太初争渡界】独立界域人物读取绝对隔离锁（仅允许十四席参战人物与随身器灵）
+if ((currentRegion + ' ' + currentScene).indexOf('太初争渡界') > -1) {
+    var TAICHU_ALLOW_SET = new Set([
+        '梦逍遥', '梦涵', '柳白衣', '苏青檀', '林清雪', '洛璃', '云纤纤', '林微月',
+        '张霄云', '李白狮', '凌风', '洛溪月', '姚江雪', '虞拂衣', '谢折风', '齐紫宁',
+        '齐道衡', '霍惊雷', '叶非凡', '曦瑶', '涂山鸾', '涂山玉', '涂山小九',
+        '陆云飞', '陆燕池', '叶白魁', '赵灵泽', '赵冥', '雷荒', '李慧珠',
+        '擎怒', '羽洛', '烛九歌', '玄汐', '苍钺', '吞渊',
+        '勿忘', '神斩', '永恺', '千问', '幽蘅'
+    ]);
+    var charPanelObj62 = safeGet('stat_data.角色面板', {});
+    finalCharacterList = finalCharacterList.filter(function(name) {
+        var cEntry = charPanelObj62[name];
+        var isPortable = cEntry && String(cEntry['所在界域'] || '').indexOf('随身') > -1;
+        return TAICHU_ALLOW_SET.has(name) || isPortable;
+    });
+}
+var fetchWiByCandidate = async function(target) {
+    if (!target) return null;
+    if (Array.isArray(target)) {
+        for (var ti = 0; ti < target.length; ti++) {
+            var res = await safeGetWi(target[ti]);
+            if (res) return res;
+        }
+        return null;
+    }
+    return await safeGetWi(target);
+};
+
+var buildNewTitleVariant = function(baseTitle) {
+    if (!baseTitle || typeof baseTitle !== 'string') return '';
+    var lastDash = baseTitle.lastIndexOf('-');
+    if (lastDash > -1) {
+        return baseTitle.slice(0, lastDash + 1) + '新' + baseTitle.slice(lastDash + 1);
+    }
+    return '新' + baseTitle;
+};
+
+var LING_ONLY_REFS = [
+    '灵界-青鸾族', '灵界-颛顼大陆-空幽烛龙', '灵界-烛九歌',
+    '灵界_冥海玄龟', '灵界-冥海玄龟-玄汐',
+    '灵界_凶兽穷奇', '灵界-穷奇一脉-苍钺', '灵界-穷奇一脉-夜翎', '灵界-穷奇一脉-厉桀与墨枭',
+    '灵界_凶兽饕餮', '灵界-饕餮一脉-吞渊&酥娘', '灵界-饕餮一脉-四部众与血膳司',
+    '灵界-永霜死廷-燕北冥', '灵界-永霜死廷-四霜将',
+    '灵界-皦辟大陆-墨绯璃', '灵界-皦辟大陆-墨素璃'
+];
+
+var smartGetWi = async function(charName) {
+    var canonical = normalizeCharName(charName);
+    if (!canonical || isCharDead(canonical) || (!inLing62 && canonical === '苏青檀')) return null
+    if (TAICHU_ALLOW_SET && !TAICHU_ALLOW_SET.has(canonical) &&
+        !String(charPanelObj62[canonical]?.所在界域 || '').includes('随身')) return null
+    if (custom.has(canonical)) {
+        const rule = custom.get(canonical)
+        return scopeMatches(rule,currentWorldRealm) ? safeGetWi(rule.title) : null
+    }
+    var baseRef = CHAR_WI_MAP[canonical] || CHAR_WI_MAP[charName] || '';
+    if (!inLing62 && !explicitPresentSet.has(canonical) && LING_ONLY_REFS.indexOf(baseRef) > -1) {
+        return null;
+    }
+    if (canonical === '苍钺') {
+        var isLingjieQiongqi = (currentWorldRealm.indexOf('灵界') > -1) ||
+            /(皞荼|颛顼|皦辟|南皋|钧天溟海|止戈仙台|太初争渡界|黑羽罪谷|镇厄古碑林|帝丘城)/.test(currentZone + ' ' + subZoneStr);
+        return await safeGetWi(isLingjieQiongqi ? '灵界-穷奇一脉-苍钺' : '东荒-苍钺');
+    }
+    if (__isNewOutline) {
+        var newTarget = NEW_CHAR_OVERRIDE[canonical] || NEW_CHAR_OVERRIDE[charName];
+        if (newTarget) {
+            var newRes = await fetchWiByCandidate(newTarget);
+            if (newRes) return newRes;
+        }
+        if (baseRef) {
+            var autoNewTitle = buildNewTitleVariant(baseRef);
+            if (autoNewTitle) {
+                var autoNewRes = await safeGetWi(autoNewTitle);
+                if (autoNewRes) return autoNewRes;
+            }
+        }
+    }
+    if (CHAR_WI_MAP[canonical]) {
+        var mapped = await safeGetWi(CHAR_WI_MAP[canonical]);
+        if (mapped) return mapped;
+        if (CHAR_WI_MAP[canonical] === '魔界-陨星圣祖') {
+            var altStar = await safeGetWi('魔界-人物-陨星圣祖');
+            if (altStar) return altStar;
+        }
+    }
+    if (CHAR_WI_MAP[charName]) {
+        var rawMapped = await safeGetWi(CHAR_WI_MAP[charName]);
+        if (rawMapped) return rawMapped;
+    }
+    var prefixes = ['灵界-', '西漠-', '中州-', '南疆-', '东荒-', '北原-', '凡界-', '仙界-', '魔界-', '冥界-', '人物-', '', '九幽，'];
+    if (__isNewOutline) {
+        for (var pn = 0; pn < prefixes.length; pn++) {
+            var resNew = await safeGetWi(prefixes[pn] + '新' + canonical);
+            if (resNew) return resNew;
+        }
+    }
+    for (var p = 0; p < prefixes.length; p++) {
+        var res = await safeGetWi(prefixes[p] + canonical);
+        if (res) return res;
+    }
+    return null;
+};
+
+var activeCharWiMap = Object.assign({}, CHAR_WI_MAP);
+if (__isNewOutline) {
+    Object.keys(NEW_CHAR_OVERRIDE).forEach(function(k) {
+        var v = NEW_CHAR_OVERRIDE[k];
+        activeCharWiMap[k] = Array.isArray(v) ? v[0] : v;
+    });
+}
+globalThis.__smartGetCharWi = smartGetWi;
+globalThis.__charWiMap = activeCharWiMap;
+var loadedCharContents = new Set();
+globalThis.__wi_dedup_cache = loadedCharContents;
+
+const out = []
+let ambientBudget = 12000
+for (const name of finalCharacterList) {
+    const content = await smartGetWi(name)
+    if (!content) continue
+    const extra = !priorityChars.has(name) && !loadedCharContents.has(content)
+    if (extra && content.length > ambientBudget) continue
+    if (extra) ambientBudget -= content.length
+    globalThis.__loaded_specs.add(name)
+    if (loadedCharContents.has(content)) continue
+    loadedCharContents.add(content)
+    out.push(content)
+    record(name,reasons.get(name) || '场景关联',content,true)
+}
+// 人物反推所属势力，广播给地点引擎按需加载对应设定
+zoneToChars.forEach(function(item) {
+    if (item.lingOnly && !inLing62) return;
+    if (item.sect && item.chars.some(function(c) { return globalThis.__loaded_specs.has(c); })) {
+        globalThis.__linked_locations.add(item.sect);
+    }
+});
+return out.join('\n')
+}

@@ -13,6 +13,8 @@ import { assemblePrompt, matchPromptEntries, resolveOrder, type AssembleOptions,
 import type { Presets } from '../session'
 import { publishedWorld } from './published'
 import { memoryPrompt, summaryForNext } from './memory'
+import { characterPrompt } from './character-memory'
+import { scheduleBook, stageFor, type Selection } from './scheduler'
 
 export interface PromptLibrary {
   books: Lorebook[]
@@ -189,13 +191,31 @@ export function assembleChatPrompt(...args: Parameters<typeof optionsFor>) {
 }
 
 export async function prepareChatPrompt(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook,
-    split = false, inventoryMessage?: string, reroll = false, signal?: AbortSignal) {
-  const {options,...info} = optionsFor(chat,input,library,enabled,split,inventoryMessage,reroll,true)
+    split = false, inventoryMessage?: string, reroll = false, signal?: AbortSignal, legacy = false) {
+  const base = optionsFor(chat,input,library,enabled,split,inventoryMessage,reroll,true)
+  const result = await prepareOnce(chat,input,library,enabled,base,signal,legacy)
+  if (!result.dispatchFailed) return result
+  const fallback = await prepareOnce(chat,input,library,enabled,base,signal,true)
+  fallback.scriptErrors.unshift('前端调度异常，已回退到世界书脚本', ...result.scriptErrors)
+  return fallback
+}
+
+async function prepareOnce(chat: ChatSession, input: string, library: PromptLibrary, enabled: boolean,
+    base: ReturnType<typeof optionsFor>, signal: AbortSignal | undefined, legacy: boolean) {
+  const {options:originalOptions,...info} = base
+  const options = {...originalOptions}
+  const original = options.lorebooks.find(b => b.id === cardBookId)
+  const {state} = chat.variables
+  const dispatch = original && !legacy && enabled && library.activeLorebookIds.includes(cardBookId)
+    ? scheduleBook(original,input,options.history.at(-1)?.content ?? '',state.世界定位.当前界域,state.MudShooter的小卖部.已激活系统)
+    : undefined
+  if (dispatch) options.lorebooks = options.lorebooks.map(b => b === original ? dispatch.book : b)
   const matches = matchPromptEntries(options)
   if (chat.identity && !matches.some(m => m.bookId === cardBookId && outline(m.entry) === chat.identity?.route)) {
     throw new Error('当前世界书缺少「' + chat.identity.route + '」对应的剧情大纲，请联网刷新世界书后重试。')
   }
   const job: ScriptJob = {
+    schedule:dispatch?.schedule,
     items: [], book: [], dice: info.roll?.dice ?? {}, after: false,
     state: chat.variables.cardData ?? options.variables ?? {},
     history: [...options.history, {role:'user',content:input}],
@@ -205,9 +225,10 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
   matches.forEach(({bookId,entry},index) => {
     if (bookId !== cardBookId) return
     const source = entry.content ?? ''
-    const item = {source,environment:Number(entry.uid) === 210,name:String(entry.comment || entry.uid)}
+    const stage = dispatch && stageFor(entry)
+    const item: ScriptJob['items'][number] = {source,stage,environment:Number(entry.uid) === 210,name:String(entry.comment || entry.uid)}
     if (source.includes('==UserScript==')) events.push(item)
-    else if (source.includes('<%')) { indices.push(index); job.items.push(item); return }
+    else if (stage || source.includes('<%')) { indices.push(index); job.items.push(item); return }
     else return
     matches[index] = {...matches[index],entry:{...entry,content:''}}
   })
@@ -229,16 +250,34 @@ export async function prepareChatPrompt(chat: ChatSession, input: string, librar
     const fallback = builtIn?.entries.find(e => e.character === name || e.comment === name || String(e.comment ?? '').endsWith('-' + name))
     const plain = fallback?.content ?? ''
     const content = pre.outputs[indices.length + i]?.trim() ||
-      (plain.includes('<%') || plain.includes('==UserScript==') ? '' : plain.trim())
+      (dispatch || plain.includes('<%') || plain.includes('==UserScript==') ? '' : plain.trim())
     if (!content || matches.some(m => m.entry.content?.includes(content))) return
     matches.push({bookId:cardBookId, score:100, depth:0, matchedKeywords:[name],
       entry:{comment:'红尘标记 · ' + name, content, role:'system', position:0}})
   })
   pre.patch = scenePatch(pre.patch)
+  const dispatchFailed = !!dispatch && indices.some((index,i) => stageFor(matches[index].entry) &&
+      pre.errors.some(error => error.startsWith(job.items[i].name + ' · ')))
+  const breakdown: Selection[] = [...(pre.breakdown ?? [])]
+  for (const {bookId,entry,matchedKeywords,depth} of matches) {
+    if (!entry.content?.trim() || (dispatch && bookId === cardBookId && stageFor(entry))) continue
+    const reason = matchedKeywords.length ? (depth ? '递归匹配' : '关键词') + ' · ' + matchedKeywords.join('、') :
+      dispatch && /丹方$|^蛊修名录$/.test(String(entry.comment)) ? '本轮相关' : '常驻或模板'
+    breakdown.push({name:String(entry.comment || entry.uid || '未命名条目'),reason,chars:entry.content.length})
+  }
+  if (dispatch && chat.memoryEnabled !== false) {
+    const loaded = new Set(breakdown.filter(row=>row.character).map(row=>row.name))
+    options.memory = budget => memoryPrompt(chat,input,budget,bytes=>{
+      const past = characterPrompt(chat,loaded,dispatch.schedule.aliases,bytes)
+      if (past) breakdown.push({name:'人物旧忆',reason:'在场且已加载设定',chars:past.length})
+      return past
+    })
+  }
   const result = assemblePrompt({...options,matches,
     variables:deepMerge(options.variables ?? {},pre.patch)})
-  return { ...result, ...info, scriptPatch:pre.patch, scriptErrors:pre.errors,
-    scriptInfo: '模板 ' + indices.length + ' 条 · 回复后脚本 ' + events.length + ' 条',
+  return { ...result, ...info, dispatchFailed, scriptPatch:pre.patch, scriptErrors:pre.errors,
+    breakdown:breakdown.sort((a,b)=>b.chars-a.chars),
+    scriptInfo: (dispatch ? '前端调度 · ' : '') + '模板 ' + indices.length + ' 条 · 回复后脚本 ' + events.length + ' 条',
     complete: (state: ScriptJob['state'], content: string) => runScripts({...job,after:true,items:events,state,
       history:[...job.history,{role:'assistant',content}]},signal),
   }

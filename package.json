@@ -11,6 +11,7 @@
     "start": "node --env-file-if-exists=.env.local server/start.ts",
     "test:auth": "node --test tests/discord.test.ts",
     "test:world": "node --test tests/world.test.ts",
+    "test:scheduler": "node --test tests/scheduler.test.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

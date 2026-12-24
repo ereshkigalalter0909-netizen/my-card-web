@@ -1,15 +1,17 @@
 import type { PromptMessage } from './prompt-assembler'
+import type { Schedule, Selection } from './scheduler'
 
 export type ScriptJob = {
   opening?: boolean
-  items: {pinnedName?: string; environment?: boolean; name: string; source: string}[]
+  schedule?: Schedule
+  items: {stage?: 'characters' | 'locations'; pinnedName?: string; environment?: boolean; name: string; source: string}[]
   book: [string,string][]
   state: Record<string, unknown>
   dice: object
   history: PromptMessage[]
   after: boolean
 }
-export type ScriptResult = {outputs: string[]; errors: string[]; patch: Record<string, unknown>}
+export type ScriptResult = {outputs: string[]; errors: string[]; patch: Record<string, unknown>; breakdown?: Selection[]}
 export class ScriptError extends Error {
   constructor() { super('世界书脚本运行失败或超时，请检查测试预览。') }
 }

@@ -1,6 +1,8 @@
 import release from '@jitl/quickjs-singlefile-cjs-release-sync'
 import { newQuickJSWASMModuleFromVariant } from 'quickjs-emscripten-core'
 import runtime from './tavern-runtime.txt?raw'
+import characters from './schedule-characters.txt?raw'
+import locations from './schedule-locations.txt?raw'
 import type { ScriptJob, ScriptResult } from './tavern'
 import { isRecord } from '../session'
 
@@ -16,7 +18,8 @@ export async function evaluate(job: ScriptJob): Promise<ScriptResult> {
     const until = Date.now() + 2000
     vm.runtime.setInterruptHandler(() => Date.now() > until)
     const input = JSON.stringify(JSON.stringify(job))
-    const start = vm.evalCode(runtime + '\nvar __result; run(JSON.parse(' + input + ')).then(v=>{__result=JSON.stringify(v)})')
+    const engine = job.schedule && !job.after ? characters + '\n' + locations + '\n' : ''
+    const start = vm.evalCode(engine + runtime + '\nvar __result; run(JSON.parse(' + input + ')).then(v=>{__result=JSON.stringify(v)})')
     if (start.error) {
       start.error.dispose()
       throw Error('脚本初始化失败')
@@ -34,6 +37,9 @@ export async function evaluate(job: ScriptJob): Promise<ScriptResult> {
     const data = JSON.parse(raw)
     if (!isRecord(data.patch) || !Array.isArray(data.outputs) || data.outputs.length !== job.items.length ||
         !Array.isArray(data.errors) || ![...data.outputs,...data.errors].every(v => typeof v === 'string')) throw Error('无效脚本结果')
+    if (!Array.isArray(data.breakdown) || !data.breakdown.every((row: unknown) =>
+      isRecord(row) && typeof row.name === 'string' && typeof row.reason === 'string' &&
+      typeof row.character === 'boolean' && Number.isSafeInteger(row.chars))) throw Error('调度记录格式无效')
     return data
   } finally {
     vm.dispose()

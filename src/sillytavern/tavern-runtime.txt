@@ -1,4 +1,18 @@
 // Evaluated only inside a fresh QuickJS context. No host callbacks.
+function taskContext(shop) {
+  const pieces = [shop.系统名称 || shop.已激活系统 || '']
+  for (const group of [shop.主线任务,shop.支线任务,shop.天命主线,shop.红尘支线]) {
+    for (const [key,t] of Object.entries(group || {})) {
+      if (!t || t.已完成 === true || /已完成|已失败|已结束|已放弃|已取消|已结算/.test(t.状态 || t.任务状态 || '')) continue
+      pieces.push(key, typeof t === 'string' ? t :
+        [t.标题,t.名称,t.任务名称,t.提示,t.目标,t.描述,t.任务目标,t.任务描述,t.关联人物,t.关联地点].filter(Boolean).join(' '))
+    }
+  }
+  return pieces.join(' ')
+}
+function scopeMatches(rule, realm) {
+  return !rule.realms.length || rule.realms.some(key => realm.includes(key))
+}
 async function run(job) {
   const clone = value => JSON.parse(JSON.stringify(value))
   let vars = { stat_data: clone(job.state), dice: job.dice }
@@ -46,7 +60,9 @@ async function run(job) {
   const book = new Map(job.book)
   const active = new Set()
   let events = [], timers = [], calls = 0
-  const render = async (source, depth) => {
+  const breakdown = []
+  const record = (name,reason,text,character=false) => breakdown.push({name,reason,chars:text.length,character})
+  const render = async (source, depth, stage) => {
     if (depth > 8 || ++calls > 512) throw Error('嵌套条目过多')
     const api = {
       isOpening: !!job.opening,
@@ -67,6 +83,8 @@ async function run(job) {
       eventOn: (name,fn) => { if(name === 'chat_completed') events.push(fn) },
       setTimeout: (fn,ms,...args) => timers.push(() => fn(...args))
     }
+    if (stage === 'characters') return selectCharacters(api,job.schedule,record)
+    if (stage === 'locations') return selectLocations(api,job.schedule,record)
     const js = job.after && !depth ? source : compile(source)
     return new AsyncFunction(...Object.keys(api),js)(...Object.values(api))
   }
@@ -79,7 +97,7 @@ async function run(job) {
       // Names are data, never interpolated into executable template source.
       const output = item.pinnedName
         ? await globalThis.__smartGetCharWi?.(item.pinnedName)
-        : await render(item.source,0)
+        : await render(item.source,0,item.stage)
       if (item.pinnedName) vars = saved
       if (job.after) {
         for (const fn of events) await fn()
@@ -110,5 +128,5 @@ async function run(job) {
   for (const [key,val] of Object.entries(vars.stat_data)) {
     if (JSON.stringify(job.state[key]) !== JSON.stringify(val)) patch[key] = val
   }
-  return {outputs,errors,patch}
+  return {outputs,errors,patch,breakdown}
 }

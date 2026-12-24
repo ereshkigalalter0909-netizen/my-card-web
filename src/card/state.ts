@@ -16,7 +16,7 @@ const str = (v: unknown, fallback = '无') => typeof v === 'string' || typeof v 
 const num = (v: unknown) => Number.isFinite(Number(v)) ? Number(v) : 0
 function rows(value: unknown) {
   return Object.entries(Array.isArray(value) ? value : obj(value)).map(([key, v]) => ({
-    name: str(obj(v).名称, Array.isArray(value) ? str(v, key) : key), data: obj(v),
+    name: str(obj(v).名称 ?? (Array.isArray(value) ? obj(v).姓名 : undefined), Array.isArray(value) ? str(v, key) : key), data: obj(v),
   }))
 }
 const names = (value: unknown) => typeof value === 'string' ? [value] : rows(value).map(row => row.name)

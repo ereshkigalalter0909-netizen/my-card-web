@@ -255,6 +255,14 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply, re
     {preview && plan && <div className="preview">
       <strong>触发 {preview.matchedEntries.length} 条 · 提示词共 {preview.promptChars.toLocaleString()} 字符 · 历史预算估算 {preview.historyTokens} / {preview.historyBudget}</strong>
       <p>{preview.scriptInfo}</p>
+      {!!preview.breakdown.length && <details>
+        <summary>本轮条目明细 · {preview.breakdown.length} 项</summary>
+        <small>按字数从多到少排列，每千字符按约 800 Token 粗估，实际用量以模型为准。</small>
+        <ol>{preview.breakdown.map((row,i)=><li key={i}>
+          <strong>{row.name}</strong> · {row.reason}<br/>
+          <small>{row.chars.toLocaleString()} 字符 · 约 {Math.ceil(row.chars * .8).toLocaleString()} Token</small>
+        </li>)}</ol>
+      </details>}
       {preview.scriptErrors.map((e,i)=><p role="status" key={i}>{e}</p>)}
       {preview.contextWarning && <p role="status">{preview.contextWarning}</p>}
       {plan.warning && <p role="status">{plan.warning}</p>}
