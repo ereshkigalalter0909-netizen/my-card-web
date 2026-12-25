@@ -42,6 +42,25 @@ test('story moods come from the committed scene, independent of ongoing world ev
   assert.equal(playPlaylist([], assert.fail), undefined)
 })
 
+test('sect life uses the daily playlist while travel, battles and breakthroughs keep their cues', () => {
+  for (const text of [
+    '你在宗门内向执事交了任务。',
+    '你穿过山门，沿着石阶拾级而上。',
+    '你御剑返回宗门。',
+    '你御剑掠过云海，随后落在宗门内。',
+  ]) {
+    assert.equal(storyMood(scene(text)), '清幽日常', text)
+  }
+  const quiet = scene('晨钟响了三声。')
+  quiet.variables.cardData.当前环境 = '宗门'
+  assert.equal(storyMood(quiet), '清幽日常')
+  quiet.variables.state.世界定位 = { 场景类型: '宗门', 当前场景: '仙山' }
+  assert.equal(storyMood(quiet), '清幽日常')
+  assert.equal(storyMood(scene('你离开山门，御剑穿过云海。')), '仙境空灵')
+  assert.equal(storyMood(scene('宗门大战爆发。')), '史诗决战')
+  assert.equal(storyMood(scene('你在宗门内结成金丹。')), '突破登仙')
+})
+
 test('sadness alone does not imply a lasting farewell', () => {
   assert.notEqual(playlists.悲伤, playlists.离别重逢)
   for (const text of [
