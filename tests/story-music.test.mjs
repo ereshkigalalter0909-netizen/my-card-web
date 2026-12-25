@@ -45,6 +45,7 @@ test('Vite resolves each story recording into its assigned playlist', async t =>
   t.after(() => server.close())
   const { playlists: music } = await server.ssrLoadModule('/src/storyMusic.ts')
   for (const [mood, names] of Object.entries({
+    清幽日常: ['变奏的梦想 - 江上清风游', '羽肿 - 为霜'],
     市井繁华: ['Antti Martikainen - Xian'],
     山野游历: ['蓝云木 - 梦回长安'],
     神秘探索: ['littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'],

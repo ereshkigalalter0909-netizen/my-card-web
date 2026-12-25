@@ -19,7 +19,8 @@ function localTracks(...titles: string[]) {
 // Each playlist accepts local public paths or direct HTTPS audio URLs. An empty
 // list is deliberately silent. Do not use the title screen theme as a fallback.
 export const playlists: Record<Mood | War, readonly string[]> = {
-  清幽日常: [], 仙境空灵: [],
+  清幽日常: localTracks('变奏的梦想 - 江上清风游', '羽肿 - 为霜'),
+  仙境空灵: [],
   市井繁华: localTracks('Antti Martikainen - Xian'),
   山野游历: localTracks('蓝云木 - 梦回长安'),
   神秘探索: localTracks('littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'),
