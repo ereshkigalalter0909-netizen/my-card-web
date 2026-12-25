@@ -53,9 +53,9 @@ test('Vite resolves each story recording into its assigned playlist', async t =>
   t.after(() => server.close())
   const { playlists: music } = await server.ssrLoadModule('/src/storyMusic.ts')
   for (const [mood, names] of Object.entries({
-    清幽日常: ['变奏的梦想 - 江上清风游', '羽肿 - 为霜'],
+    清幽日常: ['变奏的梦想 - 江上清风游', '羽肿 - 为霜', '月下散落出世 - 明月·水之语'],
     市井繁华: ['Antti Martikainen - Xian'],
-    山野游历: ['蓝云木 - 梦回长安'],
+    山野游历: ['蓝云木 - 梦回长安', '凯枫 - 青山入画（古风纯音乐）'],
     神秘探索: ['littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'],
     紧张悬疑: ['Really Slow Motion - The Gathering'],
     阴森诡谲: ['littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'],
