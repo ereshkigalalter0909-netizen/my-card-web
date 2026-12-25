@@ -17,6 +17,8 @@
 .reading-settings { display: grid; gap: 14px; padding-block: 6px; }
 .reading-settings h3, .reading-heading label { font: 600 16px var(--serif); color: #f4dfb6; }
 .reading-heading, .reading-slider { display: flex; align-items: center; gap: 10px; }
+.reading-heading.story-music { justify-content: space-between; border-top: 1px solid var(--gold-line); padding-top: 12px; }
+.story-music small { display: block; margin-top: 4px; color: #d0bfa7; }
 .reading-heading output { color: #eac27e; font: 14px var(--sans); font-variant-numeric: tabular-nums; }
 .reading-settings button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

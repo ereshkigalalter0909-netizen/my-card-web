@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Minus, Plus, RotateCcw } from 'lucide-react'
+import { Minus, Music2, Plus, RotateCcw } from 'lucide-react'
+import type { useStoryMusic } from './useStoryMusic'
 import { defaults, fonts, min, max, type Reading, type useReading } from './useReading'
 
-export function ReadingSettings({ value, change, temporary }: ReturnType<typeof useReading>) {
+export function ReadingSettings({ value, change, temporary, music }: ReturnType<typeof useReading> & { music: ReturnType<typeof useStoryMusic> }) {
   const sample = useRef<HTMLParagraphElement>(null)
   const [autoSize, setAutoSize] = useState(18)
   useLayoutEffect(() => {
@@ -35,5 +36,14 @@ export function ReadingSettings({ value, change, temporary }: ReturnType<typeof 
       <p ref={sample}>夜雨初歇，山间云雾渐散。月姬提灯回首，轻声道：「过了这座桥，便是星罗城了。」</p>
     </div>
     <small role="status">{temporary ? '浏览器无法保存偏好，本次阅读仍可使用。' : '仅调整主聊天正文，自动保存在当前浏览器。'}</small>
+    <div className="reading-heading story-music">
+      <div>
+        <h3>剧情配乐</h3>
+        <small role="status">{music.label} · {music.status}</small>
+      </div>
+      <button type="button" aria-label="随正文自动播放配乐" aria-pressed={music.enabled} onClick={music.toggle}>
+        <Music2 size={15}/>{music.enabled ? '自动播放' : '已关闭'}
+      </button>
+    </div>
   </section>
 }

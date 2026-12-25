@@ -6,9 +6,14 @@ import { actions, closed, effects, events, isWar, occupied, placeStatus, type Wa
 import { WarDispatch } from './WarDispatch'
 import './chronicle.css'
 
-export function ChroniclePanel({id,clock:c,raw}:{id:string;clock:Chronicle;raw:Fields}) {
+export function ChroniclePanel({id,clock:c,raw,onDispatch}:{id:string;clock:Chronicle;raw:Fields;onDispatch:(kind?:War)=>void}) {
   const popup = useRef<HTMLDialogElement>(null)
   const [dispatch,setDispatch]=useState<(Campaign & {kind:War})[]>([])
+  const shown = dispatch[0]?.kind
+  useEffect(() => {
+    onDispatch(shown)
+    return () => onDispatch(undefined)
+  }, [shown, onDispatch])
   const openBook=()=>{
     setDispatch([])
     popup.current?.showModal()

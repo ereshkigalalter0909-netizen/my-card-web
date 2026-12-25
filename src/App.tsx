@@ -17,6 +17,7 @@ import { db, presetId, rememberChat, saveChat } from './sillytavern/database'
 import { PromptLibraryPanel } from './PromptLibraryPanel'
 import { ReadingSettings } from './ReadingSettings'
 import { useReading } from './useReading'
+import { useStoryMusic } from './useStoryMusic'
 import { ChatArchive } from './ChatArchive'
 import { panelRows } from './systemContent'
 import { PanelSort } from './PanelSort'
@@ -112,6 +113,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
 }) {
   const [chat, setChat] = useState(() => resume ? restoreScenes(resume) : createCardChat(start, mode, name, identity))
   const reading = useReading()
+  // Keep the previous score until the next floor is saved, even during a reroll.
+  const music = useStoryMusic(chat)
   const openingChat = useRef<ChatSession | null>(resume ? null : chat)
   const [toast, setToast] = useState('')
   const { api, setApi, stream, generating, generate, stop } = useSillytavern(chat, commit, setToast)
@@ -555,7 +558,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             </div>
             <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])} />
             <section className="decision" aria-label="行动决策">
-              {variables.cardData && clock && <ChroniclePanel id={chat.id} clock={clock} raw={variables.cardData} />}
+              {variables.cardData && clock && <ChroniclePanel key={chat.id} id={chat.id} clock={clock} raw={variables.cardData} onDispatch={music.setDispatch} />}
               <div className="decision-title"><h3>此刻，你如何应对？</h3>
                 {!api ? <button className="setup-api" onClick={() => setOverlay('presets')}>配置接口，开始续写</button> :
                   <span><ArrowDown size={13} /> {modelOptions.length ? '选择行动' : generating ? '推演中' : '自由行动'}</span>}
@@ -570,7 +573,12 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
                   <button type="button" disabled={busy} onClick={() => openSystemPage('alchemy')}><Flame size={14} />{stream ? '炼制中' : '下轮炼丹'} · {batchSummary(chat.pendingAlchemy)}</button>
                   <button type="button" id="btn-cancel-batch" disabled={busy} onClick={() => queueAlchemy()}><X size={14} />撤下</button>
                 </div>}
-                <div className="command-line"><input id="input-free-command" readOnly={generating} maxLength={240} placeholder="写下你的行动……" value={draft} onChange={e => setDraft(e.target.value)} />{generating ? <button id="btn-stop-generation" type="button" className="primary" onClick={stop}>停止生成</button> : <button id="btn-send-command" className="primary" disabled={!draft.trim() || busy}><Send size={15} /> 发送</button>}</div>
+                <div className="command-line">
+                  <input id="input-free-command" readOnly={generating} maxLength={240} placeholder="写下你的行动……" value={draft} onChange={e => setDraft(e.target.value)} />
+                  {/* Keep the stop click from turning into a submit when abort finishes immediately. */}
+                  {generating ? <button key="stop" id="btn-stop-generation" type="button" className="primary" onClick={stop}>停止生成</button>
+                    : <button key="send" id="btn-send-command" type="submit" className="primary" disabled={!draft.trim() || busy}><Send size={15} /> 发送</button>}
+                </div>
                 <div className="composer-tools"><button type="button" id="btn-quick-listen" onClick={() => setDraft(`静听${location.当前场景}四周的动静`)}>静听</button><button type="button" id="btn-quick-ask" onClick={() => setDraft('询问眼前人方才看到了什么')}>问询</button>
                   {variables.cardData && <button type="button" id="btn-alchemy" disabled={busy} onClick={() => openSystemPage('alchemy')}><Flame size={13} />炼丹</button>}
                   <button type="button" id="btn-regenerate" disabled={busy || !turns.length} onClick={() => play(turns.at(-1)!.parsed.action!, turns.at(-1)!.parsed.title, true)}><RotateCcw size={13} /> 重掷本层</button><button type="button" id="btn-rewind" disabled={busy || !turns.length} onClick={rewind}><History size={13} /> 回退本层</button><span>{draft.length} / 240</span></div>
@@ -628,7 +636,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           }} />}
 
         {overlay === 'presets' && <PromptLibraryPanel chat={chat} draft={draft} config={presets} api={api} busy={busy}
-          reading={<ReadingSettings {...reading} />}
+          reading={<ReadingSettings {...reading} music={music} />}
           onApply={(config, nextApi) => {
             setApi(nextApi)
             setPresets(config)
