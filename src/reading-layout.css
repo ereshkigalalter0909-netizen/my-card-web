@@ -1,4 +1,21 @@
 .desk-status-group { display: none; }
+.local-season { color: #e5c78b; white-space: nowrap; }
+.identity-life {
+  display: grid;
+  gap: 4px;
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.identity-life > div { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 7px; }
+.identity-life dd {
+  margin: 0;
+  min-width: min(48px, 100%);
+  color: #e5c78b;
+  font: 600 12px/1.45 var(--serif);
+  font-variant-numeric: tabular-nums;
+}
 
 .narrative .chapter-brocade {
   background: linear-gradient(90deg, #18100f 2%, #231813 52%, #1a1215);
@@ -274,6 +291,7 @@
   .narrative .identity .avatar svg { width: 19px; }
   .narrative .calamity { flex-wrap: wrap; }
   .desk-status-group { display: block; }
+  .chapter-copy .local-season { display: none; }
   .desk-status-group h3 { margin-bottom: 5px; color: #e5c78b; font: 700 14px/1.4 var(--serif); }
   .desk-status-group p, .desk-inventory dl { margin: 2px 0; color: #cbbba2; font-size: 12px; overflow-wrap: anywhere; }
   .desk-location { border-bottom: 1px solid var(--desk-line); padding-bottom: 13px; }

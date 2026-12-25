@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, Archive, BookOpen, Bug, ChevronDown, Compass, Feather, Flame, History, MapPin, RotateCcw, Send, Settings2, Sparkles, Sword, X, Zap } from 'lucide-react'
 import { goods, openings, openingWorlds, panels } from './demoContent'
 import { daoStates, defaultPresets, isRecord, type DifficultyLevel, type Stats } from './session'
-import { createCardChat, missingRollNotice, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
+import { clockFor, createCardChat, missingRollNotice, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
 import { db, presetId, rememberChat, saveChat } from './sillytavern/database'
 import { PromptLibraryPanel } from './PromptLibraryPanel'
 import { ReadingSettings } from './ReadingSettings'
@@ -26,8 +26,8 @@ import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
 import { SceneBackdrop } from './SceneBackdrop'
 import { ChroniclePanel } from './ChroniclePanel'
-import { clockFor } from './sillytavern/chat'
-import { stones } from './chronicle'
+import { vitality } from './calendar'
+import { localSeason, stones } from './chronicle'
 import { MortalAtlas } from './MortalAtlas'
 import { CharacterCodex } from './CharacterCodex'
 import { CompanionTabs } from './CompanionTabs'
@@ -152,6 +152,10 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   const catalog = variables.cardData && cardCatalog(variables.cardData)
   const world = openingWorlds[opening]
   const { 世界定位: location, 用户面板: player } = state
+  const clock = clockFor(chat)
+  const life = clock && vitality(clock, player.修为境界)
+  const climate = clock && localSeason(clock, location)
+  const season = climate && <span className="local-season" title={climate.hint}> · {climate.season === '常冬' ? '常冬' : climate.season + '季'}</span>
   const shop = state["MudShooter的小卖部"]
   const detailOffer = goods.find(good => good.id === detailOfferId)
   const showGu = panel === 3 && insects
@@ -452,7 +456,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
       <div className="columns">
         <main className="narrative" hidden={systemsOpen}>
           <div className="chapter chapter-brocade">
-            <div className="chapter-copy"><span className="eyebrow"><Compass size={14} /> {title} <span className="thin-divider" /> {location.当前大域}</span><h2 className="chapter-title">{location.当前场景}</h2><p>{location.时间} · {location.场景类型}</p></div>
+            <div className="chapter-copy"><span className="eyebrow"><Compass size={14} /> {title} <span className="thin-divider" /> {location.当前大域}</span><h2 className="chapter-title">{location.当前场景}</h2><p>{location.时间}{season} · {location.场景类型}</p></div>
           </div>
           <nav className="hanging-systems" aria-label="修仙图录与系统">
             {panels.map(({ key, name }, index) => <button key={key} id={`btn-hanging-${key}`} className="ink-tab" {...panelIntent(key)} aria-current={systemPage === 'ledger' && panel === index ? 'true' : undefined} onClick={() => openSystems(index)}><InkWashTab /><small>0{index + 1}</small><span className="ink-title">{name}</span></button>)}
@@ -469,9 +473,22 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             <aside className="status-bar" aria-label="御灵总览">
         <section className="desk-status-group desk-location">
           <h3>天时与地界</h3>
-          <p>{location.时间}</p><p>{location.当前界域} · {location.当前大域} · {location.当前区域}</p>
+          <p>{location.时间}{season}</p><p>{location.当前界域} · {location.当前大域} · {location.当前区域}</p>
         </section>
-        <div className="identity"><PlayerPortrait key={opening} opening={opening} name={player.姓名} /><div><div className="identity-name">{player.姓名} <span>{difficulty}</span></div><small>{player.所属势力} · {player.修为境界}</small></div></div>
+        <div className="identity">
+          <PlayerPortrait key={opening} opening={opening} name={player.姓名} />
+          <div>
+            <div className="identity-name">{player.姓名} <span>{difficulty}</span></div>
+            <small>{player.所属势力} · {player.修为境界}</small>
+            {life && <dl className="identity-life">
+              <div><dt>当前年龄</dt><dd>{life.age} 岁</dd></div>
+              <div title={life.cap == null ? undefined : `寿元上限 ${life.cap} 年`}>
+                <dt>{life.left == null ? '寿元' : '剩余寿元'}</dt>
+                <dd>{life.left == null ? life.label : `${life.left} 年`}</dd>
+              </div>
+            </dl>}
+          </div>
+        </div>
         <div className="cultivation"><TaiXuAstrolabe value={stats.progress} /><Meter label="修炼进度" value={stats.progress} tone="gold" /></div>
         <button id="btn-status-bonded-treasure" disabled={player.本命法宝.startsWith("无")} className="system-item status-bonded-treasure" onClick={() => showDetail(['本命法宝', player.本命法宝, catalog?.treasure ?? `${player.姓名}随身携带的本命法宝。`, '已认主'])}>
           <InkWashTab />
@@ -539,7 +556,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             </div>
             <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])} />
             <section className="decision" aria-label="行动决策">
-              {variables.cardData && <ChroniclePanel id={chat.id} clock={clockFor(chat)!} raw={variables.cardData} />}
+              {variables.cardData && clock && <ChroniclePanel id={chat.id} clock={clock} raw={variables.cardData} />}
               <div className="decision-title"><h3>此刻，你如何应对？</h3>
                 {!api ? <button className="setup-api" onClick={() => setOverlay('presets')}>配置接口，开始续写</button> :
                   <span><ArrowDown size={13} /> {modelOptions.length ? '选择行动' : generating ? '推演中' : '自由行动'}</span>}
@@ -580,7 +597,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
 
     <WaveMountainBackdrop />
     {codexOpen && <CharacterCodex chat={chat} onClose={() => setCodexOpen(false)} />}
-    {atlasOpen && <MortalAtlas chronicle={clockFor(chat)} flags={isRecord(variables.cardData?.剧情标记) ? variables.cardData.剧情标记 : {}} state={state} opening={opening} onClose={() => setAtlasOpen(false)} />}
+    {atlasOpen && <MortalAtlas chronicle={clock} flags={isRecord(variables.cardData?.剧情标记) ? variables.cardData.剧情标记 : {}} state={state} opening={opening} onClose={() => setAtlasOpen(false)} />}
     <dialog ref={dialog} className={overlay === 'detail' ? 'overlay modal item-detail-dialog' : overlay && ['archive', 'shop'].includes(overlay) ? 'overlay drawer' : 'overlay modal'} aria-labelledby="overlay-title" data-overlay={overlay}
       onCancel={e => {
         e.preventDefault()
