@@ -26,19 +26,33 @@ export const playlists: Record<Mood | War, readonly string[]> = {
   神秘探索: localTracks('littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'),
   紧张悬疑: localTracks('Really Slow Motion - The Gathering'),
   阴森诡谲: localTracks('littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'),
-  激烈战斗: [], 史诗决战: [], 温柔旖旎: [], 悲伤离别: [], 突破登仙: [],
+  离别重逢: localTracks('骆集益 - 君莫思归'),
+  激烈战斗: [], 史诗决战: [], 温柔旖旎: [], 悲伤: [], 突破登仙: [],
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
 }
 export type Mood = '清幽日常' | '仙境空灵' | '市井繁华' | '山野游历' | '神秘探索' | '阴森诡谲' |
-  '紧张悬疑' | '激烈战斗' | '史诗决战' | '温柔旖旎' | '悲伤离别' | '突破登仙'
+  '紧张悬疑' | '激烈战斗' | '史诗决战' | '温柔旖旎' | '悲伤' | '离别重逢' | '突破登仙'
 
 const combat = /厮杀|激战|交锋|斗法|搏杀|交手|反杀|迎战|劈斩|刀剑相撞|挥剑斩|出剑|杀入|轰击|出招|对决|剑气.{0,8}(?:斩|袭|刺|劈|纵横)/
 const epicBattle = /决战|宗门大战|古魔入侵|魔军攻城/
 const epicCombatContext = /决死一战|万军|两军|守城战|大军压境|万千修士|圣祖|魔将|兽潮/
+const breakthrough = /渡劫|雷劫降临|劫雷.{0,6}(?:落|劈)|破境|突破(?:瓶颈|境界|至|到|了|成功)|结成金丹|凝结元婴|证道成功|飞升上界/
+const finalParting = /诀别|永别|生离死别|生死离别|天人永隔|阴阳两隔|后会无期|再无相见之日|陨落|身死道消|魂飞魄散|与世长辞|咽下了?最后一口气/
+const heartfeltGoodbye = /依依惜别|就此离别|(?:离别|临别)之际|(?:依依不舍|含泪|挥泪|洒泪|最后一次)[^，。]{0,8}(?:告别|道别|作别|送别|分别|离别)/
+const reunion = /重逢|破镜重圆|(?:久别|阔别|一别|时隔|失散|多年未见|多年后|故人).{0,24}(?:重聚|团聚|相见|相逢|相认|重遇|再见|再会)|终于(?:重聚|团聚|相认)/
+const unrealizedReunion = /(?:期盼|期待|盼望|希望|约定|等待|日后|来日|何时|有朝一日|终有一天|不曾|无法|并非|不是)[^，。终]{0,12}(?:重逢|重聚|团聚|相见|相逢|相认|重遇|再见|再会|破镜重圆)/g
+const sorrow = /悲伤|悲痛|哀恸|伤感|难过|心酸|惆怅|失落(?!的)|失落的(?:神情|表情|眼神)|黯然神伤|离愁/
+const tears = /哽咽|泣不成声|哭泣|泪水|含泪|落泪|眼眶泛红/
+const joyfulTears = /喜极而泣|激动得落泪|(?:喜悦|幸福|感动)的泪水/
+
+function isPartingOrReunion(line: string) {
+  const current = line.replace(/(?:不是|并非|不会是|没到|不到|谈不上|不至于)(?:一场|一次|真正的)?(?:诀别|永别|生离死别|生死离别)/g, '')
+  if (finalParting.test(current) || heartfeltGoodbye.test(current)) return true
+  return reunion.test(current.replace(unrealizedReunion, ''))
+}
+
 const dramatic: [Mood, RegExp][] = [
-  ['突破登仙', /渡劫|雷劫降临|劫雷.{0,6}(?:落|劈)|破境|突破(?:瓶颈|境界|至|到|了|成功)|结成金丹|凝结元婴|证道成功|飞升上界/],
-  ['悲伤离别', /泪水|诀别|永别|悲伤|离愁|陨落|哀恸|悲痛|哽咽|泣不成声|含泪|落泪|身死道消|故人重逢/],
   ['紧张悬疑', /埋伏|伏击|追杀|杀机|对峙|剑拔弩张|一触即发|危机|戒备|屏息|杀意|警觉|暗中窥伺/],
   ['阴森诡谲', /阴森|鬼哭|尸臭|阴风|厉鬼|死气弥漫|诈尸|毛骨悚然|诡异|恶咒|行尸/],
   ['温柔旖旎', /依偎|相拥|拥入怀|相吻|轻吻|十指相扣|耳鬓厮磨|含情脉脉|心意相通|温存|情愫|暧昧/],
@@ -53,7 +67,7 @@ const surroundings: [Mood, RegExp][] = [
 ]
 const emotionHints = new Map<unknown, Mood>([
   ['战斗酣畅', '激烈战斗'], ['战斗惨烈', '激烈战斗'], ['恐怖', '阴森诡谲'],
-  ['紧张', '紧张悬疑'], ['悲伤', '悲伤离别'], ['喜庆', '市井繁华'], ['温馨', '温柔旖旎'],
+  ['紧张', '紧张悬疑'], ['悲伤', '悲伤'], ['喜庆', '市井繁华'], ['温馨', '温柔旖旎'],
 ])
 
 // Evaluate a committed floor, never the stream, player request, memory, or a
@@ -77,8 +91,12 @@ export function storyMood(chat: ChatSession): Mood {
   if (combat.test(text) || hint === '激烈战斗') {
     return epicCombatContext.test(text) ? '史诗决战' : '激烈战斗'
   }
+  if (breakthrough.test(text)) return '突破登仙'
+  // The same moment can carry tears, warmth or joy. Prefer the event over its emotion.
+  if (present.some(isPartingOrReunion)) return '离别重逢'
+  if (sorrow.test(text) || present.some(line => tears.test(line) && !joyfulTears.test(line))) return '悲伤'
   for (const [mood, pattern] of dramatic) if (pattern.test(text)) return mood
-  if (hint) return hint
+  if (hint && !(hint === '悲伤' && joyfulTears.test(text))) return hint
   const place = state.世界定位
   const locations = text.split(/[，。]/).reverse().filter(s => !/离开|走出|远离/.test(s))
   for (const source of [...locations, place.场景类型, place.当前场景, cardData?.当前环境]) {

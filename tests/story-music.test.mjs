@@ -18,7 +18,7 @@ function scene(maintext, patch = {}) {
   }
 }
 
-test('twelve story moods come from the committed scene, independent of ongoing world events', () => {
+test('story moods come from the committed scene, independent of ongoing world events', () => {
   for (const [expected, text] of Object.entries({
     清幽日常: '他端起茶杯。',
     仙境空灵: '你御剑掠过云海，山门遥遥在望。',
@@ -30,7 +30,8 @@ test('twelve story moods come from the committed scene, independent of ongoing w
     激烈战斗: '二人在坊市交手，剑气纵横。',
     史诗决战: '你迎战陨星圣祖，魔军攻城。',
     温柔旖旎: '两人在海上相拥，十指相扣。',
-    悲伤离别: '她在山门前含泪诀别。',
+    悲伤: '她在山门前黯然落泪。',
+    离别重逢: '她在山门前含泪诀别。',
     突破登仙: '洞府上空劫雷轰然落下。',
   })) {
     assert.ok(Array.isArray(playlists[expected]))
@@ -38,6 +39,59 @@ test('twelve story moods come from the committed scene, independent of ongoing w
   }
   for (const kind of ['yin', 'breach', 'frost', 'star', 'crown']) assert.ok(Array.isArray(playlists[kind]))
   assert.equal(playPlaylist([], assert.fail), undefined)
+})
+
+test('sadness alone does not imply a lasting farewell', () => {
+  assert.notEqual(playlists.悲伤, playlists.离别重逢)
+  for (const text of [
+    '落选后，他心里有些失落。',
+    '她流露出失落的神情。',
+    '她一阵心酸，哽咽着说不出话。',
+    '她悲痛欲绝，泣不成声。',
+    '他含泪告诉她，这只是暂别。',
+    '这不是永别，她却依然有些惆怅。',
+    '她很悲伤，却还没到生离死别的地步。',
+  ]) assert.equal(storyMood(scene(text)), '悲伤', text)
+  assert.equal(storyMood(scene('她沉默了许久。', { 情感环境: '悲伤' })), '悲伤')
+})
+
+test('meaningful farewells and reunions share a playlist and take priority over tears', () => {
+  for (const text of [
+    '两人在渡口含泪作别。',
+    '离别之际，他将玉佩交到她手里。',
+    '师徒二人就此离别。',
+    '两人含泪分别。',
+    '两人依依不舍地道别。',
+    '她与师父道别，此去再无相见之日。',
+    '师父陨落，她悲痛欲绝。',
+    '此后两人天人永隔。',
+    '他在她怀中咽下了最后一口气。',
+    '故人重逢，你们在茶楼相视而笑。',
+    '久别重逢，两人在茶楼喜极而泣，泪水满面。',
+    '一别三百年，两人终于再次相见，含泪相拥。',
+    '阔别多年，师徒终于重聚。',
+    '多年后，他们在山门前再度相逢。',
+    '她等待了三百年终于与师父重逢。',
+  ]) assert.equal(storyMood(scene(text, { 情感环境: '悲伤' })), '离别重逢', text)
+})
+
+test('routine encounters, departures and remembered or hoped-for reunions stay with the scene', () => {
+  for (const text of [
+    '你告别摊主，继续逛坊市。',
+    '两人在坊市分别买了一枚玉佩。',
+    '你在坊市又遇见了昨天的摊主。',
+    '你与摊主在茶楼再次相逢。',
+    '你们约定日后重逢。你走进酒馆。',
+    '她想起当年与师父重逢的情景。你们走进酒馆。',
+    '两人并未重逢。你走进酒馆。',
+    '“终有一天会重逢。”你走进酒馆。',
+    '这并非一场诀别，你们在茶楼坐下。',
+    '她想起当年师父陨落的情景。你们走进酒馆。',
+    '“这会是永别吗？”他在茶楼坐下。',
+  ]) assert.equal(storyMood(scene(text)), '市井繁华', text)
+  assert.equal(storyMood(scene('金榜题名，他在茶楼喜极而泣，泪水满面。', { 情感环境: '悲伤' })), '市井繁华')
+  assert.equal(storyMood(scene('你踏入失落的遗迹。')), '神秘探索')
+  assert.equal(storyMood(scene('双方激战，一名修士陨落。')), '激烈战斗')
 })
 
 test('跨界入侵 alone neither starts combat music nor upgrades an ordinary fight', () => {
@@ -59,6 +113,7 @@ test('Vite resolves each story recording into its assigned playlist', async t =>
     神秘探索: ['littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'],
     紧张悬疑: ['Really Slow Motion - The Gathering'],
     阴森诡谲: ['littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'],
+    离别重逢: ['骆集益 - 君莫思归'],
   })) {
     for (const name of names) {
       const matches = Object.keys(music).filter(key =>
@@ -101,6 +156,9 @@ test('UID 60 keeps Re aura semantics, rewinding the chat restores the previous c
   for (const [text, aura, music] of [
     ['剑气纵横，双方厮杀，剑鸣。', '忧郁进行曲', '激烈战斗'],
     ['房中一片寂静。', '无', '清幽日常'],
+    ['她哽咽着落泪。', '无', '悲伤'],
+    ['她哽咽着与师父诀别。', '无', '离别重逢'],
+    ['久别重逢，她哽咽着落泪。', '无', '离别重逢'],
   ]) {
     const { patch, errors } = await prompt.complete(data, text)
     assert.deepEqual(errors, [])
@@ -112,6 +170,7 @@ test('UID 60 keeps Re aura semantics, rewinding the chat restores the previous c
     assert.equal(chat.variables.cardData.光环状态, aura)
   }
   assert.equal(storyMood(truncateChatAt(chat, 1)), '激烈战斗')
+  assert.equal(storyMood(truncateChatAt(chat, 3)), '悲伤')
 })
 
 test('a blocked track resumes on interaction, skips broken links and never restarts after cleanup', async t => {
