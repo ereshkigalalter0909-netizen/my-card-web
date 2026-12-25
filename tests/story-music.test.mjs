@@ -40,6 +40,20 @@ test('twelve story moods come from the committed scene, independent of ongoing w
   assert.equal(playPlaylist([], assert.fail), undefined)
 })
 
+test('Vite resolves the exploration and eerie recordings into separate playlists', async t => {
+  const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+  t.after(() => server.close())
+  const { playlists: music } = await server.ssrLoadModule('/src/storyMusic.ts')
+  for (const [mood, names] of Object.entries({
+    神秘探索: ['尸姬之梦', '古墓迷宫'],
+    阴森诡谲: ['悚 (无琵琶版)', '夜探'],
+  })) {
+    const urls = music[mood].map(decodeURIComponent)
+    for (const name of names) assert.ok(urls.some(url => url.endsWith('/littlealone100 - ' + name + '.mp3')), name)
+  }
+  assert.ok(!music.神秘探索.some(url => music.阴森诡谲.includes(url)))
+})
+
 test('ignore forecasts, dialogue, recollections, denials and expired combat cues', () => {
   for (const text of [
     '“明日有场决战。”你在酒馆坐下。',
@@ -107,12 +121,14 @@ test('a blocked track resumes on interaction, skips broken links and never resta
   const browser = { document: doc, Audio: Clip, window: globalThis, requestAnimationFrame: () => 1, cancelAnimationFrame() {} }
   Object.assign(globalThis, browser)
   t.after(() => { for (const name of Object.keys(browser)) delete globalThis[name] })
+  const random = t.mock.method(Math, 'random', () => 0)
   const start = () => playPlaylist(['one', 'two'], status => states.push(status))
   start()() // A war dispatch replaces the scene before its fade-in starts.
   const stop = start()
   t.mock.timers.tick(401)
   await Promise.resolve()
   assert.equal(clips.length, 1)
+  assert.equal(clips[0].src, 'one')
   assert.equal(states.at(-1), '轻触页面播放')
   clips[0].allowed = true
   doc.dispatchEvent(new Event('pointerup'))
@@ -135,8 +151,10 @@ test('a blocked track resumes on interaction, skips broken links and never resta
   assert.equal(states.length, before)
   assert.equal(clips.length, 3)
   assert.equal(clips[2].src, '')
+  random.mock.mockImplementation(() => 0.99)
   const end = start()
   t.mock.timers.tick(401)
+  assert.equal(clips[3].src, 'two')
   clips[3].onerror()
   clips[4].onerror()
   assert.equal(states.at(-1), '曲目不可用')

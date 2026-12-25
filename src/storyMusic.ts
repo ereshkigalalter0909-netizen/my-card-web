@@ -2,11 +2,27 @@ import type { ChatSession } from './sillytavern/chat'
 import { waveBody } from './sillytavern/wave-body.ts'
 import type { War } from './worldEvents'
 
+// Vite supplies asset URLs at build time. Missing recordings stay silent, with
+// no requests for guessed URLs. Keep one entry per song across file formats.
+const recordings = import.meta.env
+  ? import.meta.glob<string>('./storyAudio/*.{mp3,m4a,ogg,wav,flac}', { eager: true, query: '?url', import: 'default' })
+  : {}
+
+function localTracks(...titles: string[]) {
+  return titles.flatMap(title => {
+    const name = './storyAudio/' + title
+    const file = Object.keys(recordings).find(path => path.slice(0, path.lastIndexOf('.')) === name)
+    return file ? [recordings[file]] : []
+  })
+}
+
 // Each playlist accepts local public paths or direct HTTPS audio URLs. An empty
 // list is deliberately silent. Do not use the title screen theme as a fallback.
 export const playlists: Record<Mood | War, readonly string[]> = {
   清幽日常: [], 仙境空灵: [], 市井繁华: [], 山野游历: [],
-  神秘探索: [], 阴森诡谲: [], 紧张悬疑: [], 激烈战斗: [],
+  神秘探索: localTracks('littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'),
+  紧张悬疑: [], 激烈战斗: [],
+  阴森诡谲: localTracks('littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'),
   史诗决战: [], 温柔旖旎: [], 悲伤离别: [], 突破登仙: [],
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
