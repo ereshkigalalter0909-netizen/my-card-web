@@ -1,22 +1,27 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
 import { canonical, chapters, encounters, mortalRoster, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
 import { linkedPortraits } from './linkedPortraits'
+import { PortraitImage } from './PortraitImage'
+import { preloadPortraits } from './portraitCache'
 import { collectionList, realms, sections, medicineType, medicineTypes, type MedicineType, type Category, type Discovery, type Realm, type Section, introduction } from './catalog'
 import { ItemIllustration } from './ItemIllustration'
 import './codex.css'
 
 function Portrait({person, known}: {person:Profile; known:boolean}) {
   const {name, sex} = person
-  const [failed, setFailed] = useState(false)
   if (!known) return <span className="folio-art unknown" data-sex={sex}>
     <span><LockKeyhole size={12} />未解锁</span>
   </span>
+  return <FolioPortrait name={name} />
+}
+
+function FolioPortrait({name}: {name:string}) {
   const url = linkedPortraits.get(name)
+  const fallback = <><b aria-hidden="true">{name[0]}</b><small>{url ? '立绘加载失败' : '立绘待补'}</small></>
   return <span className="folio-art">
-    {url && !failed ? <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /> :
-      <><b aria-hidden="true">{name[0]}</b><small>{failed ? '立绘加载失败' : '立绘待补'}</small></>}
+    {url ? <PortraitImage src={url} alt={name} lazy fallback={fallback}/> : fallback}
   </span>
 }
 
@@ -70,6 +75,7 @@ function ItemPortrait({kind,name,known}:{kind:Section;name:string;known:boolean}
   if(!known) return <span className="folio-art unknown" data-kind={kind}>
     <span><LockKeyhole size={12}/>未解锁</span>
   </span>
+  if (kind==='灵兽' && linkedPortraits.has(name)) return <FolioPortrait name={name} />
   return <span className="folio-art item-art">
     <ItemIllustration kind={kind} name={name} fallback={failed =>
       <><b aria-hidden="true">{name[0]}</b><small>{failed?'立绘加载失败':'立绘待补'}</small></>} />
@@ -112,8 +118,11 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
       const goods=k==='男性'||k==='女性' ? [] : collectionList(items,r,k)
       return [...people,...goods].sort((a:Leaf,b:Leaf)=>Number(!!(b.met||b.item))-Number(!!(a.met||a.item)))
     }
-    return {entries,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
+    const beasts=items.filter(e=>e.realm==='凡界' && e.kind==='灵兽').map(e=>e.name)
+    const art=[...seen.keys(),...beasts].map(name=>linkedPortraits.get(name))
+    return {entries,art,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
   },[chat])
+  useEffect(() => preloadPortraits(book.art), [book])
   const entries=realm && category ? book.entries(realm,category) : []
   const groups=category==='灵药鉴赏' ? medicineTypes.map(type=>({
     type, rows:entries.filter(entry=>medicineType(entry)===type),

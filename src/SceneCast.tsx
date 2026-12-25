@@ -1,9 +1,12 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Camera, ChevronRight, MapPin, RotateCcw, UserRound } from 'lucide-react'
 import type { ZhutianGameState } from './gameState'
 import { CloudThunderFrame } from './ImperialMotifs'
 import { readPortrait, usePortrait } from './usePortrait'
+import { canonical } from './codex'
 import { linkedPortraits } from './linkedPortraits'
+import { PortraitImage } from './PortraitImage'
+import { preloadPortraits } from './portraitCache'
 import { usePublishedPortraits } from './sillytavern/published'
 import './scene-cast.css'
 
@@ -15,21 +18,22 @@ type Props = {
 
 const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
 const preview = '/portraits/scene-preview.jpg'
+const linked = (name: string) => linkedPortraits.get(canonical(name))
 
 function CastImage({ name, src, thumbnail = false }: { name: string; src?: string | null; thumbnail?: boolean }) {
-  const [failed, setFailed] = useState<string>()
   const initial = name.trim()[0]
-  if (!src || failed === src) return thumbnail ? initial : <span className="ink-title">{initial}</span>
-  const face = src === preview ? 'preview-face' : src === linkedPortraits.get(name.trim()) ? 'linked-face' : undefined
-  return <img className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
-    referrerPolicy="no-referrer" onError={() => setFailed(src)} />
+  const fallback = thumbnail ? initial : <span className="ink-title">{initial}</span>
+  if (!src) return fallback
+  const face = src === preview ? 'preview-face' : src === linked(name) ? 'linked-face' : undefined
+  return <PortraitImage className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
+    lazy={thumbnail} fallback={fallback} />
 }
 
 export function CharacterPortrait({ name, opening, variant }: { name: string; opening: number; variant?: string }) {
   const portraits = usePublishedPortraits()
   const [saved] = useState(() => readPortrait(portraitKey(opening, name)) ?? (variant && readPortrait(portraitKey(opening, variant))))
-  const src = saved ?? portraits.get(name.trim()) ?? linkedPortraits.get(name.trim())
-    ?? (variant && (portraits.get(variant) ?? linkedPortraits.get(variant)))
+  const src = saved ?? portraits.get(name.trim()) ?? (variant && portraits.get(variant))
+    ?? linked(name) ?? (variant && linked(variant))
   return <CastImage name={name} src={src} />
 }
 
@@ -42,11 +46,16 @@ function CastFace({ name, storageKey, selectedImage, fallback }: {
 }
 
 export function SceneCast(props: Props) {
+  const { people, opening } = props
+  const portraits = usePublishedPortraits()
+  useEffect(() => preloadPortraits(people.map(({ 姓名 }) =>
+    portraits.has(姓名.trim()) || readPortrait(portraitKey(opening, 姓名)) ? undefined : linked(姓名)
+  )), [people, opening, portraits])
   const [name, select] = useState('')
   const index = Math.max(0, props.people.findIndex(person => person.姓名 === name))
   const person = props.people[index]
   return <aside className="scene-cast" aria-label="在场人物">
-    {person ? <CastSheet key={person.姓名} {...props} index={index} select={select} /> :
+    {person ? <CastSheet key={person.姓名} {...props} portraits={portraits} index={index} select={select} /> :
       <div className="cast-sheet">
         <div className="cast-roster"><CastHeading count={0} /></div>
         <div className="cast-profile">
@@ -64,12 +73,13 @@ function CastHeading({ count }: { count: number }) {
   return <h3><MapPin size={15} />在场人物<span>{String(count).padStart(2, '0')}</span></h3>
 }
 
-function CastSheet({ people, opening, index, select, onInspect }: Props & { index: number; select: (name: string) => void }) {
+function CastSheet({ people, opening, index, select, onInspect, portraits }: Props & {
+  index: number; select: (name: string) => void; portraits: ReadonlyMap<string, string>
+}) {
   const person = people[index]
   const { portrait, input, choose, reset, feedback } = usePortrait(portraitKey(opening, person.姓名), 'scene')
-  const portraits = usePublishedPortraits()
   const fallback = (name: string, i: number) =>
-    portraits.get(name.trim()) ?? linkedPortraits.get(name.trim()) ?? (i === 0 ? preview : undefined)
+    portraits.get(name.trim()) ?? linked(name) ?? (i === 0 ? preview : undefined)
   const image = portrait ?? fallback(person.姓名, index)
   return <div className="cast-sheet">
     <div className="cast-roster">
