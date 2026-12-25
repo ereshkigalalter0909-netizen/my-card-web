@@ -40,18 +40,21 @@ test('twelve story moods come from the committed scene, independent of ongoing w
   assert.equal(playPlaylist([], assert.fail), undefined)
 })
 
-test('Vite resolves the exploration and eerie recordings into separate playlists', async t => {
+test('Vite resolves each story recording into its assigned playlist', async t => {
   const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
   t.after(() => server.close())
   const { playlists: music } = await server.ssrLoadModule('/src/storyMusic.ts')
   for (const [mood, names] of Object.entries({
-    神秘探索: ['尸姬之梦', '古墓迷宫'],
-    阴森诡谲: ['悚 (无琵琶版)', '夜探'],
+    神秘探索: ['littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'],
+    紧张悬疑: ['Really Slow Motion - The Gathering'],
+    阴森诡谲: ['littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'],
   })) {
-    const urls = music[mood].map(decodeURIComponent)
-    for (const name of names) assert.ok(urls.some(url => url.endsWith('/littlealone100 - ' + name + '.mp3')), name)
+    for (const name of names) {
+      const matches = Object.keys(music).filter(key =>
+        music[key].some(url => decodeURIComponent(url).endsWith('/' + name + '.mp3')))
+      assert.deepEqual(matches, [mood], name)
+    }
   }
-  assert.ok(!music.神秘探索.some(url => music.阴森诡谲.includes(url)))
 })
 
 test('ignore forecasts, dialogue, recollections, denials and expired combat cues', () => {

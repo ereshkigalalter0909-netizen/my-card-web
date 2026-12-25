@@ -21,9 +21,9 @@ function localTracks(...titles: string[]) {
 export const playlists: Record<Mood | War, readonly string[]> = {
   清幽日常: [], 仙境空灵: [], 市井繁华: [], 山野游历: [],
   神秘探索: localTracks('littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'),
-  紧张悬疑: [], 激烈战斗: [],
+  紧张悬疑: localTracks('Really Slow Motion - The Gathering'),
   阴森诡谲: localTracks('littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'),
-  史诗决战: [], 温柔旖旎: [], 悲伤离别: [], 突破登仙: [],
+  激烈战斗: [], 史诗决战: [], 温柔旖旎: [], 悲伤离别: [], 突破登仙: [],
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
 }
