@@ -34,7 +34,8 @@ export type Mood = '清幽日常' | '仙境空灵' | '市井繁华' | '山野游
   '紧张悬疑' | '激烈战斗' | '史诗决战' | '温柔旖旎' | '悲伤离别' | '突破登仙'
 
 const combat = /厮杀|激战|交锋|斗法|搏杀|交手|反杀|迎战|劈斩|刀剑相撞|挥剑斩|出剑|杀入|轰击|出招|对决|剑气.{0,8}(?:斩|袭|刺|劈|纵横)/
-const epic = /决战|决死一战|宗门大战|万军|两军|守城战|大军压境|跨界入侵|古魔入侵|魔军攻城|万千修士|圣祖|魔将|兽潮/
+const epicBattle = /决战|宗门大战|古魔入侵|魔军攻城/
+const epicCombatContext = /决死一战|万军|两军|守城战|大军压境|万千修士|圣祖|魔将|兽潮/
 const dramatic: [Mood, RegExp][] = [
   ['突破登仙', /渡劫|雷劫降临|劫雷.{0,6}(?:落|劈)|破境|突破(?:瓶颈|境界|至|到|了|成功)|结成金丹|凝结元婴|证道成功|飞升上界/],
   ['悲伤离别', /泪水|诀别|永别|悲伤|离愁|陨落|哀恸|悲痛|哽咽|泣不成声|含泪|落泪|身死道消|故人重逢/],
@@ -72,8 +73,9 @@ export function storyMood(chat: ChatSession): Mood {
   const hint = scene === raw && present.length === lines.length
     ? emotionHints.get(last?.patch?.情感环境) : undefined
   if (chronicle && previous && previous.attained >= 0 && chronicle.attained > previous.attained) return '突破登仙'
-  if (combat.test(text) || hint === '激烈战斗' || /决战|宗门大战|跨界入侵|古魔入侵|魔军攻城/.test(text)) {
-    return epic.test(text) ? '史诗决战' : '激烈战斗'
+  if (epicBattle.test(text)) return '史诗决战'
+  if (combat.test(text) || hint === '激烈战斗') {
+    return epicCombatContext.test(text) ? '史诗决战' : '激烈战斗'
   }
   for (const [mood, pattern] of dramatic) if (pattern.test(text)) return mood
   if (hint) return hint

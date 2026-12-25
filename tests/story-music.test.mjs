@@ -40,6 +40,14 @@ test('twelve story moods come from the committed scene, independent of ongoing w
   assert.equal(playPlaylist([], assert.fail), undefined)
 })
 
+test('跨界入侵 alone neither starts combat music nor upgrades an ordinary fight', () => {
+  assert.equal(storyMood(scene('坊市里贴着关于跨界入侵的告示。')), '市井繁华')
+  assert.equal(storyMood(scene('跨界入侵的消息传来，众人顿生戒备。')), '紧张悬疑')
+  assert.equal(storyMood(scene('两人因跨界入侵一事在坊市交手。')), '激烈战斗')
+  assert.equal(storyMood(scene('跨界入侵之际，两军在城外交锋。')), '史诗决战')
+  assert.equal(storyMood(scene('古魔入侵，边城烽火四起。')), '史诗决战')
+})
+
 test('Vite resolves each story recording into its assigned playlist', async t => {
   const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
   t.after(() => server.close())
