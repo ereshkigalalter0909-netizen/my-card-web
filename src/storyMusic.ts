@@ -21,7 +21,7 @@ function localTracks(...titles: string[]) {
 export const playlists: Record<Mood | War, readonly string[]> = {
   清幽日常: [], 仙境空灵: [],
   市井繁华: localTracks('Antti Martikainen - Xian'),
-  山野游历: [],
+  山野游历: localTracks('蓝云木 - 梦回长安'),
   神秘探索: localTracks('littlealone100 - 尸姬之梦', 'littlealone100 - 古墓迷宫'),
   紧张悬疑: localTracks('Really Slow Motion - The Gathering'),
   阴森诡谲: localTracks('littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'),
