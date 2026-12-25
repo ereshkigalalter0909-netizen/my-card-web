@@ -28,16 +28,45 @@ export const playlists: Record<Mood | War, readonly string[]> = {
   阴森诡谲: localTracks('littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'),
   离别重逢: localTracks('骆集益 - 君莫思归'),
   史诗决战: localTracks('离谱琴社 - 弥天 画江湖之不良人 民乐重奏'),
-  激烈战斗: [], 温柔旖旎: [], 悲伤: [], 突破登仙: [],
+  激烈战斗: [], 悲壮之战: [], 温柔旖旎: [], 悲伤: [], 突破登仙: [],
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
 }
 export type Mood = '清幽日常' | '仙境空灵' | '市井繁华' | '山野游历' | '神秘探索' | '阴森诡谲' |
-  '紧张悬疑' | '激烈战斗' | '史诗决战' | '温柔旖旎' | '悲伤' | '离别重逢' | '突破登仙'
+  '紧张悬疑' | '激烈战斗' | '史诗决战' | '悲壮之战' | '温柔旖旎' | '悲伤' | '离别重逢' | '突破登仙'
 
 const combat = /厮杀|激战|交锋|斗法|搏杀|交手|反杀|迎战|劈斩|刀剑相撞|挥剑斩|出剑|杀入|轰击|出招|对决|剑气.{0,8}(?:斩|袭|刺|劈|纵横)/
 const epicBattle = /决战|宗门大战|古魔入侵|魔军攻城/
 const epicCombatContext = /决死一战|万军|两军|守城战|大军压境|万千修士|圣祖|魔将|兽潮/
+const offScene = /回想|想起|忆起|当年|传闻|听说|据说|传言|若是|假如|倘若|计划|打算|明日|未曾|并未|尚未/
+const hollowVictory = /惨胜|虽胜犹败|虽胜如败|赢了.{0,12}(?:却|但).{0,5}输了/
+const victory = /赢了|获胜|取胜|胜利|得胜|战胜|击退|击溃|守住了|保住了|打赢/
+const loss = /(?:却|但|也).{0,6}(?:失去|永失|输掉)|(?:没能|未能|没法)再?(?:救|护住|守住|保住)|再也.{0,6}(?:回不来|没有回来|醒不过来|见不到|等不到)|无人欢呼|没有.{0,6}胜利的喜悦|只剩[下了]*[你我他她]一人/
+const lovedOne = /挚友|至交|故友|至亲|亲人|爱人|兄弟|手足|同门|师父|师尊|恩师|师兄|师姐|师弟|师妹|道侣/
+const sacrifice = /(?:燃烧|燃尽|献祭|耗尽)(?![^，。]{0,4}(?:敌人|对手|对方))[^，。]{0,8}(?:寿元|寿命|生命|神魂|魂魄|本源|元神)|燃尽.{0,6}精血|(?:燃烧|燃尽)了?(?:自己|自我)(?!的)|自爆了?(?:元婴|金丹|元神)|以命为祭|以身为祭|舍命|舍身|牺牲自己|同归于尽|明知必死/
+const battleAction = /战斗|一战|死战|战场|断后|敌阵|敌军|魔军|迎敌|守城|挡下|挡住|杀敌|挥剑|最后一(?:剑|击|刀|枪)|掩护.{0,8}(?:撤|逃)/
+const lastStand = /舍身赴死|慷慨赴死|向死而战|舍命断后|(?:掩护|撤退).{0,12}断后|悲壮之战|悲(?:壮|伤)的战斗/
+
+// Read adjacent sentences together when the sacrifice and the blow are narrated separately.
+function isTragicBattle(lines: string[], combatHint: boolean) {
+  let previous = ''
+  for (const line of lines) {
+    if (!line.trim()) continue
+    if (offScene.test(line) || /昔日(?!的)|如果|假设|没有(?!回来|.{0,6}胜利的喜悦)|不必|无需|并非|不是|未能(?!救|护|守|保)|棋局|下棋|赌局/.test(line)) {
+      previous = ''
+      continue
+    }
+    const moment = previous + '。' + line
+    previous = line
+    if (lastStand.test(line) || hollowVictory.test(line) || (victory.test(moment) && loss.test(moment))) return true
+    if (lovedOne.test(line) && /兵戎相见|刀剑相向|拔剑相向/.test(line)) return true
+    const target = line.match(/(?:含泪.{0,6}(?:斩向|刺向|挥剑)|亲手(?:斩杀|杀死)|手刃)([^，。]{1,10})/)
+    if (target && lovedOne.test(target[1])) return true
+    if (sacrifice.test(moment) && (combatHint || combat.test(moment) || epicBattle.test(moment) || battleAction.test(moment))) return true
+  }
+  return false
+}
+
 const breakthrough = /渡劫|雷劫降临|劫雷.{0,6}(?:落|劈)|破境|突破(?:瓶颈|境界|至|到|了|成功)|结成金丹|凝结元婴|证道成功|飞升上界/
 const finalParting = /诀别|永别|生离死别|生死离别|天人永隔|阴阳两隔|后会无期|再无相见之日|陨落|身死道消|魂飞魄散|与世长辞|咽下了?最后一口气/
 const heartfeltGoodbye = /依依惜别|就此离别|(?:离别|临别)之际|(?:依依不舍|含泪|挥泪|洒泪|最后一次)[^，。]{0,8}(?:告别|道别|作别|送别|分别|离别)/
@@ -81,13 +110,14 @@ export function storyMood(chat: ChatSession): Mood {
   const narration = waveBody(raw).story.replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/g, '')
   const scene = narration.split(/战斗结束|战事已毕|战罢|战后|收剑入鞘|尘埃落定|危机解除|恢复平静|偃旗息鼓/).at(-1)!
   const lines = scene.split(/[。！？；\n]/)
-  const present = lines.filter(line => !/回想|想起|忆起|昔日|当年|传闻|听说|据说|传言|若是|假如|倘若|计划|打算|明日|未曾|并未|没有|尚未|未能|不再/.test(line))
+  const present = lines.filter(line => !offScene.test(line) && !/昔日|没有|未能|不再/.test(line))
   const text = present.join('。')
   // UID 60 also sees dialogue and memories. Only trust a fresh change when
   // those passages could not have supplied it. Re's aura stays independent.
   const hint = scene === raw && present.length === lines.length
     ? emotionHints.get(last?.patch?.情感环境) : undefined
   if (chronicle && previous && previous.attained >= 0 && chronicle.attained > previous.attained) return '突破登仙'
+  if (isTragicBattle(lines, hint === '激烈战斗')) return '悲壮之战'
   if (epicBattle.test(text)) return '史诗决战'
   if (combat.test(text) || hint === '激烈战斗') {
     return epicCombatContext.test(text) ? '史诗决战' : '激烈战斗'

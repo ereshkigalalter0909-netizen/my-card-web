@@ -29,6 +29,7 @@ test('story moods come from the committed scene, independent of ongoing world ev
     紧张悬疑: '二人在坊市对峙，剑拔弩张。',
     激烈战斗: '二人在坊市交手，剑气纵横。',
     史诗决战: '你迎战陨星圣祖，魔军攻城。',
+    悲壮之战: '这场决战，你赢了，却也输了。',
     温柔旖旎: '两人在海上相拥，十指相扣。',
     悲伤: '她在山门前黯然落泪。',
     离别重逢: '她在山门前含泪诀别。',
@@ -92,6 +93,61 @@ test('routine encounters, departures and remembered or hoped-for reunions stay w
   assert.equal(storyMood(scene('金榜题名，他在茶楼喜极而泣，泪水满面。', { 情感环境: '悲伤' })), '市井繁华')
   assert.equal(storyMood(scene('你踏入失落的遗迹。')), '神秘探索')
   assert.equal(storyMood(scene('双方激战，一名修士陨落。')), '激烈战斗')
+})
+
+test('a hollow victory or a painful fight against a loved one overrides the scale of battle', () => {
+  for (const text of [
+    '你赢了，却也输了。',
+    '这一战虽胜犹败。',
+    '魔军攻城，守军付出惨重代价，换来一场惨胜。',
+    '城守住了，却没能守住她。',
+    '战斗结束，你赢了这一战。师妹却再也回不来了。',
+    '你赢了这一战，却没有半分胜利的喜悦。',
+    '城守住了。可她再也没有回来。',
+    '两军交锋，最终你赢了这场战斗，也失去了挚爱。',
+    '决战落幕，你守住了北境，却未能救下自己的师父。',
+    '你与昔日的挚友兵戎相见。',
+    '她含泪挥剑斩向自己的师父。',
+  ]) assert.equal(storyMood(scene(text, { 情感环境: '悲伤' })), '悲壮之战', text)
+})
+
+test('sacrificial last stands take priority before the result of the battle is known', () => {
+  for (const text of [
+    '他舍身赴死，独自迎战魔军。',
+    '古魔入侵，她燃尽了最后的寿元，挡住魔军。',
+    '你燃烧自己的神魂。\n剑气纵横，迎向陨星圣祖。',
+    '他燃烧自己，斩出最后一剑。',
+    '她燃尽了自己，化作最后一剑。',
+    '师兄为掩护众人撤退，独自留下断后。',
+    '她自爆元婴，替同门挡下了这一击。',
+    '他以命为祭，杀入敌阵。',
+    '她燃尽最后一滴精血，独自冲向敌军。',
+    '他以燃烧寿命为代价，挥剑挡住兽潮。',
+  ]) assert.equal(storyMood(scene(text)), '悲壮之战', text)
+  assert.equal(storyMood(scene('他燃烧寿元，拼尽全力。', { 情感环境: '战斗惨烈' })), '悲壮之战')
+  assert.equal(storyMood(scene('他明知必死，仍独自断后。')), '悲壮之战')
+  assert.equal(storyMood(scene('他燃烧寿元，斩出最后一剑。')), '悲壮之战')
+})
+
+test('bloodshed, ordinary spell costs and off-scene sacrifices do not imply tragedy', () => {
+  for (const text of [
+    '两人交锋，他身受重伤，鲜血淋漓。',
+    '他燃烧全身灵力，挥剑斩向对手。',
+    '他燃烧自己的灵力，挥剑斩向对手。',
+    '他挥剑斩出一道真火，燃尽了对手的神魂。',
+    '昔日师兄为救他舍身赴死。今日双方激战。',
+    '师兄与他并肩迎战，亲手斩杀了敌将。',
+    '他并未燃烧寿元。双方激战。',
+    '“我要舍身赴死！”他拔剑迎战。',
+    '他想起当年师兄舍命断后的情形。双方继续交手。',
+    '他没有选择自爆元婴，而是退开。双方继续交手。',
+    '双方正在交锋，倘若他燃尽寿元，或能得胜。双方继续交手。',
+  ]) assert.equal(storyMood(scene(text, { 情感环境: '战斗惨烈' })), '激烈战斗', text)
+  assert.equal(storyMood(scene('魔军攻城，敌将战死，守军大获全胜。')), '史诗决战')
+  assert.equal(storyMood(scene('两军交战，敌方只剩一人，守军决战获胜。')), '史诗决战')
+  assert.equal(storyMood(scene('你燃烧百年寿元，终于突破境界。')), '突破登仙')
+  assert.equal(storyMood(scene('他在酒馆下棋，一局惨胜。')), '市井繁华')
+  assert.equal(storyMood(scene('他燃尽寿元，挡下魔军。战后你回到酒馆。')), '市井繁华')
 })
 
 test('跨界入侵 alone neither starts combat music nor upgrades an ordinary fight', () => {
@@ -160,6 +216,7 @@ test('UID 60 keeps Re aura semantics, rewinding the chat restores the previous c
     ['她哽咽着落泪。', '无', '悲伤'],
     ['她哽咽着与师父诀别。', '无', '离别重逢'],
     ['久别重逢，她哽咽着落泪。', '无', '离别重逢'],
+    ['双方厮杀，他喋血重伤，燃尽寿元挥剑斩向敌军。', '忧郁进行曲', '悲壮之战'],
   ]) {
     const { patch, errors } = await prompt.complete(data, text)
     assert.deepEqual(errors, [])
