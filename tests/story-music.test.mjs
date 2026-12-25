@@ -189,7 +189,8 @@ test('Vite resolves each story recording into its assigned playlist', async t =>
     紧张悬疑: ['Really Slow Motion - The Gathering'],
     阴森诡谲: ['littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'],
     离别重逢: ['骆集益 - 君莫思归'],
-    史诗决战: ['离谱琴社 - 弥天 画江湖之不良人 民乐重奏'],
+    激烈战斗: ['关大洲 - 鉴丹心'],
+    史诗决战: ['离谱琴社 - 弥天 画江湖之不良人 民乐重奏', '薄彩生 - 赤黑诀别'],
     悲壮之战: ['VOLT,Distress - 果宝特攻交响曲'],
   })) {
     for (const name of names) {
