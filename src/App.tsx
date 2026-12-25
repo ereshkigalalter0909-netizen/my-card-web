@@ -25,6 +25,9 @@ import { sortedRows, type Sort } from './ledgerSort'
 import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
 import { SceneBackdrop } from './SceneBackdrop'
+import { ChroniclePanel } from './ChroniclePanel'
+import { clockFor } from './sillytavern/chat'
+import { stones } from './chronicle'
 import { MortalAtlas } from './MortalAtlas'
 import { CharacterCodex } from './CharacterCodex'
 import { CompanionTabs } from './CompanionTabs'
@@ -403,6 +406,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           <div className="ledger-tools">
             {sortControls}
             {panel === 1 && <div className="bag-actions">
+              {variables.cardData && <strong>灵石 ×{stones(variables.cardData)}</strong>}
               {variables.cardData && <button className="resource-link" id="btn-bag-alchemy" disabled={busy} onClick={() => openSystemPage('alchemy')}><Flame size={16} />炼丹房<ArrowRight size={14} /></button>}
               <label className="filter">物品分类<select id={`select-${surface}-bag`} value={bagFilter} onChange={e => setBagFilter(e.target.value)}>{['全部', '丹药', '草药', '灵药', '材料', '未装备法宝', '红尘杂物'].map(value => <option key={value}>{value}</option>)}</select></label>
             </div>}
@@ -535,6 +539,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             </div>
             <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])} />
             <section className="decision" aria-label="行动决策">
+              {variables.cardData && <ChroniclePanel id={chat.id} clock={clockFor(chat)!} raw={variables.cardData} />}
               <div className="decision-title"><h3>此刻，你如何应对？</h3>
                 {!api ? <button className="setup-api" onClick={() => setOverlay('presets')}>配置接口，开始续写</button> :
                   <span><ArrowDown size={13} /> {modelOptions.length ? '选择行动' : generating ? '推演中' : '自由行动'}</span>}
@@ -575,7 +580,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
 
     <WaveMountainBackdrop />
     {codexOpen && <CharacterCodex chat={chat} onClose={() => setCodexOpen(false)} />}
-    {atlasOpen && <MortalAtlas flags={isRecord(variables.cardData?.剧情标记) ? variables.cardData.剧情标记 : {}} state={state} opening={opening} onClose={() => setAtlasOpen(false)} />}
+    {atlasOpen && <MortalAtlas chronicle={clockFor(chat)} flags={isRecord(variables.cardData?.剧情标记) ? variables.cardData.剧情标记 : {}} state={state} opening={opening} onClose={() => setAtlasOpen(false)} />}
     <dialog ref={dialog} className={overlay === 'detail' ? 'overlay modal item-detail-dialog' : overlay && ['archive', 'shop'].includes(overlay) ? 'overlay drawer' : 'overlay modal'} aria-labelledby="overlay-title" data-overlay={overlay}
       onCancel={e => {
         e.preventDefault()

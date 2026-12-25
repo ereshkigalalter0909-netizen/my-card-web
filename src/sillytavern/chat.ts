@@ -1,3 +1,5 @@
+import { seedBag, settle } from '../chronicle'
+import { initChronicle, type Chronicle } from '../worldEvents'
 import { validIdentity, type Identity } from '../identity'
 import { actions, openings, openingWorlds, scenarioActions } from '../demoContent'
 import { isGameState, projectState, type ZhutianGameState } from '../gameState'
@@ -17,6 +19,7 @@ export type Variables = {
   state: ZhutianGameState
   overrides?: Record<string, unknown>
   cardData?: Record<string, unknown>
+  chronicle?: Chronicle
 }
 
 type Decision = { title: string; action: number | null; dice: number; rollLabel?: string; before: Stats; promptInfo?: string; alchemy?: Recipe }
@@ -115,6 +118,13 @@ function applyPatch(base: Variables, patch: Record<string, unknown>, messages: P
   return isGameState(next.state) ? next : null
 }
 
+// Pre-calendar saves and their snapshots get the same draw every time they are opened.
+export function clockFor(chat: ChatSession) {
+  return chat.variables.chronicle ?? (chat.variables.cardData
+    ? initChronicle(chat.variables.cardData, chat.identity?.age, chat.createdAt >>> 0)
+    : undefined)
+}
+
 export function previewVariables(chat: ChatSession, patch: Record<string, unknown>, locked?: ItemLocks) {
   if (!Object.keys(patch).length) return chat.variables
   return applyPatch(chat.variables, patch, chat.messages, locked) ?? chat.variables
@@ -148,7 +158,14 @@ export function appendAssistantReply(chat: ChatSession, id: number, content: str
     if (!changed) throw new Error('炼丹结算失败')
     parsed.alchemy = structuredClone(batch.recipe)
   }
-  const variables = changed ?? variablesFor(base, messages)
+  let variables = changed ?? variablesFor(base, messages)
+  if (base.cardData && variables.cardData) {
+    const raw = structuredClone(variables.cardData)
+    const chronicle = settle(base.cardData, raw, clockFor(chat), chat.identity?.age, reply.maintext, parsed.warnings!, batch?.after)
+    const values = cardValues(raw, variables.stats, {}, batch?.after)
+    if (!values) throw new Error('天道年表结算失败')
+    variables = { ...variables, ...values, chronicle }
+  }
   const message: ChatMessage = { ...beat, role: 'assistant', content, timestamp, variablesAfter: structuredClone(variables) }
   return trackCodex({ ...chat, pendingAlchemy: undefined, messages: [...chat.messages, message], variables, updatedAt: timestamp })
 }
@@ -180,9 +197,10 @@ export function branchChat(source: ChatSession, index: number, name?: string): C
 export function createCardChat(opening: number, difficulty: DifficultyLevel, name: string, identity?: Identity): ChatSession {
   if (identity && (!validIdentity(identity) || identity.name !== name)) throw new Error('主控资料与故事背景不符，请重新选择。')
   const { title, text, raw } = openingData(opening, name)
+  seedBag(raw)
   const data = cardValues(raw, { ...initial, pills: 0, iron: 0, affinity: 0 })
   if (!data) throw new Error('开局变量无效')
-  const variables = { ...data, opening, difficulty }
+  const variables = { ...data, opening, difficulty, chronicle: initChronicle(raw, identity?.age) }
   const timestamp = Date.now()
   const parsed: ParsedReply = { title, maintext: text, sum: data.state.剧情标记.当前剧情总结,
     options: text.split('\n').filter(s => /^[12][^0-9]/.test(s)).map(s => s.slice(1)),

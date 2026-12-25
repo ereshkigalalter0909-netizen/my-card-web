@@ -1,3 +1,5 @@
+import { dateOf } from '../src/calendar'
+import { stones } from '../src/chronicle'
 import { card, cardCatalog, cardBookId } from '../src/card/state'
 import { createCardChat, appendAssistantReply, previewVariables, truncateChatAt, branchChat, updateLive } from '../src/sillytavern/chat'
 import { parseBackup } from '../src/sillytavern/database'
@@ -21,11 +23,13 @@ export function testCard() {
   check(!JSON.stringify(card.initial).includes('勿忘剑'), '默认开局不预置勿忘剑')
   for (const chat of chats) {
     const opening = chat.messages[0]
+    check(dateOf(chat.variables.chronicle!.day).year === 4500 && chat.variables.state.世界定位.时间.includes('4500年'), '全开局统一苍玄历4500年')
     check(!JSON.stringify(opening.variablesAfter).includes('勿忘剑'), chat.name + '初始变量不含勿忘剑')
     check(!chat.discoveries?.some(item => item.name === '勿忘剑'), chat.name + '不提前解锁勿忘剑')
     check(chat.variables.state.用户面板.姓名 === '听雪客' && chat.messages.length === 1, 'player')
     check(opening.parsed.maintext && !/<initvar>|<UpdateVariable>|\{\{user\}\}/i.test(opening.parsed.maintext), 'opening text')
     const prompt = assembleChatPrompt(chat, '四处看看', library)
+    check(prompt.messages.some(m=>m.content.includes('【天道年表】苍玄历4500年')), '天道年表随当前变量发出')
     check(prompt.historyTokens <= prompt.historyBudget, 'history budget')
     check(prompt.matchedEntries.some(m => m.entry.comment === '困难难度'), 'difficulty')
     check(prompt.messages.some(m => m.content.includes('<%')), 'template text retained')
@@ -49,6 +53,11 @@ export function testCard() {
   check(preview.stats.spirit === 42 && first.variables.stats.spirit === 5, 'isolated live preview')
   const stats = first.variables.stats
   const next = appendAssistantReply(first, 1, raw, { title: '听雨', action: 3, dice: 0, before: stats }, stats, parser.finish())
+  const deal = '<maintext>次日收到三十灵石，花去十枚灵石购得回灵丹。</maintext><vars>{"天道结算":{"经过天数":1,"灵石收入":30,"交易":[{"物品":"回灵丹","数量":1,"总价":10}]}}</vars>'
+  const paid = appendAssistantReply(first, 1, deal, { title: '交易', action: null, dice: 0, before: stats }, stats)
+  check(paid.variables.chronicle!.day === first.variables.chronicle!.day+1 && stones(paid.variables.cardData!)===20, '日期与交易落盘')
+  check(paid.variables.stats.pills === stats.pills+1 && !('天道结算' in paid.variables.cardData!), '持有物品与快捷栏同步，结算指令不留存')
+  check(stones(truncateChatAt(paid,0).variables.cardData!)===0 && stones(branchChat(paid,1).variables.cardData!)===20,'分支与回退独立记账')
   const after = updateLive(next, { ...next.variables.stats, pills: 2 })
   check(after.variables.state.用户面板.背包.丹药[0].数量 === 2 && next.messages[1].variablesAfter.stats.pills === 3, 'inventory snapshot')
   check(after.variables.state.剧情标记.当前剧情总结 === '下雨', 'summary projection')

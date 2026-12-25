@@ -1,3 +1,6 @@
+import { clockFor, type ChatSession } from './chat'
+import { guide } from '../chronicle'
+import { lifeLore, vitality } from '../calendar'
 import { scenePatch, validScene } from '../environment'
 import { runScripts, type ScriptJob } from './tavern'
 import { deepMerge } from './stream-parser'
@@ -7,7 +10,6 @@ import { card, cardBookId, wavePresetId, wavePresetName } from '../card/state'
 import type { DifficultyLevel } from '../session'
 import { adjudicate, forDifficulty, renderRule } from '../dice'
 import { db, presetId, presetRow } from './database'
-import type { ChatSession } from './chat'
 import type { ChatPreset, Lorebook } from './importer'
 import { assemblePrompt, matchPromptEntries, resolveOrder, type AssembleOptions, type PromptMessage } from './prompt-assembler'
 import type { Presets } from '../session'
@@ -124,6 +126,9 @@ export function sampling(settings: ChatPreset['settings']) {
 export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: Record<string, string> = {}) {
   if (book.id !== cardBookId) return book
   const entries = forDifficulty(book.entries, difficulty).map(entry => {
+    if (entry.content?.trimStart().startsWith('境界战力总览') && !entry.content.includes('苍玄历·境界寿元')) {
+      return { ...entry, content: entry.content + '\n\n' + lifeLore }
+    }
     if (!entry.content || entry.disable || !fields.curDiff ||
         !(entry.difficultyCot || entry.comment === '<判定协议>')) return entry
     return { ...entry, content: renderRule(entry.content, fields) || entry.content }
@@ -159,6 +164,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     history.push({ role: 'assistant', content: parsed.maintext })
   }
   const { state, stats, difficulty } = chat.variables
+  const clock = clockFor(chat)
   const roll = enabled && library.activeLorebookIds.includes(cardBookId)
     ? adjudicate(difficulty, input, chat.variables.cardData ?? { ...state }, reroll) : undefined
   const preset = library.presets.find(item => item.id === library.activePresetId) ?? library.presets[0]
@@ -172,13 +178,13 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
       '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
   const ids = enabled ? library.activeLorebookIds : []
   const lorebooks = booksForIdentity(library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields)),
-    cardBookId, chat.identity, !ids.includes(cardBookId))
+    cardBookId, chat.identity && clock ? { ...chat.identity, age: vitality(clock, state.用户面板.修为境界).age } : chat.identity, !ids.includes(cardBookId))
   const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
     dicePrompt: roll?.prompt, diceReceipt: roll?.receipt,
     pinnedContext: pinnedContext(chat), inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
-    variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。' : undefined,
+    variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。\n' + guide(clock!, chat.variables.cardData, input) : undefined,
     lorebooks, activeLorebookIds: chat.identity ? [...new Set([...ids, identityBookId, cardBookId])] : ids,
     userName: chat.identity?.name ?? state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,
     formatPrompt: roll ? '当前环境由网页独立判定，不要在变量中输出当前环境。保留变量更新规则，输出以此处网页格式为准，不另输出 UpdateVariable 或 JSONPatch。\n' + format : format,

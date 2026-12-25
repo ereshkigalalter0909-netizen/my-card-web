@@ -1,3 +1,4 @@
+import { placeStatus, type Chronicle } from './worldEvents'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, Crosshair, Maximize, Minus, Plus, Search, X } from 'lucide-react'
 import { CharacterPortrait } from './SceneCast'
@@ -20,9 +21,9 @@ function gesture(points: Map<number,Point>) {
   const [a,b] = [...points.values()]
   return b ? {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)} : {...a,d:0}
 }
-type Props = {state:ZhutianGameState;opening:number;flags:Record<string,unknown>;onClose:()=>void}
+type Props = {chronicle?:Chronicle;state:ZhutianGameState;opening:number;flags:Record<string,unknown>;onClose:()=>void}
 
-export function MortalAtlas({state,opening,flags,onClose}:Props) {
+export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const modal = useRef<HTMLDialogElement>(null)
   const board = useRef<HTMLDivElement>(null)
   const [entries,setEntries] = useState<LorebookEntry[]>()
@@ -300,7 +301,7 @@ export function MortalAtlas({state,opening,flags,onClose}:Props) {
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
       <button title="查看全图" onClick={()=>{setFinding(false);select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
     </div>
-    {selected && info && <AtlasCard key={selected.name+person} initial={person} above={above}
+    {selected && info && <AtlasCard status={chronicle ? placeStatus(chronicle,selected.name) : ''} key={selected.name+person} initial={person} above={above}
       style={{left:cardLeft,width:cardWidth,maxHeight:cardHeight}} place={selected} opening={opening} close={()=>select(undefined)}
       info={info} loading={!entries && !error} error={error}/>}
   </dialog>
@@ -343,7 +344,7 @@ function AtlasFinder({index,onPick,loading}:{index:ReturnType<typeof indexAtlas>
   </section>
 }
 
-function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:{initial:string;above:boolean;style:CSSProperties;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
+function AtlasCard({status,place,initial,above,style,opening,info,close,loading,error}:{status:string;initial:string;above:boolean;style:CSSProperties;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
   const [name,setName]=useState(initial)
   const active=info.associations.has(name)?name:info.people[0]
   const location=info.associations.get(active)
@@ -363,6 +364,7 @@ function AtlasCard({place,initial,above,style,opening,info,close,loading,error}:
     <div className="atlas-card-content">
       <h2 className="ink-title">{place.name}</h2>
       <p>{place.description}</p>
+      {status && <p className="chronicle-alert">{status}</p>}
       <h3>关联人物　{info.people.length}</h3>
       {error && <p>世界书暂未载入，仅显示存档记录。</p>}
       {loading && <p>正在翻阅世界书…</p>}
