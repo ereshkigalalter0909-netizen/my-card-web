@@ -28,7 +28,8 @@ export const playlists: Record<Mood | War, readonly string[]> = {
   阴森诡谲: localTracks('littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'),
   离别重逢: localTracks('骆集益 - 君莫思归'),
   史诗决战: localTracks('离谱琴社 - 弥天 画江湖之不良人 民乐重奏'),
-  激烈战斗: [], 悲壮之战: [], 温柔旖旎: [], 悲伤: [], 突破登仙: [],
+  悲壮之战: localTracks('VOLT,Distress - 果宝特攻交响曲'),
+  激烈战斗: [], 温柔旖旎: [], 悲伤: [], 突破登仙: [],
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
 }

@@ -171,6 +171,7 @@ test('Vite resolves each story recording into its assigned playlist', async t =>
     阴森诡谲: ['littlealone100 - 悚 (无琵琶版)', 'littlealone100 - 夜探'],
     离别重逢: ['骆集益 - 君莫思归'],
     史诗决战: ['离谱琴社 - 弥天 画江湖之不良人 民乐重奏'],
+    悲壮之战: ['VOLT,Distress - 果宝特攻交响曲'],
   })) {
     for (const name of names) {
       const matches = Object.keys(music).filter(key =>
