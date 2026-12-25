@@ -82,7 +82,7 @@
 
 在游戏的「存档分支」里选择楼层，可截断重来或另开会话。两种操作都保留选中层。手动存档保存在三个独立槽位，读取槽位会生成新会话。每次选开局进入游戏也会创建会话，之前的进度可在「其他会话与分支」切回。
 
-首次创建 IndexedDB 数据库 `SillyTavernWebDB` 时，自动复制旧版浏览器存档和预设。原 localStorage 键保留，旧分支按各条路径还原。旧数据未记录的证道预览按未证道处理。
+首次创建 IndexedDB 数据库 `SillyTavernWebDB` 时，自动复制旧版浏览器存档和预设。原 localStorage 键保留，旧分支按各条路径还原。旧数据未记录证道状态时，按未证道处理。
 
 - `src/sillytavern/database.ts` 的 `exportBackupJSON()` 返回 JSON 字符串，`exportAllData()` 返回对象。两者均包含 lorebooks、presets、settings、chats 四表。用 `importAllData(json)` 恢复字符串或对象，事务会完整替换四表。浏览器单独保存的头像、音效偏好和登录状态不在四表内。
 - `src/sillytavern/chat.ts` 的 `appendAssistantReply` 接收结算后的数值，将正文、选项、总结、行动与骰点保存在 `parsed`，把该层结算后的完整游戏状态保存在 `variablesAfter`。层间兑换等操作只改变当前变量。

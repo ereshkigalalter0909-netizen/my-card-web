@@ -173,10 +173,9 @@
   .hanging-systems button:nth-child(even) { margin: 3px 0 0; }
   .scroll-body { display: block; padding: 0; margin-top: 0; }
   .status-bar { margin: 0 0 11px; grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .identity { grid-column: span 2; }
+  .identity { grid-column: 1 / -1; }
   .cultivation { grid-column: 1; }
   .astrolabe { display: none; }
-  .dao-picker { grid-column: 3; grid-row: 1; }
   .reader { padding-inline: 17px; }
   .peony-flourish { display: none; }
 }
@@ -534,7 +533,7 @@
 .narrative .scroll-body { display: block; padding: 0; margin: 0; }
 .narrative .status-bar {
   display: grid;
-  grid-template-columns: minmax(134px, 1.2fr) minmax(125px, 1.2fr) minmax(135px, 1.2fr) minmax(90px, .75fr);
+  grid-template-columns: minmax(134px, 1fr) minmax(125px, 1fr) minmax(135px, 1fr);
   align-items: center;
   gap: 10px clamp(12px, 1.9vw, 29px);
   margin: 0 0 13px;

@@ -25,7 +25,7 @@
 .identity small { color: var(--muted); font-size: 11px; }
 .meter { min-width: 0; }
 .meter > div { display: flex; justify-content: space-between; gap: 6px; align-items: baseline; }
-.meter span, .dao-picker > span { color: #d6c7b5; font-size: 11px; }
+.meter span { color: #d6c7b5; font-size: 11px; }
 .meter strong { font: 500 13px var(--mono); color: var(--paper); white-space: nowrap; }
 .meter small { font-size: 10px; color: #a99b91; }
 progress { display: block; width: 100%; height: 5px; margin-top: 7px; border: 0; border-radius: 2px; background: #443839; overflow: hidden; appearance: none; }
@@ -34,9 +34,7 @@ progress::-webkit-progress-value { background: var(--meter, var(--gold)); transi
 progress::-moz-progress-bar { background: var(--meter, var(--gold)); }
 .meter.red { --meter: #ca655f; }
 .meter.jade { --meter: #74aba2; }
-.dao-picker { display: grid; gap: 4px; }
 select, .parameters input { background: #251e20; color: var(--paper); border: 1px solid #d5be7740; padding: 5px 8px; }
-.dao-picker select { font-size: 12px; color: var(--aura); }
 .calamity { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; padding: 7px 10px; background: #632326; color: #ffd5cd; border: 1px solid #bb5455; border-radius: 4px; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(292px, 335px); gap: 17px; align-items: start; }
 .columns.collapsed { grid-template-columns: minmax(0, 1fr) 190px; }
@@ -187,7 +185,6 @@ select, .parameters input { background: #251e20; color: var(--paper); border: 1p
   .workspace { padding: 10px 10px 64px; }
   .status-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 9px; margin-bottom: 10px; }
   .identity { grid-column: span 2; }
-  .dao-picker { grid-column: 3; grid-row: 1; }
   .columns, .columns.collapsed { display: block; }
   .systems { display: none; }
   .mobile-systems { display: flex; align-items: center; gap: 6px; padding: 8px 11px; position: fixed; z-index: 4; bottom: 12px; right: 11px; border: 1px solid #b7905b; color: #fae6bd; background: #3e2427; box-shadow: 0 4px 16px #0008; min-height: 42px; }

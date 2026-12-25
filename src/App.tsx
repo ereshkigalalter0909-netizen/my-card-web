@@ -266,8 +266,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     })
   }
 
-  function setStats(update: (old: Stats) => Stats, nextDao = dao) {
-    const next = updateLive(chat, update(stats), nextDao)
+  function setStats(update: (old: Stats) => Stats) {
+    const next = updateLive(chat, update(stats))
     return store(async () => {
       await saveChat(next)
       setChat(next)
@@ -500,7 +500,6 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           <summary>角色变量 · 生命 {stats.health} ／ 灵力 {stats.spirit}</summary>
           <pre>{JSON.stringify(variables.cardData ?? state, null, 2)}</pre>
         </details>
-        <label className="dao-picker"><span>证道预览</span><select id="select-dao-state" value={dao} disabled={busy} onChange={e => { void setStats(old => old, Number(e.target.value)); setToast(`氛围已切换 · ${daoStates[Number(e.target.value)]}`) }}>{daoStates.map((state, index) => <option key={state} value={index}>{state}</option>)}</select></label>
         {location.当前劫难 && <p className="calamity"><ImperialSealBadge text="凶劫" /><Flame size={15} /> 当前劫难 · {location.当前劫难}</p>}
         <section className="desk-status-group desk-inventory">
           <h3>储物栏</h3>

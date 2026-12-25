@@ -114,16 +114,14 @@
 .identity-name { font-size: 20px; color: #392820; }
 .identity-name span { color: #873a31; border-color: #9b51466b; }
 .identity small { color: #735748; }
-.meter span, .dao-picker > span { color: #6e5447; }
+.meter span { color: #6e5447; }
 .meter strong { color: #51392e; }
 .meter small { color: #745d4d; }
 progress { height: 3px; margin-top: 5px; }
 progress, progress::-webkit-progress-bar { background: #d2b99b64; }
 .meter.red { --meter: #a7463b; }
 .meter.jade { --meter: #64827a; }
-.dao-picker { margin-top: 2px; }
 select, .parameters input { background: #fff8ec; border-color: var(--gold-line); color: var(--ink); }
-.dao-picker select { color: #684332; }
 .calamity { background: #f0d6cc; color: #7b2c27; }
 .reader {
   min-width: 0;
@@ -222,7 +220,6 @@ select, .parameters input { background: #fff8ec; border-color: var(--gold-line);
   .scroll-body { display: block; width: calc(100% - 32px); margin-top: -11px; }
   .status-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px 9px; border: 0; border-bottom: 1px solid #a0784a52; padding: 0 0 10px; margin: 0 0 13px; }
   .identity { grid-column: 1 / 3; }
-  .dao-picker { grid-column: 3; grid-row: 1; margin-top: 0; }
   .meter strong { font-size: 11px; }
   .meter small { font-size: 9px; }
   .toast-container { bottom: 14px; }
