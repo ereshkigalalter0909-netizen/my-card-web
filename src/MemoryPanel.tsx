@@ -3,6 +3,7 @@ import { Pin, Plus, Trash2 } from 'lucide-react'
 import { newChatId, type ChatSession } from './sillytavern/chat'
 import { characterMemories } from './sillytavern/character-memory'
 import { aliases } from './sillytavern/character-aliases'
+import { CharacterPanel } from './CharacterPanel'
 import { categories, interval, roundCount, memories, recall, reviseMemory, type Memory } from './sillytavern/memory'
 import './memory.css'
 
@@ -11,9 +12,10 @@ type Props = {
   draft: string
   busy: boolean
   save: (next: ChatSession) => Promise<void>
+  onToggle: (name: string) => void
 }
 
-export function MemoryPanel({ chat, draft, busy, save }: Props) {
+export function MemoryPanel({ chat, draft, busy, save, onToggle }: Props) {
   const [people, setPeople] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -58,7 +60,7 @@ export function MemoryPanel({ chat, draft, busy, save }: Props) {
       <small>第 {chat.messages.length} 层{!people && ' · 共 ' + rows.length + ' 条'}</small>
       {!people && <button type="button" disabled={busy || !!edit} onClick={() => begin()}><Plus size={15}/>新增记忆</button>}
     </div>
-    {people ? <CharacterMemoryPanel chat={chat}/> : <>
+    {people ? <CharacterMemoryPanel chat={chat} busy={busy} onToggle={onToggle}/> : <>
     <p className="memory-tip">每 {interval} 轮合记一条，距下次记录还差 {remaining} 轮。开启调用后，最多 8 条相关记忆会随下一轮发送给所选接口，置顶优先。</p>
     {edit ? <form onSubmit={e => {
       e.preventDefault()
@@ -113,19 +115,25 @@ export function MemoryPanel({ chat, draft, busy, save }: Props) {
   </section>
 }
 
-function CharacterMemoryPanel({chat}: Pick<Props,'chat'>) {
+function CharacterMemoryPanel({chat,busy,onToggle}: Pick<Props,'chat'|'busy'|'onToggle'>) {
   const [query,setQuery] = useState('')
   const [selected,setSelected] = useState('')
   const people = useMemo(()=>characterMemories(chat),[chat])
   const key = query.trim().toLowerCase()
   const visible = people.filter(p=>!key || p.name.toLowerCase().includes(key) ||
     Object.entries(aliases).some(([alias,name])=>name === p.name && alias.toLowerCase().includes(key)) ||
+    p.panel?.changes.some(row=>row.value.toLowerCase().includes(key)) ||
     p.entries.some(row=>('第' + row.floor + '层' + row.kind + row.text).toLowerCase().includes(key)))
   const active = visible.find(p=>p.name === selected) ?? visible[0]
   return <>
     <p className="memory-tip">根据本存档的楼层快照和正文整理。开启调用后，只有在场且已加载设定的角色会带上相关旧忆。</p>
+    {!!chat.pinnedCharacters?.length && <div className="hongchen-pins">
+      <strong>每轮读取</strong>
+      {chat.pinnedCharacters.map(name=><button type="button" key={name} disabled={busy}
+        onClick={()=>onToggle(name)}>取消标记 · {name}</button>)}
+    </div>}
     <input aria-label="搜索角色记忆" type="search" value={query} onChange={e=>setQuery(e.target.value)}
-      placeholder="搜索姓名、别名、往事或楼层"/>
+      placeholder="搜索姓名、别名、衣着、想法、往事或楼层"/>
     {active ? <div className="memory-pages">
       <div className="memory-list" key={query}>
         {visible.map(person=><button type="button" key={person.name} aria-current={active === person}
@@ -135,7 +143,10 @@ function CharacterMemoryPanel({chat}: Pick<Props,'chat'>) {
         </button>)}
       </div>
       <article key={active.name} aria-label={active.name + '的过往记忆'}>
-        <h3>{active.name} · 过往记忆</h3>
+        <h3>{active.name}</h3>
+        {active.panel && <CharacterPanel panel={active.panel}/>}
+        <h3>过往记忆</h3>
+        {!active.entries.length && <p>尚无相处片段。</p>}
         {active.entries.slice().reverse().map((row,i)=><p key={i}>
           <small>第 {row.floor} 层 · {row.kind}</small><br/>{row.text}
         </p>)}

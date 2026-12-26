@@ -32,7 +32,8 @@ function CastImage({ name, src, thumbnail = false }: { name: string; src?: strin
 type PortraitProps = { name: string; opening: number; variant?: string }
 
 export function CharacterPortrait(props: PortraitProps) {
-  const portraits = usePublishedPortraits()
+  // The scene already refreshes portraits. Detail views only subscribe.
+  const portraits = usePublishedPortraits(false)
   return <PortraitFace {...props} portraits={portraits} />
 }
 

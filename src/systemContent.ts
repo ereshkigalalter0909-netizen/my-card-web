@@ -40,7 +40,6 @@ export function panelRows(state: ZhutianGameState, arts?: string[][], treasure =
     ],
     [
       ...state.在场人物.map(person => [`在场 · ${person.威胁等级}`, person.姓名, `${person.境界}，${person.当前状态}，${person.对玩家态度}。隐情：${person.隐藏动机}`, state.世界定位.当前界域]),
-      ...state.世界定位.区域人物.map(person => ['同域踪迹', person.姓名, `${person.身份}。当前位置：${person.当前位置}。状态：${person.状态}。`, state.世界定位.当前界域]),
     ],
   ]
 }

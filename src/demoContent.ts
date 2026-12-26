@@ -7,7 +7,7 @@ export const panels = [
   { key: 'lingshou', name: '灵兽', icon: Dog, subtitle: '契约灵兽、仙僵与傀儡' },
   { key: 'zongmen', name: '宗门', icon: Landmark, subtitle: '天剑门外门 · 诸天声望 18' },
   { key: 'tianji', name: '天机', icon: ScanEye, subtitle: '黑伤魂系统 · 天命与纪要' },
-  { key: 'hongchen', name: '红尘', icon: Users, subtitle: '在场人物、踪迹与羁绊' },
+  { key: 'hongchen', name: '红尘', icon: Users, subtitle: '相识的主要女角色与羁绊' },
 ] as const
 
 export const openings = [

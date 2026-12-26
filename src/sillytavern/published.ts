@@ -33,7 +33,9 @@ export function publishedWorld() {
   return pending
 }
 
-export function usePublishedPortraits() {
-  useEffect(() => { void publishedWorld().catch(() => undefined) }, [])
+export function usePublishedPortraits(refreshOnMount = true) {
+  useEffect(() => {
+    if (refreshOnMount) void publishedWorld().catch(() => undefined)
+  }, [refreshOnMount])
   return useSyncExternalStore(subscribe, snapshot)
 }

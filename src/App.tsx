@@ -407,8 +407,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
         {panels.map(({ key, name, icon: Icon }, index) => <button key={key} id={`tab-${surface}-${key}`} className="ink-tab" {...panelIntent(key)} aria-pressed={panel === index} onClick={() => openSystems(index)}><InkWashTab /><Icon size={15} /><span className="ink-title">{name}</span></button>)}
       </nav>
       <section className="system-content" ref={ledgerContent} aria-label={active.name}>
-        {active.key === 'hongchen' ? <HongchenLedger state={state} pins={chat.pinnedCharacters ?? []}
-          busy={busy} onToggle={toggleCharacter} surface={surface} items={items} rows={visibleItems} sortControls={sortControls} onInspect={showDetail} /> : <>
+        {active.key === 'hongchen' ? <HongchenLedger chat={chat} sort={currentSort}
+          busy={busy} onToggle={toggleCharacter} surface={surface} sortControls={sortControls} onInspect={showDetail} /> : <>
           {panel === 3 ? <CompanionTabs insects={insects} onChange={setInsects} subtitle={active.subtitle}
             beastCount={state.灵兽面板.length} guCount={state.蛊.length} /> :
             <div className="system-heading"><div><span className="eyebrow">{String(panel + 1).padStart(2, '0')} / 07</span><h3>{active.name}</h3><p>{panel === 5 ? shop.已激活系统 + ' · 天命与纪要' : panel === 4 ? state.宗门面板.宗门名称 + ' · 诸天声望 ' + state.宗门面板.诸天声望 : active.subtitle}</p></div><active.icon size={36} strokeWidth={1} /></div>}
@@ -619,7 +619,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
         <div className="overlay-head"><div><span className="eyebrow">{overlay === 'archive' || overlay === 'presets' ? (api ? '已配置接口' : '尚未配置接口') : '苍玄界'}</span><h2 id="overlay-title" tabIndex={-1}>{overlayNames[overlay]}</h2></div><button id="btn-close-overlay" data-sound="back" aria-label="关闭" onClick={closeOverlay}><X size={21} /></button></div>
 
 
-        {overlay === 'memory' && <MemoryPanel chat={chat} draft={draft} busy={busy} save={async next => {
+        {overlay === 'memory' && <MemoryPanel chat={chat} onToggle={toggleCharacter} draft={draft} busy={busy} save={async next => {
           setWriting(true)
           try { await saveChat(next); setChat(next) } finally { setWriting(false) }
         }}/>}
@@ -647,7 +647,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
         {overlay === 'shop' && <><div className="shop-balance"><Zap size={18} /> <span>可用源点</span><strong>{stats.points}</strong></div><nav className="shop-tabs" aria-label="小卖部">{(['兑换', '抽取'] as const).map((tab, index) => <button id={`btn-shop-tab-${index}`} key={tab} aria-pressed={shopTab === tab} onClick={() => setShopTab(tab)}>{tab}</button>)}</nav>
           {shopTab === '兑换' ? <><label className="filter" htmlFor="select-shop-category">货架分类 <select id="select-shop-category" value={category} onChange={e => setCategory(e.target.value)}>{['全部', ...goods.map(good => good.category)].map(value => <option key={value}>{value}</option>)}</select></label>{goods.filter(good => category === '全部' || good.category === category).map(good => <div className="product" key={good.id}><div><small>{good.category} · {good.id === 'art' ? '分支限购一次' : '不限购'}</small><h3>{good.name}</h3><p>{good.description}</p></div><div className="product-actions"><button id={`btn-shop-detail-${good.id}`} onClick={() => showOffer(good.id)}>查看详情</button><button id={`btn-redeem-${good.id}`} onClick={() => redeem(good)}>{good.id === 'art' && stats.learnedArt ? '已习得' : `${good.price} 源点`}</button></div></div>)}</> : <div className="preview draw"><Sparkles size={24} /><h3>外门补给池</h3><p>每次消耗 20 源点。演示奖池按开局和本分支的抽取次数轮转。</p><ul className="draw-pool">{drawPool.map(prize => <li key={prize.name}>{prize.name} · {prize.description}</li>)}</ul><button id="btn-shop-draw" className="primary" onClick={draw}>抽取一次</button>{stats.draws > 0 && <details><summary id="toggle-draw-history">抽取记录 · {stats.draws} 次</summary><ol>{Array.from({ length: Math.min(stats.draws, 8) }, (_, offset) => stats.draws - offset - 1).map(index => <li key={index}>第 {index + 1} 次 · {drawPool[(opening + index) % drawPool.length].name}</li>)}</ol></details>}</div>}</>}
 
-        {overlay === 'detail' && <ItemDetail opening={opening} native={!!variables.cardData} row={details} state={state}>
+        {overlay === 'detail' && <ItemDetail chat={chat} opening={opening} native={!!variables.cardData} row={details} state={state}>
           {detailOffer && <button id="btn-detail-redeem" className="primary" onClick={() => redeem(detailOffer)}>兑换 · {detailOffer.price} 源点</button>}
           {details[1] === '镇煞铜铃' && <button id="btn-equip-bell" className="primary" disabled={busy} onClick={() => { setStats(old => ({ ...old, bellEquipped: !old.bellEquipped })); setOverlay(detailSource); setToast(stats.bellEquipped ? '已卸下镇煞铜铃。' : '已装备镇煞铜铃。') }}>{stats.bellEquipped ? '卸下铜铃' : '装备铜铃'}</button>}
           {!detailOffer && details[1] === '回灵丹' && <button id="btn-use-pill" className="primary" disabled={!stats.pills || stats.spirit >= 100 || busy} onClick={() => { setStats(old => ({ ...old, spirit: clamp(old.spirit + 12), pills: old.pills - 1 })); setOverlay(detailSource); setToast('已服用回灵丹 · 灵力恢复') }}>使用回灵丹 · 余 {stats.pills}</button>}

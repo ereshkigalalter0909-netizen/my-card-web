@@ -1,15 +1,16 @@
-import type { ReactNode } from 'react'
-import { BookOpen, ChevronDown, ChevronRight, MapPin, Bookmark, X } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
+import { BookOpen, ChevronDown, ChevronRight, Bookmark, X } from 'lucide-react'
 import type { ZhutianGameState } from './gameState'
+import { hongchenPanels, characterName } from './sillytavern/character-panels'
+import type { ChatSession } from './sillytavern/chat'
+import { sortedRows, type Sort } from './ledgerSort'
 import './hongchen.css'
 
 type Row = readonly string[]
 type Props = {
-  state: ZhutianGameState
+  chat: ChatSession
   surface: string
-  items: readonly Row[]
-  rows: readonly Row[]
-  pins: string[]
+  sort?: Sort
   busy: boolean
   onToggle: (name: string) => void
   sortControls: ReactNode
@@ -33,6 +34,7 @@ function PersonSeal({ present }: { present: boolean }) {
 
 function Bond({ person, id }: { person: ZhutianGameState['角色面板'][number]; id: string }) {
   const value = person.好感度
+  const memories = person.羁绊记忆 ?? []
   const zero = 100 / 220 * 100
   const mark = (Math.max(-100, Math.min(120, value)) + 100) / 220 * 100
   return <div className="person-bond">
@@ -43,25 +45,25 @@ function Bond({ person, id }: { person: ZhutianGameState['角色面板'][number]
         <b style={{ left: zero + '%' }} />
       </span>
       <strong>{value}<small> / 120</small></strong>
-      <span>{person.关系阶段}</span>
+      <span>{person.关系阶段 !== '无' && person.关系阶段}</span>
     </div>
     <details>
-      <summary id={id}><BookOpen size={15} />羁绊记忆 <span>{person.羁绊记忆.length}</span><ChevronDown size={15} /></summary>
-      {person.羁绊记忆.length ? <ul>{person.羁绊记忆.map((memory, i) => <li key={i}>{memory}</li>)}</ul> : <p>暂无羁绊记忆</p>}
+      <summary id={id}><BookOpen size={15} />羁绊记忆 <span>{memories.length}</span><ChevronDown size={15} /></summary>
+      {memories.length ? <ul>{memories.map((memory, i) => <li key={i}>{memory}</li>)}</ul> : <p>暂无羁绊记忆</p>}
     </details>
   </div>
 }
 
-export function HongchenLedger({ state, surface, items, rows, pins, busy, onToggle, sortControls, onInspect }: Props) {
-  const present = state.在场人物
-  const nearby = state.世界定位.区域人物
-  const indices = new Map(items.map((row, index) => [row, index]))
-  const bonds = new Map(state.角色面板.map(person => [person.姓名, person]))
+export function HongchenLedger({ chat, sort, surface, busy, onToggle, sortControls, onInspect }: Props) {
+  const people = useMemo(() => hongchenPanels(chat), [chat])
+  const indexByName = new Map(people.map((p, i) => [p.name, i]))
+  const pins = (chat.pinnedCharacters ?? []).filter(name => indexByName.has(characterName(name)))
+  const rows = sortedRows(people.map(p => [p.present ? '在场 · ' + (p.threat ?? '相识') : '曾遇', p.name, p.status ?? '', p.realm ?? '']), sort)
   return <>
     <header className="people-heading">
       <h3 className="ink-title">红尘</h3>
       <span className="people-volume">卷七</span>
-      <p>在场 <b>{present.length}</b> 人<span>·</span>同域踪迹 <b>{nearby.length}</b> 人</p>
+      <p>相识 <b>{people.length}</b> 人<span>·</span>在场 <b>{people.filter(p => p.present).length}</b> 人</p>
       {sortControls}
     </header>
     <div className="ledger-entries" id={`scroll-${surface}-hongchen`} tabIndex={0} role="region" aria-label="红尘列表">
@@ -72,32 +74,31 @@ export function HongchenLedger({ state, surface, items, rows, pins, busy, onTogg
         <small>标记仅在本存档生效，离场后仍读取资料，不改变在场状态。</small>
       </div>
       {rows.map(item => {
-        const index = indices.get(item)!
         const name = item[1]
-        const here = present[index]
-        const trace = nearby[index - present.length]
-        const person = bonds.get(name)
+        const index = indexByName.get(name)!
+        const p = people[index]
+        const here = p.present
+        const person = p.bond
+        const pinned = pins.find(n => characterName(n) === name)
         return <article className="person-entry" key={item[0] + name} data-present={!!here}>
           <button className="person-overview" id={`btn-${surface}-hongchen-item-${index}`} onClick={() => onInspect(item)}>
             <PersonSeal present={!!here} />
             <span className="person-main">
-              <span className="person-name"><b className="ink-title">{name}</b><span>{here ? '在场' : '同域踪迹'}</span></span>
-              <span className="person-bio">{[item[3], here?.境界 ?? trace?.身份, person?.当前服装].filter(Boolean).join('  ·  ')}</span>
+              <span className="person-name"><b className="ink-title">{name}</b><span>{p.dead ? '已故' : here ? '在场' : '离场'}</span></span>
+              <span className="person-bio">{[p.realm, p.level && (p.level + (p.projected ? "（推演）" : "")), p.ageLabel, p.outfit].filter(Boolean).join(" · ")}</span>
             </span>
             <span className="person-open">详情<ChevronRight size={16} /></span>
-            <span className="person-state">{here
-              ? <><span>{here.威胁等级}</span>{here.当前状态}，{here.对玩家态度}</>
-              : <><MapPin size={15}/>{trace.当前位置} · {trace.状态}</>}</span>
+            <span className="person-state">{!here && <span>第 {p.floor} 层相见</span>}{[p.status, p.attitude].filter(Boolean).join("，") || "查看角色面板"}</span>
           </button>
-          <button className="hongchen-pin" type="button" disabled={busy} aria-pressed={pins.includes(name)}
-            aria-label={'标记角色 ' + name} onClick={() => onToggle(name)}>
-            <Bookmark size={15} fill={pins.includes(name) ? 'currentColor' : 'none'}/>
-            {pins.includes(name) ? '已标记' : '标记角色'}
+          <button className="hongchen-pin" type="button" disabled={busy} aria-pressed={!!pinned}
+            aria-label={'标记角色 ' + name} onClick={() => onToggle(pinned ?? name)}>
+            <Bookmark size={15} fill={pinned ? 'currentColor' : 'none'}/>
+            {pinned ? '已标记' : '标记角色'}
           </button>
           {person && <Bond person={person} id={`toggle-${surface}-bond${index ? '-' + index : ''}`} />}
         </article>
       })}
-      {!rows.length && <p className="muted">此地暂无人物踪迹。</p>}
+      {!rows.length && <p className="muted">尚未遇见主要女角色。相识后，即使离场也会留在红尘。</p>}
     </div>
   </>
 }

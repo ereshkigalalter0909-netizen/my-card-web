@@ -1,10 +1,10 @@
 import type { ChatSession } from './chat'
 import { aliases } from './character-aliases'
+import { characterName as canonical, characterPanels } from './character-panels'
 
 type Entry = { floor: number; kind: '羁绊' | '关系' | '态度' | '相处片段'; text: string }
 type Person = { name: string; present: boolean; entries: Entry[] }
 type Names = Record<string,string>
-const canonical = (s: string, names: Names) => Object.hasOwn(names,s) ? names[s] : s
 const important = /约定|相约|约好|重逢|再见|救|承诺|发誓|立誓|恩情|身世|托付|结为|决裂|背叛|分别|告别|道别|诀别/
 const privateScene = /不知情|无人知|并不知|未曾告知|远在|另一边|与此同时|背地|背着|暗自|心中|心想|心道|内心|暗想|独自|梦中|听说|据说|传闻|如果|假如|倘若|假设|要是|[？?]/
 const meaningful = (s: string) => !!s && !/^(无|暂无|未知|无记录|未记录|暂无记忆|无记忆|未设定|空|null|none|-|\d+)$/i.test(s)
@@ -12,7 +12,7 @@ const meaningful = (s: string) => !!s && !/^(无|暂无|未知|无记录|未记�
 // Rebuild only from snapshots on this branch. No separate store can survive a
 // rewind, and no generated summary, player draft or hidden motive is indexed.
 export function characterMemories(chat: ChatSession, names: Names = aliases, only?: Set<string>) {
-  const current = new Set(chat.variables.state.在场人物.map(p=>canonical(p.姓名,names)))
+  const panels = characterPanels(chat,names,only)
   const people = new Map<string,Person>()
   const seen = new Map<string,Set<string>>()
   const latest = new Map<string,string>()
@@ -21,7 +21,7 @@ export function characterMemories(chat: ChatSession, names: Names = aliases, onl
     const state = variablesAfter.state
     const floor = index + 1
     const add = (name: string, kind: Entry['kind'], raw: string) => {
-      const text = raw.trim()
+      const text = raw?.trim() ?? ''
       if (!meaningful(name) || !meaningful(text) || (only && !only.has(name))) return
       if (kind === '关系' || kind === '态度') {
         const key = name + '/' + kind
@@ -33,7 +33,7 @@ export function characterMemories(chat: ChatSession, names: Names = aliases, onl
         history.add(text)
         seen.set(name,history)
       }
-      if (!people.has(name)) people.set(name,{name,present:current.has(name),entries:[]})
+      if (!people.has(name)) people.set(name,{name,present:!!panels.get(name)?.present,entries:[]})
       people.get(name)!.entries.push({floor,kind,text})
     }
     const present = new Set<string>()
@@ -44,7 +44,7 @@ export function characterMemories(chat: ChatSession, names: Names = aliases, onl
     }
     for (const p of state.角色面板) {
       const name = canonical(p.姓名,names)
-      for (const line of p.羁绊记忆) add(name,'羁绊',line)
+      for (const line of p.羁绊记忆 ?? []) add(name,'羁绊',line)
       if (present.has(name) || previous.has(name)) add(name,'关系',p.关系阶段)
     }
     // Use a named, short interaction only. On the departure floor keep
@@ -68,8 +68,12 @@ export function characterMemories(chat: ChatSession, names: Names = aliases, onl
     }
     previous = present
   })
-  return [...people.values()].sort((a,b)=> Number(b.present)-Number(a.present) ||
-    b.entries.at(-1)!.floor-a.entries.at(-1)!.floor)
+  for (const [name,panel] of panels) {
+    if (!people.has(name)) people.set(name,{name,present:panel.present,entries:[]})
+  }
+  return [...people.values()].map(p=>({...p,panel:panels.get(p.name)}))
+    .sort((a,b)=> Number(b.present)-Number(a.present) ||
+      (b.entries.at(-1)?.floor ?? b.panel?.floor ?? 0)-(a.entries.at(-1)?.floor ?? a.panel?.floor ?? 0))
 }
 
 export function characterPrompt(chat: ChatSession, loaded: Set<string>, names: Names, budget: number) {
@@ -81,12 +85,12 @@ export function characterPrompt(chat: ChatSession, loaded: Set<string>, names: N
   const footer = '\n【人物旧忆结束】'
   let remaining = Math.min(2700,budget) - encoder.encode(header + footer).length
   if (remaining < 50) return ''
-  const ranked = characterMemories(chat,names,active).map(({name,entries})=>{
+  const ranked = characterMemories(chat,names,active).map(({name,entries,panel})=>{
     const recent = entries.slice().reverse()
     const events = recent.filter(e=>e.kind === '羁绊' || e.kind === '相处片段')
     const priority = [events[0],...events.filter(e=>important.test(e.text)).slice(0,3),
       recent.find(e=>e.kind === '关系'),recent.find(e=>e.kind === '态度'),...events.slice(0,5)]
-    return {name,rows:[...new Set(priority.filter((e): e is Entry => !!e))], selected:[] as Entry[]}
+    return {name,panel,rows:[...new Set(priority.filter((e): e is Entry => !!e))], selected:[] as Entry[]}
   })
   for (let i=0; i<8; i++) {
     for (const {name,rows,selected} of ranked) {
@@ -101,6 +105,18 @@ export function characterPrompt(chat: ChatSession, loaded: Set<string>, names: N
   function format(name: string, row: Entry) {
     return '\n' + name + ' · 第' + row.floor + '层 · ' + row.kind + '：' + row.text
   }
-  const body = ranked.map(({name,selected})=>selected.sort((a,b)=>a.floor-b.floor).map(e=>format(name,e)).join('')).join('')
+  // Give old promises priority. Private thoughts and motives stay out of recall.
+  const body = ranked.map(({name,selected,panel})=>{
+    const past = selected.sort((a,b)=>a.floor-b.floor).map(e=>format(name,e)).join('')
+    if (!panel || panel.dead) return past
+    const details = [panel.ageLabel?.replaceAll(' ',''),panel.level,
+      !panel.defaultOutfit && panel.outfit && panel.outfit.length <= 72 && panel.outfit].filter(Boolean)
+    if (!details.length) return past
+    const line = '\n'+name+' · 年表参考（已计流年，剧情实录优先）· '+details.join('，')
+    const size = encoder.encode(line).length
+    if (size > remaining) return past
+    remaining -= size
+    return past + line
+  }).join('')
   return body ? header + body + footer : ''
 }
