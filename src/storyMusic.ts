@@ -31,7 +31,8 @@ export const playlists: Record<Mood | War, readonly string[]> = {
   史诗决战: localTracks('离谱琴社 - 弥天 画江湖之不良人 民乐重奏', '薄彩生 - 赤黑诀别'),
   悲壮之战: localTracks('VOLT,Distress - 果宝特攻交响曲'),
   温柔旖旎: localTracks('关大洲 - 奎文_H', '雪糕超人耶 - 一梦烟雨'),
-  悲伤: [], 突破登仙: [],
+  悲伤: localTracks('仙侠道游戏 - 悲伤'),
+  突破登仙: [],
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
 }
