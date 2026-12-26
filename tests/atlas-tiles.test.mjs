@@ -9,6 +9,7 @@ import {atlasPixels, atlasTiles} from '../src/atlas-tiles.ts'
 
 const {w,h}=atlasPixels
 const all=atlasTiles(0,0,w,h,w,h)
+const spiritTiles=atlasTiles(0,0,w,h,w,h,true)
 
 test('the repainted cloud area cannot reuse the old immutable tiles',()=>{
   const clouds=all.filter(t=>t.x<=4414 && t.x+t.w>4012 && t.y<=1520 && t.y+t.h>1347)
@@ -16,18 +17,18 @@ test('the repainted cloud area cannot reuse the old immutable tiles',()=>{
   for(const {src} of clouds) assert.ok(!/^\/ornaments\/atlas-v3\/\d-\d\.webp$/.test(src),src)
 })
 
-test('every tile is present and matches its position in the high-resolution panorama',()=>{
-  assert.equal(new Set(all.map(t=>t.src)).size,48)
+for (const [realm,tiles] of [['凡界',all],['灵界',spiritTiles]]) test(realm+' every tile is present and matches its position in the high-resolution panorama',()=>{
+  assert.equal(new Set(tiles.map(t=>t.src)).size,48)
   let area=0
-  for(const t of all){
+  for(const t of tiles){
     const img=readFileSync(new URL('../public'+t.src,import.meta.url))
     assert.equal(img.toString('ascii',8,16),'WEBPVP8 ')
     assert.equal(img.readUInt16LE(26)&0x3fff,t.w)
     assert.equal(img.readUInt16LE(28)&0x3fff,t.h)
     const right=t.x+t.w, bottom=t.y+t.h
     assert.ok(right<=w && bottom<=h)
-    if(right<w) assert.ok(all.some(next=>next.x===right-2 && next.y===t.y))
-    if(bottom<h) assert.ok(all.some(next=>next.y===bottom-2 && next.x===t.x))
+    if(right<w) assert.ok(tiles.some(next=>next.x===right-2 && next.y===t.y))
+    if(bottom<h) assert.ok(tiles.some(next=>next.y===bottom-2 && next.x===t.x))
     area+=(t.w-(right<w?2:0))*(t.h-(bottom<h?2:0))
   }
   assert.equal(area,w*h)
@@ -79,7 +80,7 @@ test('map tiles remain private and expire with the player session',t=>{
     }))
   }
   const expires=Date.now()+60000
-  for(const {src} of all){
+  for(const {src} of [...all,...spiritTiles]){
     const guest=request(src)
     assert.equal(guest.status,401)
     assert.equal(guest.headers.get('cache-control'),'private, no-store')
@@ -90,5 +91,6 @@ test('map tiles remain private and expire with the player session',t=>{
     const ttl=player.headers.get('cache-control').match(/^private, max-age=(\d+), immutable$/)
     assert.ok(ttl && Number(ttl[1])>0 && Number(ttl[1])<=60)
   }
-  assert.equal(request('/ornaments/atlas-detail.webp',expires).headers.get('cache-control'),'private, no-cache')
+  for(const src of ['/ornaments/atlas-detail.webp','/ornaments/atlas-spirit/detail.webp'])
+    assert.equal(request(src,expires).headers.get('cache-control'),'private, no-cache')
 })
