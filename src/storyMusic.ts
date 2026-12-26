@@ -30,17 +30,29 @@ export const playlists: Record<Mood | War, readonly string[]> = {
   激烈战斗: localTracks('关大洲 - 鉴丹心'),
   史诗决战: localTracks('离谱琴社 - 弥天 画江湖之不良人 民乐重奏', '薄彩生 - 赤黑诀别'),
   悲壮之战: localTracks('VOLT,Distress - 果宝特攻交响曲'),
+  RE专属战斗: localTracks('海南DJ茂 - Una Mattina (DJ版)'),
   温柔旖旎: localTracks('关大洲 - 奎文_H', '雪糕超人耶 - 一梦烟雨'),
   悲伤: localTracks('仙侠道游戏 - 悲伤'),
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
 }
 export type Mood = '清幽日常' | '仙境空灵' | '市井繁华' | '山野游历' | '神秘探索' | '阴森诡谲' |
-  '紧张悬疑' | '激烈战斗' | '史诗决战' | '悲壮之战' | '温柔旖旎' | '悲伤' | '离别重逢'
+  '紧张悬疑' | '激烈战斗' | '史诗决战' | '悲壮之战' | 'RE专属战斗' | '温柔旖旎' | '悲伤' | '离别重逢'
 
 const combat = /厮杀|激战|交锋|斗法|搏杀|交手|反杀|迎战|劈斩|刀剑相撞|挥剑斩|出剑|杀入|轰击|出招|对决|剑气.{0,8}(?:斩|袭|刺|劈|纵横)/
 const epicBattle = /决战|宗门大战|古魔入侵|魔军攻城/
 const epicCombatContext = /决死一战|万军|两军|守城战|大军压境|万千修士|圣祖|魔将|兽潮/
+// UID 274 ties the music to the equipped system, including friendly sparring.
+const reSystem = /^(?:(?:resident\s*evil|re)(?:[\s−–—:_-]*sorrowful\s*night)?|sorrowful\s*night|生化危机)(?:\s*系统)?$/i
+const reAction = /切磋|过招|生死相搏|交战|缠斗|激斗|死战|决战|(?:开始|展开|投入|进入)了?战斗|战斗(?:开始|爆发|打响)|扣动了?扳机|开枪|开火(?!做饭|生火|煮|烧|炼丹)|扫射|射击/
+const inactiveCombat = /旁观|观战|观摩|观看|(?:邀|准备|约定|提议|想要|拒绝|还没|不曾|并非|不愿|请求|即将)[^，。]{0,10}(?:切磋|过招|交手|决战|战斗|开枪|开火|扣动)/
+
+function reBattle(lines: string[], combatHint: boolean) {
+  const active = lines.filter(line => !inactiveCombat.test(line))
+  if (active.some(line => combat.test(line) || reAction.test(line))) return true
+  return combatHint && active.length === lines.length
+}
+
 const offScene = /回想|想起|忆起|当年|传闻|听说|据说|传言|若是|假如|倘若|计划|打算|明日|未曾|并未|尚未/
 const hollowVictory = /惨胜|虽胜犹败|虽胜如败|赢了.{0,12}(?:却|但).{0,5}输了/
 const victory = /赢了|获胜|取胜|胜利|得胜|战胜|击退|击溃|守住了|保住了|打赢/
@@ -111,7 +123,7 @@ export function storyMood(chat: ChatSession): Mood {
   const last = chat.messages.at(-1)?.parsed
   const raw = last?.maintext?.trim() ?? ''
   const narration = waveBody(raw).story.replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/g, '')
-  const scene = narration.split(/战斗结束|战事已毕|战罢|战后|收剑入鞘|尘埃落定|危机解除|恢复平静|偃旗息鼓/).at(-1)!
+  const scene = narration.split(/(?:战斗|切磋|比试|交手)(?:(?:已经|已)?结束|过后)|双方收手|战事已毕|战罢|战后|收剑入鞘|尘埃落定|危机解除|恢复平静|偃旗息鼓/).at(-1)!
   const lines = scene.split(/[。！？；\n]/)
   const present = lines.filter(line => !offScene.test(line) && !/昔日|没有|未能|不再/.test(line))
   const text = present.join('。')
@@ -119,9 +131,12 @@ export function storyMood(chat: ChatSession): Mood {
   // those passages could not have supplied it. Re's aura stays independent.
   const hint = scene === raw && present.length === lines.length
     ? emotionHints.get(last?.patch?.情感环境) : undefined
-  if (isTragicBattle(lines, hint === '激烈战斗')) return '悲壮之战'
+  const combatHint = hint === '激烈战斗'
+  const system = state.MudShooter的小卖部?.已激活系统?.trim() ?? ''
+  if (reSystem.test(system) && reBattle(present, combatHint)) return 'RE专属战斗'
+  if (isTragicBattle(lines, combatHint)) return '悲壮之战'
   if (epicBattle.test(text)) return '史诗决战'
-  if (combat.test(text) || hint === '激烈战斗') {
+  if (combat.test(text) || combatHint) {
     return epicCombatContext.test(text) ? '史诗决战' : '激烈战斗'
   }
   // The same moment can carry tears, warmth or joy. Prefer the event over its emotion.

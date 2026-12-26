@@ -191,6 +191,43 @@ test('跨界入侵 alone neither starts combat music nor upgrades an ordinary fi
   assert.equal(storyMood(scene('古魔入侵，边城烽火四起。')), '史诗决战')
 })
 
+test('only a bound Sorrowful Night system replaces active fights and sparring with its song', () => {
+  function cue(text, system = 'Resident Evil −Sorrowful Night', patch = {}) {
+    const chat = scene(text, patch)
+    chat.variables.state.MudShooter的小卖部 = { 已激活系统: system }
+    return storyMood(chat)
+  }
+  for (const text of [
+    '你与敌人展开生死搏杀。',
+    '你与师兄在宗门切磋过招。',
+    '战斗开始，巨兽朝你扑来。',
+    '你拔出安魂，朝扑来的妖兽扣动扳机。',
+    '魔军攻城，你迎战陨星圣祖。',
+    '你燃尽寿元，挥剑斩向敌军。',
+    '你与魔尊在雪山之巅决战。',
+  ]) assert.equal(cue(text), 'RE专属战斗', text)
+  for (const name of ['Resident Evil - Sorrowful Night系统', 'RE系统', '生化危机系统']) {
+    assert.equal(cue('双方交手。', name), 'RE专属战斗', name)
+  }
+  for (const name of ['无', '天命主角系统', 'Re:Zero系统']) {
+    assert.equal(cue('你迎战持有Resident Evil系统的敌人。', name), '激烈战斗', name)
+  }
+  assert.equal(cue('你挡住他的攻势。', undefined, { 情感环境: '战斗酣畅' }), 'RE专属战斗')
+  for (const text of [
+    '你在酒馆里听到《Una Mattina (DJ版)》的旋律。',
+    '师兄邀你切磋。你在酒馆喝茶。',
+    '你在酒馆旁观两人切磋。',
+    '你在酒馆开火做饭。',
+    '你回想起当年的搏杀。你走进酒馆。',
+    '“来过招吧！”你在酒馆坐下。',
+    '你与师兄交锋。切磋结束，你们走进酒馆。',
+    '你开枪反杀。战斗结束，你走进酒馆。',
+  ]) assert.equal(cue(text), '市井繁华', text)
+  assert.equal(cue('切磋过后，二人相拥。', undefined, { 情感环境: '战斗惨烈' }), '温柔旖旎')
+  assert.equal(cue('战斗结束，你赢了这一战。师妹却再也回不来了。'), '悲壮之战')
+  assert.equal(cue('古魔入侵，边城烽火四起。'), '史诗决战')
+})
+
 test('Vite resolves each story recording into its assigned playlist', async t => {
   const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
   t.after(() => server.close())
@@ -206,6 +243,7 @@ test('Vite resolves each story recording into its assigned playlist', async t =>
     激烈战斗: ['关大洲 - 鉴丹心'],
     史诗决战: ['离谱琴社 - 弥天 画江湖之不良人 民乐重奏', '薄彩生 - 赤黑诀别'],
     悲壮之战: ['VOLT,Distress - 果宝特攻交响曲'],
+    RE专属战斗: ['海南DJ茂 - Una Mattina (DJ版)'],
     温柔旖旎: ['关大洲 - 奎文_H', '雪糕超人耶 - 一梦烟雨'],
     悲伤: ['仙侠道游戏 - 悲伤'],
   })) {
@@ -264,6 +302,20 @@ test('UID 60 keeps Re aura semantics, rewinding the chat restores the previous c
   }
   assert.equal(storyMood(truncateChatAt(chat, 1)), '激烈战斗')
   assert.equal(storyMood(truncateChatAt(chat, 3)), '悲伤')
+
+  // A binding persists between floors, independently of the older aura flag.
+  const turn = (text, system) => {
+    const before = chat.variables.stats
+    const patch = system ? { MudShooter的小卖部: { 系统名称: system } } : {}
+    chat = appendAssistantReply(chat, chat.messages.length, '<maintext>' + text + '</maintext><vars>' + JSON.stringify(patch) + '</vars>',
+      { title: '行走', action: 1, dice: 0, before }, before)
+    return storyMood(chat)
+  }
+  assert.equal(turn('你在宗门休息。', 'Resident Evil −Sorrowful Night'), '清幽日常')
+  assert.equal(turn('你与师姐切磋。'), 'RE专属战斗')
+  const sparring = chat.messages.length - 1
+  assert.equal(turn('你与师姐交手。', '天命主角系统'), '激烈战斗')
+  assert.equal(storyMood(truncateChatAt(chat, sparring)), 'RE专属战斗')
 })
 
 test('a blocked track resumes on interaction, skips broken links and never restarts after cleanup', async t => {
