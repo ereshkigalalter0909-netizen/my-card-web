@@ -1,5 +1,8 @@
-import type { LorebookEntry } from './sillytavern/importer'
-import type { Place } from './atlas'
+import { readFileSync } from 'node:fs'
+import type { ZhutianGameState } from '../src/gameState'
+import { landmarksFor, outsideMortalMap, atlasIndex, type Roster } from '../src/atlas-lore.ts'
+import type { LorebookEntry } from '../src/sillytavern/importer'
+import { type Place, places as mortalPlaces, spiritPlaces, atlasLeads, indexAtlas } from '../src/atlas.ts'
 
 // The book contains executable templates. Only inspect literal declarations
 // and structured profile fields, never run the loader or scan the story.
@@ -195,4 +198,97 @@ export function mapRoster(entries:LorebookEntry[], landmarks:Map<string,Place>, 
     for(const place of new Set(sites)) for(const name of people) regions.push([place.name,name])
   }
   return {known,profiles,regions}
+}
+
+// Some spirit profiles are grouped by lineage, with no city in their title.
+const spiritGroups: Record<string,string> = {
+  永霜死廷:'燕北冥 玄晦 陆沉霜 白挽月 刑骨',无光幽渊:'烛九歌',太和山:'宋念卿 芸生 殷长风',
+  天剑山:'苏媚儿 勿忘 柳白衣 梦涵',天命神教:'叶非凡',
+  玲珑绣阁:'云纤纤 林微月',青阳城:'柳如龙 柳飞絮 姚清 姚江雪',玉清道宫:'姚江雪 李白狮',
+  神农谷:'苏青檀',玄蛇鬼沼:'墨素璃 墨绯璃',千丝偶冢:'桑络',锁兵古陵:'申屠狰',醉红尘古阙:'秦红绡',
+  玄羽遗天境:'商瑶瑟',栖桃村:'赵琰',紫霄仙府:'齐道衡 崔寒玉',帝丘城:'袁天罡 西陵星璇',
+  迦楼罗天:'羽洛',斟鄩城:'袁天罡 轩辕梦凰',霸下城:'楚岑',天师府:'张玄宸 张绾灵',
+  黑羽罪谷:'厉桀 墨枭 苍钺 夜翎',万壑饕渊:'吞渊 酥娘',
+  天鹏圣城:'叶擎天 叶白魁',紫霄雷城:'雷狱',青鸾百花城:'陆云飞 陆燕池',焚天凰城:'赵焚天',五光天工城:'李化玉',
+  潮汐皇城:'沧瑶光 沧清漪',怒涛蛟渊城:'亢玄戈 亢惊澜',天绡织梦城:'素锦娘',泣珠丹华城:'泠晚晴',
+  千帆蜃市城:'海无涯',幻音歌魅城:'岑晚歌',镇渊寒溟城:'湛疏影',玄溟水府:'玄汐',
+}
+
+// Offline review only. Compare the proposed links with the curated map before editing atlas-people.ts.
+export function previewAtlas(state:ZhutianGameState, entries:LorebookEntry[], flags:Record<string,unknown>, spirit=false) {
+  const places=spirit?spiritPlaces:mortalPlaces
+  const bodies=new Map(entries.map(e=>[String(e.comment ?? '').trim(),e.content]))
+  const script=(title:string)=>bodies.get(title) ?? ''
+  const events=script('世界事件触发器'), zones=script('区域加载'), cast=script('动态内容控制权')
+  const bindings=readMapBindings(zones,cast)
+  const {aliases,characters}=bindings
+  const landmarks=landmarksFor(places)
+  const {known,profiles,regions}=mapRoster(entries,landmarks,spirit,bindings)
+  const links:Roster['links']=[]
+  const add=(...link:Roster['links'][number])=>links.push(link)
+  const leads=atlasLeads(state,spirit).filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.keyword ?? r.title)))
+  for (const [site,name] of profiles) add(site,name,'人物志')
+  for (const [site,name] of regions) add(site,name,'区域关联')
+  if (spirit) {
+    const spiritEntries=entries.filter(e=>/^灵界(?:[-_]|$)/.test(String(e.comment??'')))
+    const roster=spiritEntries.map(e=>e.comment+' '+e.content).join('\n')
+    for (const [site,names] of Object.entries(spiritGroups)) {
+      for (const name of names.split(' ')) if(roster.includes(name)) add(site,name,'区域关联')
+    }
+  } else {
+    for (const [sect,name] of pairs(events,'RECRUIT_MAP')) add(sect,name,'区域关联')
+    for (const name of quotedNames(events.match(/\bALL_REPS\s*=\s*\[([^\]]+)\]/)?.[1])) add('登仙台',name,'事件')
+    const competitors=pairs(events,'TOURNAMENT_CHAR_MAP')
+    for(const [name,path] of competitors) {
+      add('中州论道台',name,'事件')
+      if(outsideMortalMap(path)) continue
+      const site=path.split('-').at(-2)
+      if(site) add(site,name,'事件')
+    }
+    for (const name of quotedNames(events.match(/\btournamentChars\s*=\s*\[([^\]]+)\]/)?.[1])) add('中州论道台',name,'事件')
+
+    // Explicit named groups in location profiles, outside the NPC loader.
+    const groups:[string,string,string[]][]=[
+      ['中州-天剑山-苏媚儿','合欢宗',['苏媚儿']],
+      ['南疆-古月阴荒','西星山村',['古月阴荒']],
+      ['北原-薇薇','南疆',['薇薇']], ['北原-薇薇','中州神陆',['薇薇']],
+      ['阴罗宗、四大仙僵、将臣、赢勾、旱魃、后卿','阴罗宗',['将臣','赢勾','旱魃','后卿']],
+      ['北原-雪明城','雪明城',['天蝶']], ['北原-冽风关','冽风关',['天宁']],
+      ['北原-素华剑宗','素华剑宗',['陆虚舟','裴清婉']],
+      ['西漠-鎏沙梵天城','鎏沙梵天城',['昙鸾菩萨','敦煌王','妙成天']],
+      ['西漠-烬漠城','烬漠城',['穆罕木德·阿兹尔','石苍','骆长风']],
+      ['清和仙都','清和仙都',['上官晦月','青凝','云清','苍木']],
+      ['东荒-天澜城','天澜城',['云沧澜','吕婉']],
+      ['东荒-灵淼城','灵淼城',['敖戬','凌沧海']],
+      ['东荒-青梧城','青梧城',['冷月如','苏玄舟']],
+      ['东荒-安和城','安和城',['水千柔']],
+    ]
+    for (const [title,site,people] of groups) {
+      const body=script(title)
+      for (const name of people) if(body.includes(name)) add(site,name,'区域关联')
+    }
+    for (const [name,title] of characters) {
+      if(outsideMortalMap(title)) continue
+      const [domain,location]=title.split('-')
+      if(landmarks.get(domain)?.kind==='R') add(landmarks.has(location)?location:domain,name,'区域关联','domain')
+    }
+  }
+  for (const lead of leads) for (const site of lead.sites) {
+    for (const name of lead.people ?? []) add(site,name,'事件')
+  }
+  return {...atlasIndex({links,landmarks,known,aliases},state,flags),active:leads}
+}
+
+// node scripts/atlas-roster.ts <导出的世界书.json>
+if(import.meta.main) {
+  const data=JSON.parse(readFileSync(process.argv[2],'utf8').replace(/^\uFEFF/,''))
+  const entries:LorebookEntry[]=Object.values(data.entries ?? data)
+  const state={世界定位:{当前界域:''},用户面板:{所属势力:'无'}} as ZhutianGameState
+  for(const spirit of [false,true]) {
+    const current=indexAtlas(state,{},spirit)
+    const draft=previewAtlas(state,entries,{},spirit)
+    for(const [name,links] of draft.byPerson) for(const {place,source} of links) {
+      if(!current.byPerson.get(name)?.some(l=>l.place===place)) console.log(place.layer,place.name,name,source)
+    }
+  }
 }

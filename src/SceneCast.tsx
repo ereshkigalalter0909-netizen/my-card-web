@@ -29,10 +29,17 @@ function CastImage({ name, src, thumbnail = false }: { name: string; src?: strin
     lazy={thumbnail} fallback={fallback} />
 }
 
-export function CharacterPortrait({ name, opening, variant }: { name: string; opening: number; variant?: string }) {
+type PortraitProps = { name: string; opening: number; variant?: string }
+
+export function CharacterPortrait(props: PortraitProps) {
   const portraits = usePublishedPortraits()
+  return <PortraitFace {...props} portraits={portraits} />
+}
+
+// The atlas renders this directly using save overrides and the bundled image links.
+export function PortraitFace({ name, opening, variant, portraits }: PortraitProps & { portraits?: ReadonlyMap<string, string> }) {
   const [saved] = useState(() => readPortrait(portraitKey(opening, name)) ?? (variant && readPortrait(portraitKey(opening, variant))))
-  const src = saved ?? portraits.get(name.trim()) ?? (variant && portraits.get(variant))
+  const src = saved ?? portraits?.get(name.trim()) ?? (variant && portraits?.get(variant))
     ?? linked(name) ?? (variant && linked(variant))
   return <CastImage name={name} src={src} />
 }

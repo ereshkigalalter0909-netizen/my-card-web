@@ -1,5 +1,4 @@
-// One source entry can describe several routes. Match the individual passage,
-// since a location profile may survive edits that remove a particular lead.
+// UID 和关键词供离线核对条目用，舆图直接展示已整理的线索。
 export const spiritLeads = [
   {uid:2286,keyword:'寒尸潮',sites:['镇霜长关','永霜死廷','葬魂雪原'],title:'镇霜长关的寒尸潮',hint:'先查雪原的骨龙行迹。刑骨常以龙息破开关城光幕，寒尸会紧随其后。'},
   {uid:2284,keyword:'命匣',sites:['永霜死廷','命匣冰窟','寒骨祭坛'],title:'冰窟藏匣',hint:'查看祭坛与冰窟的法阵。死廷的命匣由霜相玄晦掌管。'},

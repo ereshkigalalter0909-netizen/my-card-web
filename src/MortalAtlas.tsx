@@ -1,10 +1,8 @@
 import { placeStatus, type Chronicle } from './worldEvents'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ArrowLeft, Crosshair, Maximize, Minus, Plus, Search, X } from 'lucide-react'
-import { CharacterPortrait } from './SceneCast'
+import { PortraitFace } from './SceneCast'
 import type { ZhutianGameState } from './gameState'
-import { activeBook } from './sillytavern/library'
-import type { LorebookEntry } from './sillytavern/importer'
 import { atlasDetails, indexAtlas, locate, places as mortalPlaces, spiritPlaces, spiritLandmarks, type AtlasLayer, type Place } from './atlas'
 import { atlasPixels, spiritPixels, atlasTiles } from './atlas-tiles'
 import { domainPaths, spiritPaths, scrolls } from './atlas-zones'
@@ -29,8 +27,6 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const seaOutline=useRef<SVGPathElement>(null)
   const wheelUntil=useRef(0)
   const board = useRef<HTMLDivElement>(null)
-  const [entries,setEntries] = useState<LorebookEntry[]>()
-  const [error,setError] = useState(false)
   const [selected,select] = useState<Place>()
   const [hover,setHover] = useState<Place>()
   const [finding,setFinding]=useState(false)
@@ -43,9 +39,9 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const places=allPlaces.filter(p=>p.layer===layer)
   const paths=spirit ? spiritPaths : domainPaths
   const domains=places.filter(p=>p.major).map(p=>({p,d:paths[p.name]}))
-  const index=useMemo(()=>indexAtlas(state,entries??[],flags,spirit),[state,entries,flags,spirit])
+  const index=useMemo(()=>indexAtlas(state,flags,spirit),[state,flags,spirit])
   const here = locate(state,index.landmarks)
-  const info=useMemo(()=>selected && atlasDetails(selected,state,entries??[],flags,index),[selected,state,entries,flags,index])
+  const info=useMemo(()=>selected && atlasDetails(selected,state,flags,index),[selected,state,flags,index])
   const [size,resize] = useState({w:0,h:0})
   const [camera,setCamera] = useState({...center,zoom:0})
   const views=useRef<Partial<Record<AtlasLayer,typeof camera>>>({})
@@ -167,11 +163,6 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     const observer=new ResizeObserver(()=>resize({w:node.clientWidth,h:node.clientHeight}))
     observer.observe(node)
     return ()=>{observer.disconnect();dialog.close()}
-  },[])
-  useEffect(()=>{
-    let open=true
-    void activeBook().then(book=>{if(open)setEntries(book.entries)}).catch(()=>{if(open)setError(true)})
-    return ()=>{open=false}
   },[])
   useEffect(()=>{
     const el=board.current!
@@ -344,7 +335,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       </select>
       <button aria-expanded={finding} onClick={()=>{setFinding(!finding);select(undefined)}}><Search size={15}/>寻人</button>
     </header>
-    {finding && <AtlasFinder index={index} onPick={focus} loading={!entries&&!error} />}
+    {finding && <AtlasFinder index={index} onPick={focus} />}
     <div className="atlas-controls">
       {here && <button title="我的位置" onClick={()=>focus(here)}><Crosshair/></button>}
       <button title="放大" onClick={()=>zoomBy(detail ? 1.3 : near/scale)}><Plus/></button>
@@ -356,7 +347,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     </div>
     {selected && info && <AtlasCard status={chronicle ? placeStatus(chronicle,selected.name) : ''} key={selected.name+person} initial={person} above={above}
       style={{left:cardLeft,width:cardWidth,maxHeight:cardHeight}} place={selected} opening={opening} close={()=>select(undefined)}
-      info={info} loading={!entries && !error} error={error}/>}
+      info={info}/>}
   </dialog>
 }
 
@@ -380,7 +371,7 @@ function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;w
   </>
 }
 
-function AtlasFinder({index,onPick,loading}:{index:ReturnType<typeof indexAtlas>;onPick:(p:Place,n:string)=>void;loading:boolean}) {
+function AtlasFinder({index,onPick}:{index:ReturnType<typeof indexAtlas>;onPick:(p:Place,n:string)=>void}) {
   const [query,setQuery]=useState('')
   const term=query.trim()
   const matches=[...index.byPerson].filter(([name])=>name.includes(term) || index.variants.get(name)?.includes(term))
@@ -394,12 +385,12 @@ function AtlasFinder({index,onPick,loading}:{index:ReturnType<typeof indexAtlas>
           <span>{place.name}</span><small>{source}</small>
         </button>)}
       </div>)}
-      {!matches.length && <p>{loading?'正在翻阅世界书…':'暂无相关人物'}</p>}
+      {!matches.length && <p>暂无相关人物</p>}
     </div>
   </section>
 }
 
-function AtlasCard({status,place,initial,above,style,opening,info,close,loading,error}:{status:string;initial:string;above:boolean;style:CSSProperties;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void;loading:boolean;error:boolean}) {
+function AtlasCard({status,place,initial,above,style,opening,info,close}:{status:string;initial:string;above:boolean;style:CSSProperties;place:Place;opening:number;info:ReturnType<typeof atlasDetails>;close:()=>void}) {
   const [name,setName]=useState(initial)
   const active=info.associations.has(name)?name:info.people[0]
   const location=info.associations.get(active)
@@ -421,8 +412,7 @@ function AtlasCard({status,place,initial,above,style,opening,info,close,loading,
       <p>{place.description}</p>
       {status && <p className="chronicle-alert">{status}</p>}
       <h3>关联人物　{info.people.length}</h3>
-      {error && <p>世界书暂未载入，仅显示存档记录。</p>}
-      {loading && <p>正在翻阅世界书…</p>}
+      {!info.people.length && <p>暂无关联人物</p>}
       <div className="atlas-faces" ref={faces}>{info.people.map(n=><button key={n} title={n} aria-label={n} aria-pressed={n===active} onClick={e=>{
         setName(n)
         // Use the displayed portrait, including save-specific overrides. Initials only select the person.
@@ -432,7 +422,9 @@ function AtlasCard({status,place,initial,above,style,opening,info,close,loading,
           viewer.current?.showModal()
         }
       }}>
-        <CharacterPortrait key={info.variants.get(n) ?? n} opening={opening} name={n} variant={info.variants.get(n)}/></button>)}</div>
+        <span className="atlas-face-frame"><PortraitFace key={info.variants.get(n) ?? n} opening={opening} name={n} variant={info.variants.get(n)}/></span>
+        <span className="atlas-face-name">{n}</span>
+      </button>)}</div>
       {location && <p className="atlas-who"><strong>{active}</strong> <small>{location.source} · {location.place.name}</small></p>}
       <h3>任务与见闻　{info.tasks.length}</h3>
       {info.tasks.map(([title,t])=><details key={title} className="atlas-task">
@@ -442,7 +434,7 @@ function AtlasCard({status,place,initial,above,style,opening,info,close,loading,
         </summary>
         <p>{t.hint}</p>
       </details>)}
-      {!loading && !info.tasks.length && <p>暂无当地任务记录</p>}
+      {!info.tasks.length && <p>暂无当地任务记录</p>}
     </div>
     <dialog className="atlas-portrait" ref={viewer} aria-label={active+'的立绘'}
       onCancel={e=>e.stopPropagation()} onClose={()=>setPortrait('')}

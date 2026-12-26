@@ -116,7 +116,9 @@
 .atlas-card h2 + p {text-wrap:balance}
 .atlas-card h3 {margin:1em 0 .55em;color:#e6c286;font-size:1.04em;padding-top:.8em;border-top:1px solid #c69e5c55}
 .atlas-faces {display:flex;gap:.5em;flex-wrap:wrap;max-height:11em;overflow:auto;padding:4px}
-.atlas-faces button {flex:none;display:grid;place-items:center;overflow:hidden;width:3.35em;aspect-ratio:13/19;border:1px solid #a58956;background:#110f0e}
+.atlas-faces button {flex:none;display:flex;flex-direction:column;overflow:hidden;width:4.3em;border:1px solid #a58956;background:#110f0e}
+.atlas-face-frame {display:grid;place-items:center;width:100%;aspect-ratio:4/5;overflow:hidden}
+.atlas-face-name {display:block;width:100%;padding:.25em .1em;color:#eed9b3;font-size:.78em;line-height:1.3;text-align:center;overflow-wrap:anywhere}
 .atlas-faces .ink-title {font-size:1.35em}
 .atlas-faces img {width:100%;height:100%;object-fit:cover;min-height:0}
 .atlas-faces button:has(img) {cursor:zoom-in}
@@ -186,7 +188,7 @@
   .atlas-card h2 {font-size:1.95em;margin:0}
   .atlas-card h3 {margin:.7em 0 .4em;padding-top:.55em}
   .atlas-faces {max-height:9.5em}
-  .atlas-faces button {width:2.9em}
+  .atlas-faces button {width:3.85em}
 }
 @media(max-width:650px) and (min-height:481px) {
   .atlas-card {top:auto;bottom:79px;translate:none}

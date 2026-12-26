@@ -1,9 +1,9 @@
 import { spiritLeads } from './atlas-spirit-leads.ts'
-import { atlasIndex, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
+import { atlasIndex, listedRoster, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
 import data from './atlas-places.json' with { type: 'json' }
 import spiritData from './atlas-spirit.json' with { type: 'json' }
 import type { ZhutianGameState } from './gameState'
-import type { LorebookEntry } from './sillytavern/importer'
+import { mortalPeople, spiritPeople } from './atlas-people.ts'
 
 export type AtlasLayer = '凡界' | '灵界' | '水下'
 const readPlaces = (rows: (string|number)[][], realm: '凡界'|'灵界') =>
@@ -17,13 +17,15 @@ export type Place = typeof places[number]
 
 const standardLandmarks=landmarksFor(places)
 export const spiritLandmarks=landmarksFor(spiritPlaces)
+const mortalRoster=listedRoster(standardLandmarks,mortalPeople)
+const spiritRoster=listedRoster(spiritLandmarks,spiritPeople)
 export function locate(state: ZhutianGameState, landmarks=standardLandmarks) {
   const w = state.世界定位
   if (w.当前界域 !== (landmarks.has('颛顼大陆') ? '灵界' : '凡界')) return
   return resolvePosition([w.当前场景,w.当前区域,w.当前大域],landmarks)
 }
 
-type Lead = {uid:number; sites:string[]; title:string; hint:string; flag?:string; people?:string[]}
+type Lead = {uid:number; keyword?:string; sites:string[]; title:string; hint:string; flag?:string; people?:string[]}
 const leads: Lead[] = [
   {uid:18, sites:['登仙台'],title:'龙门之跃',hint:'结成金丹之后，前往登仙台参加招新大典，听取各宗门的邀请，决定归属。'},
   {uid:267, sites:['凛极神垣','阴罗宗'],title:'天家血仇',people:['天婵变'],hint:'拜访北境主城的天婵变，调查阴罗宗四大仙僵与天家旧案。'},
@@ -37,20 +39,20 @@ const leads: Lead[] = [
   {uid:230, sites:['常夜幕府','鸣神风暴'],title:'雷海孤岛的叹息',people:['月咏'],flag:'东瀛_专属事件状态',hint:'在东瀛遇见月咏，探明鸣神风暴的根源，寻找解除海岛封锁的办法。'},
 ]
 
-export function indexAtlas(state:ZhutianGameState, entries:LorebookEntry[], flags:Record<string,unknown>, spirit=false) {
-  if (spirit) {
-    const active:Lead[]=spiritLeads.filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.keyword)))
-    return {...atlasIndex(spiritPlaces,entries,state,flags,active),active}
-  }
+export function atlasLeads(state:ZhutianGameState, spirit:boolean):Lead[] {
+  if (spirit) return spiritLeads
   const sect=state.用户面板.所属势力
   const rules=[...leads]
   const home=sect && resolvePosition([sect],standardLandmarks)
   if (home && !home.major) rules.push({uid:18,sites:[home.name],title:'真传序列夺位战',flag:'event_yuanying_comp_state',hint:'初入元婴，宗门演武钟响。参加真传序列大比，争夺核心洞府与神通传承。'})
-  const active=rules.filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.title)))
-  return {...atlasIndex(places,entries,state,flags,active),active}
+  return rules
 }
 
-export function atlasDetails(place: Place, state: ZhutianGameState, entries: LorebookEntry[], flags: Record<string,unknown>, index=indexAtlas(state,entries,flags,place.layer!=='凡界')) {
+export function indexAtlas(state:ZhutianGameState, flags:Record<string,unknown>, spirit=false) {
+  return {...atlasIndex(spirit?spiritRoster:mortalRoster,state,flags),active:atlasLeads(state,spirit)}
+}
+
+export function atlasDetails(place: Place, state: ZhutianGameState, flags: Record<string,unknown>, index=indexAtlas(state,flags,place.layer!=='凡界')) {
   const {landmarks,byPerson,active}=index
   const here = locate(state,landmarks)
   const nearby = (p: Place) => p === place || (place.kind === 'R' && place.name === p.region)
