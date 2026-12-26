@@ -249,3 +249,88 @@ test('saved spirit tasks disambiguate realms, nested names and contacts',()=>{
   assert.deepEqual(spirit('潮汐皇城·海上'),[5])
   assert.deepEqual(spirit('潮汐皇城'),[])
 })
+
+test('compact dynamic and region tables distinguish aliases, shared cards and place names without executing templates',()=>{
+  const current={...state,在场人物:[]}
+  const book=[
+    {comment:'区域加载',content:`const SPECIAL_TITLE_MAP = {
+      '丹楼': '灵界_神农谷', '陆药师':'灵界_神农谷', '云璇':'灵界_南皋_焚天凰城'
+    };`},
+    {comment:'动态内容控制权',content:`
+      throw new Error("The atlas must never evaluate a loader")
+      var CHAR_SPECS = [
+        ['云璇','灵界_南皋_焚天凰城',['云璇','古凰剑'],[]],
+        ['陆药师','人物-陆药师',['陆药师'],[]],
+        ['李师兄','灵界-神农谷-李师兄',isNewOutline ? ['玄火'] : ['霜月'],[]]
+      ];
+      var zoneToChars = [
+        {p:['丹楼'],c:['沈离','陆药师'],s:'灵界_神农谷',l:1},
+        {p:['神锻天宫'],c:['白恒'],s:'神锻天宫',l:1},
+        {p:['神锻天宫'],c:['青游'],s:'地点-神锻天宫'}
+      ];`},
+  ]
+  const before=structuredClone({current,book})
+  const idx=indexAtlas(current,book,{},true)
+  assert.deepEqual(idx.byPerson.get('云璇').map(x=>x.place.name),['焚天凰城'])
+  for(const name of ['陆药师','沈离','李师兄']) assert.deepEqual(idx.byPerson.get(name).map(x=>x.place.name),['神农谷'])
+  assert.equal(idx.landmarks.get('丹楼').name,'神农谷')
+  for(const key of ['丹楼','古凰剑','玄火','霜月','青游']) assert.ok(!idx.byPerson.has(key))
+  assert.ok(idx.byPerson.has('白恒'))
+  const mortal=indexAtlas(current,book,{})
+  assert.ok(mortal.byPerson.has('青游'))
+  assert.ok(!mortal.byPerson.has('白恒'))
+  assert.deepEqual({current,book},before)
+})
+
+test('location rosters read named roles, bracketed disciples and nested profiles, ignoring lore mentions and objects',()=>{
+  const current={...state,在场人物:[]}
+  const book=[{comment:'灵界_玉清道宫',content:`1_掌教真人 · 宋念卿:
+    长老二_葛玄（百草丹老）:
+    圣子: 永久废除
+    居住者: 核心高层
+    座下主要真传弟子:
+      - 大弟子【凌风】、师弟师妹【吴梣】、【珏玉】（修为在【化神境】以上）
+    法器: 紫霄剑
+    经历: 昔年曾与林道长同行
+    <% const fake = "test"
+    姓名: 测试甲
+    %>`},
+    {comment:'灵界-皞荼大陆-天师府',content:`地字长老_张镇岳:
+  职司: 掌管【伏魔井】看守与护山大阵。
+天字长老_张平:
+  人际: 常听人提起【伏魔井】。`},
+    {comment:'南疆-张家',content:`关键人物:
+  张心慈: 原张家大小姐
+  张燕飞:
+    法宝: 玉壶
+山门: 过云关`},
+    {comment:'西漠-白莲城',content:'- 主事者：莲达（筑基境），掌管坊市事务'},
+  ]
+  const idx=indexAtlas(current,book,{},true)
+  assert.deepEqual(atlasDetails(spiritLandmarks.get('玉清道宫'),current,book,{},idx).people.sort(),['宋念卿','葛玄','凌风','吴梣','珏玉'].sort())
+  assert.deepEqual(idx.byPerson.get('张镇岳').map(x=>x.place.name),['天师府','伏魔井'])
+  assert.deepEqual(idx.byPerson.get('张平').map(x=>x.place.name),['天师府'])
+  const mortal=indexAtlas(current,book,{})
+  for(const n of ['张心慈','张燕飞']) assert.equal(mortal.byPerson.get(n)[0].place.name,'张家城')
+  assert.equal(mortal.byPerson.get('莲达')[0].place.name,'白莲城')
+  for(const n of ['法宝','玉壶','山门','宋念卿']) assert.ok(!mortal.byPerson.has(n))
+})
+
+test('independent and shared cards preserve distinct people, save priority, realms and undersea cities',()=>{
+  const current={...state,在场人物:[],世界定位:{...state.世界定位,当前界域:'灵界',区域人物:[{姓名:'沈雨',当前位置:'灵界·太和山'}]}}
+  const book=[
+    {comment:'灵界-天师府-三杰',content:'张云:\n  身份与称谓: 长老\n张风（道人）:\n  身份: 弟子\n张雨:\n  身份: 弟子'},
+    {comment:'灵界-人物-沈雨',content:'所属宗门: 灵界·扶摇仙宗'},
+    {comment:'灵界-人物-新沈雨',content:'所属宗门: 扶摇仙宗'},
+    {comment:'周访',content:'姓名: 周访\n常驻地: 灵界·神锻天宫'},
+    {comment:'灵界-沧渊鲛国-海客',content:'所属势力: 沧渊鲛国\n所在城池: 天绡织梦城'},
+    {comment:'灵界-沧渊鲛国-远客',content:'所属势力: 沧渊鲛国'},
+  ]
+  const idx=indexAtlas(current,book,{张雨_死亡:true},true)
+  for(const n of ['张云','张风']) assert.equal(idx.byPerson.get(n)[0].place.name,'天师府')
+  for(const n of ['三杰','张雨','新沈雨','远客']) assert.ok(!idx.byPerson.has(n))
+  assert.deepEqual(idx.byPerson.get('沈雨').map(x=>[x.place.name,x.source]),[['太和山','存档']])
+  assert.deepEqual(idx.byPerson.get('海客').map(x=>x.place.name),['天绡织梦城'])
+  assert.equal(idx.byPerson.get('周访')[0].place.name,'神锻天宫')
+  assert.ok(!indexAtlas(current,book,{}).byPerson.has('周访'))
+})
