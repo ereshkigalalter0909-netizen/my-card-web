@@ -19,6 +19,7 @@ export const episodes: Record<string,Partial<Record<Level,Episode>>> = {}
 
 const aliases = new Map(Object.entries({
   浅间晓:'浅间咲','阿芸-艾尼瓦尔':'阿芸·艾尼瓦尔',新月姬:'月姬',新涂山鸾:'涂山鸾',
+  新柳飞絮:'柳飞絮',新勿忘:'勿忘',
   诺敏:'诺敏·阿勒坦',托娅:'托娅·阿勒坦',伽璃:'伽璃·药罗剌',阿芸:'阿芸·艾尼瓦尔',
   莱丽塔妮:'莱丽塔妮·阿跌',婉珠:'叶勒婉珠',天蝉变:'天婵变',天蚕变:'天婵变',灵儿:'勿忘',
   昙鸾:'昙鸾菩萨',莲隐:'莲隐师太',
@@ -54,8 +55,8 @@ export function validCodex(value:unknown, floors:number) {
     && (e.floor===undefined || (Number.isSafeInteger(e.floor) && e.floor>=0 && e.floor<floors)))
 }
 
-// Recheck saved panels once for newly catalogued names and secret-realm treasures.
-const revision=7
+// Recheck saved appearances once so earlier encounters with 新柳飞絮 unlock 柳飞絮.
+const revision=8
 const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
 
 // Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.

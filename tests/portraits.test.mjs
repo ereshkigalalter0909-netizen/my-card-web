@@ -9,26 +9,45 @@ const art = [...linkedPortraits].filter(([name]) => name !== '月姬')
 const urls = art.map(([, url]) => url)
 const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type': 'image/png' } })
 
-test('the 52 hosted originals match 51 people and one beast, including old save aliases', () => {
-  assert.equal(art.length, 52)
-  assert.equal(new Set(urls).size, 52)
+test('hosted originals cover 67 mortal profiles, one beast and the non-catalogued 勿忘', () => {
+  assert.equal(art.length, 69)
+  assert.equal(new Set(urls).size, 69)
   for (const url of urls) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
     assert.equal(new URL(portraitOrigin(url)).origin, 'https://raw.githubusercontent.com')
   }
-  assert.deepEqual(art.filter(([name]) => !mortalRoster.some(p => p.name === name)).map(([n]) => n), ['殷凫'])
+  assert.deepEqual(art.filter(([name]) => !mortalRoster.some(p => p.name === name)).map(([n]) => n).sort(), ['勿忘', '殷凫'])
   assert.equal(canonical('新月姬'), '月姬')
   assert.equal(canonical('阿芸-艾尼瓦尔'), '阿芸·艾尼瓦尔')
   assert.doesNotMatch(linkedPortraits.get(canonical('托娅')), /@main/)
+})
+
+test('new portraits resolve to the supplied originals and keep the working versions of broken links', () => {
+  const file = name => linkedPortraits.get(canonical(name))?.split('/').at(-1)
+  assert.equal(file('天蝶'), '281415e5e8c6e2f98605f1186af78717.png')
+  assert.equal(file('姬灵均'), '33d010f0ee92c50708d61f35b0a19fce.png')
+  assert.equal(file('阿芸-艾尼瓦尔'), '5b7d083ceefae16bdecec4b2fea4a582.png')
+  for (const name of ['ChatGPT', '凰', '勿忘', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
+    '曦瑶', '林清雪', '柳飞絮', '澹台烬瑶', '神斩', '素手医师', '莲隐师太', '烛云', '聆溪', '逅卿']) {
+    assert.equal(file(name), name + '.png')
+  }
+  for (const [alias, name] of Object.entries({ 新柳飞絮: '柳飞絮', 新勿忘: '勿忘', 灵儿: '勿忘',
+    小白龙: 'ChatGPT', 千问大小姐: '千问', 昙鸾: '昙鸾菩萨', 莲隐: '莲隐师太' })) {
+    assert.equal(file(alias), file(name))
+  }
+})
+
+test('old save aliases reuse the same codex entries without adding 勿忘 to the mortal roster', () => {
   const scene = names => ({ state: {
     世界定位: { 当前界域: '凡界', 当前场景: '山村' }, 角色面板: [], 灵兽面板: [],
     在场人物: names.map(姓名 => ({ 姓名 })),
   } })
-  const old = scene(['浅间晓', '阿芸', '新涂山鸾', '殷凫'])
+  const old = scene(['浅间晓', '阿芸', '新涂山鸾', '殷凫', '新柳飞絮', '新勿忘', '小白龙', 'ChatGPT'])
   const now = scene([])
-  const chat = ensureCodex({ codexRevision: 6, codex: [], discoveries: [], variables: now,
+  const chat = ensureCodex({ codexRevision: 7, codex: [], discoveries: [], variables: now,
     messages: [old, now].map(variablesAfter => ({ variablesAfter })) })
-  assert.deepEqual(chat.codex.map(e => e.name), ['浅间咲', '阿芸·艾尼瓦尔', '涂山鸾'])
+  assert.deepEqual(chat.codex.map(e => e.name), ['浅间咲', '阿芸·艾尼瓦尔', '涂山鸾', '柳飞絮', 'ChatGPT'])
+  assert.ok(!chat.discoveries.some(e => e.name.includes('勿忘')))
   assert.ok(chat.discoveries.some(e => e.kind === '灵兽' && e.name === '殷凫'))
 })
 
