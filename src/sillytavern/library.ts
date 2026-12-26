@@ -1,4 +1,4 @@
-import { clockFor, type ChatSession } from './chat'
+import { clockFor, openingScene, type ChatSession } from './chat'
 import { guide } from '../chronicle'
 import { lifeLore, vitality } from '../calendar'
 import { scenePatch, validScene } from '../environment'
@@ -159,9 +159,9 @@ function pinnedContext(chat: ChatSession) {
 
 function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook, split = false, inventoryMessage?: string, reroll = false, live = false) {
   const history: PromptMessage[] = []
-  for (const { parsed } of chat.messages) {
+  for (const [index, { parsed }] of chat.messages.entries()) {
     if (parsed.action !== null) history.push({ role: 'user', content: parsed.title })
-    history.push({ role: 'assistant', content: parsed.maintext })
+    history.push({ role: 'assistant', content: index === 0 ? openingScene(chat).maintext : parsed.maintext })
   }
   const { state, stats, difficulty } = chat.variables
   const clock = clockFor(chat)
@@ -170,12 +170,11 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
   const preset = library.presets.find(item => item.id === library.activePresetId) ?? library.presets[0]
   const summary = summaryForNext(chat)
   const wave = waveOptions(preset.settings)
-  const format = split
-    ? '只输出 <maintext>剧情正文</maintext> 和 <option>每行一个行动选项</option>，总结与变量另行处理。'
+  const format = '由玩家自由决定行动，不要列出行动选项。' + (split
+    ? '只输出 <maintext>剧情正文</maintext>，总结与变量另行处理。'
     : (wave ? '正文只写在 <content> 与 </content> 之间。' : '正文只写在 <maintext> 与 </maintext> 之间。') +
-      '正文后依次输出以下标签。' + (summary ? '' : '本轮不要输出总结。') +
-      '\n<option>每行一个可选行动，给出两到四个</option>\n' + summary +
-      '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>'
+      '正文后依次输出以下标签。' + (summary ? '\n' + summary : '本轮不要输出总结。') +
+      '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>')
   const ids = enabled ? library.activeLorebookIds : []
   const lorebooks = booksForIdentity(library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields)),
     cardBookId, chat.identity && clock ? { ...chat.identity, age: vitality(clock, state.用户面板.修为境界).age } : chat.identity, !ids.includes(cardBookId))
@@ -312,7 +311,7 @@ export async function initializeScene(chat: ChatSession, library: PromptLibrary)
   if (!entry?.content || entry.disable || entry.excluded || !entry.content.includes('==UserScript==')) return chat
   const result = await runScripts({
     items:[{environment:true,name:'当前环境',source:entry.content}],book:[],state,dice:{},after:true,opening:true,
-    history:[{role:'assistant',content:chat.messages[0].parsed.maintext}],
+    history:[{role:'assistant',content:openingScene(chat).maintext}],
   })
   if (result.errors.length) throw Error(result.errors[0])
   const env = result.patch.当前环境

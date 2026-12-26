@@ -405,7 +405,7 @@
 .reasoning summary span { color: #bfa986; }
 .decision-title h3 { color: #f0ddbf; }
 .decision-title > span { color: #cab191; }
-.action-grid { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.action-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .action-grid button {
   color: #f0dbb0;
   background: linear-gradient(125deg, #30261c, #221c16 55%, #191819);
@@ -489,7 +489,6 @@
   background: linear-gradient(125deg,#8c71537a,#3041468c 58%,#17262b);
   clip-path: polygon(0 100%,16% 66%,28% 74%,38% 35%,46% 46%,62% 8%,79% 57%,86% 46%,100% 75%,100% 100%);
 }
-@media (max-width: 950px) { .action-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media (max-width: 740px) {
   .chapter { min-height: 148px; }
   .chapter-copy { padding-bottom: 21px; }
@@ -498,7 +497,7 @@
   .sword-accent { width: 125px; right: -20px; top: -61px; opacity: .53; }
   .reader { padding-top: 23px; }
 }
-@media (max-width: 355px) { .action-grid { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .action-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .sword-flash { animation: none; display: none; } }
 
 /* Shared page area keeps the reading surface and system ledger on the same scale. */

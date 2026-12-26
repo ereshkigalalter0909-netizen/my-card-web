@@ -29,7 +29,7 @@ export interface AssembleOptions extends MacroContext, Pick<ScanOptions, 'maxDep
   monitor?: ContextOptions
 }
 
-export const defaultFormat = '请按顺序输出 <maintext>剧情正文</maintext>、<option>每行一个行动选项</option>、<sum>本层摘要</sum>、<vars>变量更新 JSON 对象</vars>。'
+export const defaultFormat = '请按顺序输出 <maintext>剧情正文</maintext>、<sum>本层摘要</sum>、<vars>变量更新 JSON 对象</vars>。不要列出行动选项。'
 const defaultOrder = ['main', 'worldInfoBefore', 'personaDescription', 'charDescription', 'charPersonality',
   'scenario', 'worldInfoAfter', 'dialogueExamples', 'chatHistory', 'jailbreak']
 const fields: Record<string, string> = {
@@ -80,6 +80,11 @@ function presetExpander(context: MacroContext, random: () => number) {
 }
 
 export function resolveOrder(settings: ChatPreset['settings'], characterId?: string | number) {
+  // Exclude the retired Wave switch from both the editor and saved preset runs.
+  return presetOrder(settings, characterId).filter(row => row.identifier !== 'wave-extra-options')
+}
+
+function presetOrder(settings: ChatPreset['settings'], characterId?: string | number) {
   const order = rows(settings.prompt_order)
   const groups = order.filter(item => Array.isArray(item.order))
   if (groups.length) {
@@ -197,7 +202,8 @@ export function assemblePrompt(options: AssembleOptions) {
     if (id === 'dialogueExamples') insertWorld(5)
     const raw = prompt?.content || item.content || settings[id] || settings[fields[id]] || (id === 'main' && settings.system_prompt)
     if (typeof raw === 'string' && raw.trim()) {
-      const content = expandPreset(raw).replace(/\{\{outlet::([^{}]+)\}\}/gi, (_, name: string) => outlets.get(name.trim())?.join('\n') ?? '')
+      const template = id === 'jailbreak' ? raw.replace('行动选项每个编号独占一行。', '') : raw
+      const content = expandPreset(template).replace(/\{\{outlet::([^{}]+)\}\}/gi, (_, name: string) => outlets.get(name.trim())?.join('\n') ?? '')
       if (!content.trim()) continue
       const message = { role: role(item.role ?? prompt?.role), content }
       if (meter && !meter.preset(message,id,String(prompt?.name || id),raw)) continue

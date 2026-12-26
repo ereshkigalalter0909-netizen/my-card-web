@@ -18,7 +18,7 @@ function definition(name: string, description: string, parameters: object) {
   return { type: 'function', function: { name, description, parameters } }
 }
 
-const outputTool = definition(output, '提交本轮完整回复，保留正文、选项和变量等全部约定标签。', {
+const outputTool = definition(output, '提交本轮完整回复，保留正文和变量等约定标签。', {
   type: 'object', properties: { content: { type: 'string' } }, required: ['content'],
 })
 

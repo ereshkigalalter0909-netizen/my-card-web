@@ -194,6 +194,23 @@ export function branchChat(source: ChatSession, index: number, name?: string): C
   }
 }
 
+// The two branches belong to the opening itself. Old saves also have the
+// copy-and-paste instructions at the end of the first floor's narrative.
+function parseOpening(title: string, text: string) {
+  const pair = title === '真武秘境' && /\r?\n请二选一[^\n]*\n1([^\r\n]+)\r?\n2([^\r\n]+)\s*$/.exec(text)
+  return pair
+    ? { maintext: text.slice(0, pair.index).trimEnd(), options: [pair[1], pair[2]] }
+    : { maintext: text, options: [] }
+}
+
+export function openingScene(chat: ChatSession) {
+  const first = chat.messages[0].parsed
+  if (!chat.variables.cardData || first.title !== '真武秘境') return { maintext: first.maintext, options: [] }
+  const { maintext, options } = parseOpening(first.title, first.maintext)
+  const choices = options.length ? options : first.options
+  return { maintext, options: chat.messages.length === 1 ? choices.slice(0, 2) : [] }
+}
+
 export function createCardChat(opening: number, difficulty: DifficultyLevel, name: string, identity?: Identity): ChatSession {
   if (identity && (!validIdentity(identity) || identity.name !== name)) throw new Error('主控资料与故事背景不符，请重新选择。')
   const { title, text, raw } = openingData(opening, name)
@@ -202,8 +219,7 @@ export function createCardChat(opening: number, difficulty: DifficultyLevel, nam
   if (!data) throw new Error('开局变量无效')
   const variables = { ...data, opening, difficulty, chronicle: initChronicle(raw, identity?.age) }
   const timestamp = Date.now()
-  const parsed: ParsedReply = { title, maintext: text, sum: data.state.剧情标记.当前剧情总结,
-    options: text.split('\n').filter(s => /^[12][^0-9]/.test(s)).map(s => s.slice(1)),
+  const parsed: ParsedReply = { title, ...parseOpening(title, text), sum: data.state.剧情标记.当前剧情总结,
     action: null, dice: 0, before: { ...data.stats } }
   return trackCodex({ identity, id: newChatId(), name: title, createdAt: timestamp, updatedAt: timestamp, variables,
     messages: [{ id: -1, role: 'assistant', content: text, timestamp, parsed, variablesAfter: structuredClone(variables) }] })

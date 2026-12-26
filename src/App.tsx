@@ -12,7 +12,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, Archive, BookOpen, Bug, ChevronDown, Compass, Feather, Flame, History, MapPin, RotateCcw, Send, Settings2, Sparkles, Sword, X, Zap } from 'lucide-react'
 import { goods, openings, openingWorlds, panels } from './demoContent'
 import { daoStates, defaultPresets, isRecord, type DifficultyLevel, type Stats } from './session'
-import { clockFor, createCardChat, missingRollNotice, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
+import { clockFor, createCardChat, missingRollNotice, openingScene, truncateChatAt, updateLive, type ChatSession } from './sillytavern/chat'
 import { db, presetId, rememberChat, saveChat } from './sillytavern/database'
 import { PromptLibraryPanel } from './PromptLibraryPanel'
 import { ReadingSettings } from './ReadingSettings'
@@ -124,7 +124,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   const turns = chat.messages.filter(message => message.parsed.action !== null)
   const second = chat.messages[1]?.parsed.action === null ? chat.messages[1] : undefined
   const [draft, setDraft] = useState('')
-  const modelOptions = stream?.options ?? chat.messages.at(-1)!.parsed.options
+  const firstScene = openingScene(chat)
+  const openingOptions = stream ? [] : firstScene.options
   const [writing, setWriting] = useState(true)
   const busy = writing || !!stream
   const [atlasOpen, setAtlasOpen] = useState(false)
@@ -522,7 +523,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
               }}>
             <article className="story-turn">
               <div className="turn-meta"><span><BookOpen size={15} /> 第一层 · {chat.messages[0].parsed.title}</span><span>{chat.messages[0].variablesAfter.state.世界定位.时间}</span></div>
-              {chat.messages[0].parsed.maintext.split(/\n+/).map((line, i) => <p key={i}>{line}</p>)}
+              {firstScene.maintext.split(/\n+/).map((line, i) => <p key={i}>{line}</p>)}
             </article>
             {second && <><BrushStrokeDivider />
             <article className="story-turn second-turn">
@@ -563,9 +564,9 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
               {variables.cardData && clock && <ChroniclePanel key={chat.id} id={chat.id} clock={clock} raw={variables.cardData} onDispatch={music.setDispatch} />}
               <div className="decision-title"><h3>此刻，你如何应对？</h3>
                 {!api ? <button className="setup-api" onClick={() => setOverlay('presets')}>配置接口，开始续写</button> :
-                  <span><ArrowDown size={13} /> {modelOptions.length ? '选择行动' : generating ? '推演中' : '自由行动'}</span>}
+                  <span><ArrowDown size={13} /> {openingOptions.length ? '选择行动' : generating ? '推演中' : '自由行动'}</span>}
               </div>
-              {modelOptions.length > 0 && <div className="action-grid model-options">{modelOptions.map((option, i) =>
+              {openingOptions.length > 0 && <div className="action-grid model-options">{openingOptions.map((option, i) =>
                 <button key={i} disabled={busy} onClick={() => play(3, option)}>
                   <span className="action-number">{String(i + 1).padStart(2, '0')}</span><strong>{option}</strong><ArrowRight size={15} />
                 </button>)}</div>}
