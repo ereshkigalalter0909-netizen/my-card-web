@@ -32,12 +32,11 @@ export const playlists: Record<Mood | War, readonly string[]> = {
   悲壮之战: localTracks('VOLT,Distress - 果宝特攻交响曲'),
   温柔旖旎: localTracks('关大洲 - 奎文_H', '雪糕超人耶 - 一梦烟雨'),
   悲伤: localTracks('仙侠道游戏 - 悲伤'),
-  突破登仙: [],
   // 阴罗血祭、裂隙魔踪、永霜南征、陨星压境、烬夜之约
   yin: [], breach: [], frost: [], star: [], crown: [],
 }
 export type Mood = '清幽日常' | '仙境空灵' | '市井繁华' | '山野游历' | '神秘探索' | '阴森诡谲' |
-  '紧张悬疑' | '激烈战斗' | '史诗决战' | '悲壮之战' | '温柔旖旎' | '悲伤' | '离别重逢' | '突破登仙'
+  '紧张悬疑' | '激烈战斗' | '史诗决战' | '悲壮之战' | '温柔旖旎' | '悲伤' | '离别重逢'
 
 const combat = /厮杀|激战|交锋|斗法|搏杀|交手|反杀|迎战|劈斩|刀剑相撞|挥剑斩|出剑|杀入|轰击|出招|对决|剑气.{0,8}(?:斩|袭|刺|劈|纵横)/
 const epicBattle = /决战|宗门大战|古魔入侵|魔军攻城/
@@ -71,7 +70,6 @@ function isTragicBattle(lines: string[], combatHint: boolean) {
   return false
 }
 
-const breakthrough = /渡劫|雷劫降临|劫雷.{0,6}(?:落|劈)|破境|突破(?:瓶颈|境界|至|到|了|成功)|结成金丹|凝结元婴|证道成功|飞升上界/
 const finalParting = /诀别|永别|生离死别|生死离别|天人永隔|阴阳两隔|后会无期|再无相见之日|陨落|身死道消|魂飞魄散|与世长辞|咽下了?最后一口气/
 const heartfeltGoodbye = /依依惜别|就此离别|(?:离别|临别)之际|(?:依依不舍|含泪|挥泪|洒泪|最后一次)[^，。]{0,8}(?:告别|道别|作别|送别|分别|离别)/
 const reunion = /重逢|破镜重圆|(?:久别|阔别|一别|时隔|失散|多年未见|多年后|故人).{0,24}(?:重聚|团聚|相见|相逢|相认|重遇|再见|再会)|终于(?:重聚|团聚|相认)/
@@ -109,9 +107,8 @@ const emotionHints = new Map<unknown, Mood>([
 // Evaluate a committed floor, never the stream, player request, memory, or a
 // worldwide campaign that may still be active hundreds of miles away.
 export function storyMood(chat: ChatSession): Mood {
-  const { state, cardData, chronicle } = chat.variables
+  const { state, cardData } = chat.variables
   const last = chat.messages.at(-1)?.parsed
-  const previous = chat.messages.at(-2)?.variablesAfter?.chronicle
   const raw = last?.maintext?.trim() ?? ''
   const narration = waveBody(raw).story.replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/g, '')
   const scene = narration.split(/战斗结束|战事已毕|战罢|战后|收剑入鞘|尘埃落定|危机解除|恢复平静|偃旗息鼓/).at(-1)!
@@ -122,13 +119,11 @@ export function storyMood(chat: ChatSession): Mood {
   // those passages could not have supplied it. Re's aura stays independent.
   const hint = scene === raw && present.length === lines.length
     ? emotionHints.get(last?.patch?.情感环境) : undefined
-  if (chronicle && previous && previous.attained >= 0 && chronicle.attained > previous.attained) return '突破登仙'
   if (isTragicBattle(lines, hint === '激烈战斗')) return '悲壮之战'
   if (epicBattle.test(text)) return '史诗决战'
   if (combat.test(text) || hint === '激烈战斗') {
     return epicCombatContext.test(text) ? '史诗决战' : '激烈战斗'
   }
-  if (breakthrough.test(text)) return '突破登仙'
   // The same moment can carry tears, warmth or joy. Prefer the event over its emotion.
   if (present.some(isPartingOrReunion)) return '离别重逢'
   if (sorrow.test(text) || present.some(line => tears.test(line) && !joyfulTears.test(line))) return '悲伤'

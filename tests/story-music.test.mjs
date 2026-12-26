@@ -33,7 +33,6 @@ test('story moods come from the committed scene, independent of ongoing world ev
     温柔旖旎: '两人在海上相拥，十指相扣。',
     悲伤: '她在山门前黯然落泪。',
     离别重逢: '她在山门前含泪诀别。',
-    突破登仙: '洞府上空劫雷轰然落下。',
   })) {
     assert.ok(Array.isArray(playlists[expected]))
     assert.equal(storyMood(scene(text)), expected, text)
@@ -42,7 +41,7 @@ test('story moods come from the committed scene, independent of ongoing world ev
   assert.equal(playPlaylist([], assert.fail), undefined)
 })
 
-test('sect life uses the daily playlist while travel, battles and breakthroughs keep their cues', () => {
+test('sect life uses the daily playlist while travel and battles keep their cues', () => {
   for (const text of [
     '你在宗门内向执事交了任务。',
     '你穿过山门，沿着石阶拾级而上。',
@@ -58,7 +57,22 @@ test('sect life uses the daily playlist while travel, battles and breakthroughs 
   assert.equal(storyMood(quiet), '清幽日常')
   assert.equal(storyMood(scene('你离开山门，御剑穿过云海。')), '仙境空灵')
   assert.equal(storyMood(scene('宗门大战爆发。')), '史诗决战')
-  assert.equal(storyMood(scene('你在宗门内结成金丹。')), '突破登仙')
+})
+
+test('breakthroughs and rank changes leave music selection to the scene', () => {
+  assert.equal(Object.hasOwn(playlists, '突破登仙'), false)
+  for (const [text, mood] of [
+    ['你在宗门内结成金丹。', '清幽日常'],
+    ['洞府上空劫雷轰然落下。', '神秘探索'],
+    ['渡劫过后，她与师父含泪诀别。', '离别重逢'],
+    ['你在交手中突破境界。', '激烈战斗'],
+    ['你飞升上界，置身云海。', '仙境空灵'],
+  ]) {
+    const chat = scene(text)
+    assert.equal(storyMood(chat), mood, text)
+    chat.variables.chronicle.attained++
+    assert.equal(storyMood(chat), mood, text)
+  }
 })
 
 test('sadness alone does not imply a lasting farewell', () => {
@@ -164,7 +178,7 @@ test('bloodshed, ordinary spell costs and off-scene sacrifices do not imply trag
   ]) assert.equal(storyMood(scene(text, { 情感环境: '战斗惨烈' })), '激烈战斗', text)
   assert.equal(storyMood(scene('魔军攻城，敌将战死，守军大获全胜。')), '史诗决战')
   assert.equal(storyMood(scene('两军交战，敌方只剩一人，守军决战获胜。')), '史诗决战')
-  assert.equal(storyMood(scene('你燃烧百年寿元，终于突破境界。')), '突破登仙')
+  assert.equal(storyMood(scene('你燃烧百年寿元，终于突破境界。')), '清幽日常')
   assert.equal(storyMood(scene('他在酒馆下棋，一局惨胜。')), '市井繁华')
   assert.equal(storyMood(scene('他燃尽寿元，挡下魔军。战后你回到酒馆。')), '市井繁华')
 })
@@ -216,8 +230,6 @@ test('ignore forecasts, dialogue, recollections, denials and expired combat cues
   const c = scene('只听得一声轻响。')
   c.variables.state.世界定位.当前场景 = '仙山'
   assert.equal(storyMood(c), '仙境空灵')
-  c.variables.chronicle.attained++
-  assert.equal(storyMood(c), '突破登仙')
 })
 
 test('UID 60 keeps Re aura semantics, rewinding the chat restores the previous cue', async t => {
