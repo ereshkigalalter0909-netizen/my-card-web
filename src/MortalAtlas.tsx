@@ -6,7 +6,7 @@ import type { ZhutianGameState } from './gameState'
 import { activeBook } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
 import { atlasDetails, indexAtlas, locate, places as mortalPlaces, spiritPlaces, spiritLandmarks, type AtlasLayer, type Place } from './atlas'
-import { atlasPixels, atlasTiles } from './atlas-tiles'
+import { atlasPixels, spiritPixels, atlasTiles } from './atlas-tiles'
 import { domainPaths, spiritPaths, scrolls } from './atlas-zones'
 import './atlas.css'
 
@@ -26,6 +26,8 @@ type Props = {chronicle?:Chronicle;state:ZhutianGameState;opening:number;flags:R
 
 export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const modal = useRef<HTMLDialogElement>(null)
+  const seaOutline=useRef<SVGPathElement>(null)
+  const wheelUntil=useRef(0)
   const board = useRef<HTMLDivElement>(null)
   const [entries,setEntries] = useState<LorebookEntry[]>()
   const [error,setError] = useState(false)
@@ -53,7 +55,8 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const fit = Math.min(w/W,h/H)
   const threshold = Math.max(.72,fit*1.4)
   const near = Math.max(2.15, Math.min(3.95,fit*2.5),threshold*1.18)
-  const limit = Math.max(atlasPixels.w/W,fit*1.95)
+  const pixels=layer==='灵界' ? spiritPixels : atlasPixels
+  const limit = Math.max(pixels.w/W,fit*1.95)
   function view(current: typeof camera) {
     const scale = clamp(current.zoom || fit,fit,limit)
     function offset(position:number,length:number,extent:number) {
@@ -81,7 +84,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const cardHeight=compact && selected
     ? clamp(above ? siteY-116 : h-siteY-offsetY(selected)-146, 110, h*.56)
     : undefined
-  const showTiles = !underwater && detail && scale*window.devicePixelRatio > 1.8
+  const showTiles = !underwater && detail && scale*window.devicePixelRatio > (spirit ? 2.5 : 1.8)
   // A region card belongs to the overview, a site card to the detail plate.
   if (selected && selected.major === detail) select(undefined)
   function move(from:Point,to:Point,factor:number) {
@@ -126,10 +129,10 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       setCamera({x:p.x+(w/2-targetX)/zoom,y:p.y,zoom})
     }
   }
-  function switchLayer(next:AtlasLayer) {
+  function switchLayer(next:AtlasLayer,fromWheel=false) {
     if (next===layer) return
     // The sea floor is a separate chart. Keep each chart's zoom and centre.
-    if (selected?.name.startsWith('潮汐皇城') && next!=='凡界') {
+    if (!fromWheel && selected?.name.startsWith('潮汐皇城') && next!=='凡界') {
       const gate=spiritPlaces.find(p=>p.layer===next && p.name.startsWith('潮汐皇城'))
       if (gate) return focus(gate)
     }
@@ -139,7 +142,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     setFinding(false)
     setPerson('')
     select(undefined)
-    setCamera(views.current[next] ?? {...center,zoom:0})
+    setCamera(fromWheel && next==='水下' ? {...center,zoom:0} : views.current[next] ?? {...center,zoom:0})
   }
   function pickLabel(p:Place) {
     setHover(undefined)
@@ -174,8 +177,20 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     const el=board.current!
     const wheel=(e:WheelEvent)=>{
       e.preventDefault()
-      const pos={x:e.clientX,y:e.clientY}
-      move(pos,pos,Math.exp(-clamp(e.deltaY,-180,180)*.0018))
+      if (performance.now()<wheelUntil.current || !e.deltaY) return
+      const rect=el.getBoundingClientRect()
+      const pos={x:e.clientX-rect.left,y:e.clientY-rect.top}
+      const point=new DOMPoint((pos.x-left)/scale,(pos.y-top)/scale)
+      // Only a further wheel step over open water at full zoom crosses the surface.
+      const dive=layer==='灵界' && scale>=limit-.01 && e.deltaY<0 && seaOutline.current?.isPointInFill(point)
+      const ascend=underwater && scale<=fit+.001 && e.deltaY>0
+      if (dive || ascend) {
+        wheelUntil.current=performance.now()+400
+        switchLayer(dive ? '水下' : '灵界',true)
+        return
+      }
+      const delta=e.deltaY*(e.deltaMode===1 ? 16 : e.deltaMode===2 ? h : 1)
+      move(pos,pos,Math.exp(-clamp(delta,-180,180)*.0018))
     }
     el.addEventListener('wheel',wheel,{passive:false})
     return ()=>el.removeEventListener('wheel',wheel)
@@ -259,11 +274,12 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
         <AtlasArt key={layer} layer={layer} detail={detail} width={w} height={h} />
         {showTiles && atlasTiles(left,top,W*scale,H*scale,w,h,spirit).map(t=>
           <img key={t.src} src={t.src} alt="" decoding="async" draggable={false} className="atlas-tile"
-            style={{left:t.x/atlasPixels.w*W*scale,top:t.y/atlasPixels.h*H*scale,
-              width:t.w/atlasPixels.w*W*scale,height:t.h/atlasPixels.h*H*scale}}
+            style={{left:t.x/pixels.w*W*scale,top:t.y/pixels.h*H*scale,
+              width:t.w/pixels.w*W*scale,height:t.h/pixels.h*H*scale}}
             onLoad={e=>{e.currentTarget.dataset.ready='true'}} />)}
         <svg aria-hidden="true" className="atlas-layers" viewBox="0 0 1672 941" preserveAspectRatio="none">
           <defs>
+            <path ref={seaOutline} d={spiritPaths.钧天溟海域}/>
             <g id="atlas-vapour" stroke="#a06c41" strokeWidth=".8" fill="#f6dfb0">
               <path d="M0 34Q20 31 41 29C30 22 54 16 66 23C60 13 78 8 91 15C101 0 137 0 140 15C151 10 174 14 169 23Q199 30 243 28C185 40 124 33 101 41C69 50 57 37 0 34Z"/>
               <path fill="none" d="M12 34Q73 32 84 37C117 45 127 16 100 20C83 22 102 36 109 27M50 29C80 32 90 27 76 22M92 15Q125 4 129 25Q134 35 162 31L210 30M138 20Q156 14 161 24Q150 28 135 25M56 34Q86 32 96 36"/>
@@ -334,7 +350,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       <button title="放大" onClick={()=>zoomBy(detail ? 1.3 : near/scale)}><Plus/></button>
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
       <button title="查看全图" onClick={()=>{setFinding(false);select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
-      {spirit && <button className="atlas-dive" onClick={()=>switchLayer(underwater?'灵界':'水下')}>
+      {spirit && <button className="atlas-dive" title={underwater?'缩至全图后继续滚轮缩小，可返回海面':'对准钧天溟海域，放至最大后继续滚轮放大可下潜'} onClick={()=>switchLayer(underwater?'灵界':'水下')}>
         {underwater?'浮上海面':'下潜钧天溟'}
       </button>}
     </div>
@@ -355,11 +371,11 @@ function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;w
     src="/ornaments/atlas-spirit/sea-hd.webp" onLoad={()=>setNearReady(true)} data-show={nearReady}/> : null
   return <>
     {wide && !saveData && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src={layer==='灵界'?'/ornaments/atlas-spirit/realms-hd.webp':'/ornaments/atlas-realms-hd.webp'} fetchPriority={detail?'low':'high'}
+      src={layer==='灵界'?'/ornaments/atlas-spirit/realms-hd.webp?v=2':'/ornaments/atlas-realms-hd.webp'} fetchPriority={detail?'low':'high'}
       onLoad={()=>setFarReady(true)} data-show={farReady}/>}
     <div className="atlas-plate atlas-preview" data-show={detail} />
     {(detail || nearReady) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src={layer==='灵界'?'/ornaments/atlas-spirit/detail-hd.webp':'/ornaments/atlas-detail-hd.webp?v=4'} fetchPriority={detail?'high':'low'}
+      src={layer==='灵界'?'/ornaments/atlas-spirit/detail-hd.webp?v=2':'/ornaments/atlas-detail-hd.webp?v=4'} fetchPriority={detail?'high':'low'}
       onLoad={()=>setNearReady(true)} data-show={detail && nearReady}/>}
   </>
 }

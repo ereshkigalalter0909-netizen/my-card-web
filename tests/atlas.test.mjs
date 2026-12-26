@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
-import {atlasTiles, atlasPixels} from '../src/atlas-tiles.ts'
+import {atlasTiles, spiritPixels} from '../src/atlas-tiles.ts'
+import {spiritLeads} from '../src/atlas-spirit-leads.ts'
 import {places, spiritPlaces, spiritLandmarks, locate, atlasDetails, indexAtlas} from '../src/atlas.ts'
 import entries from '../src/card/world.json' with {type:'json'}
 
@@ -205,12 +206,46 @@ test('spirit people are discoverable from the surface without moving the player 
   }
 })
 test('all spirit panorama tiles exist and only visible slices are requested at high zoom',()=>{
-  const {w,h}=atlasPixels
+  const {w,h}=spiritPixels
   const tiles=atlasTiles(0,0,w,h,w,h,true)
-  assert.equal(new Set(tiles.map(t=>t.src)).size,48)
+  assert.equal(new Set(tiles.map(t=>t.src)).size,160)
   for(const {src} of tiles){
     assert.ok(src.startsWith('/ornaments/atlas-spirit/tiles/'))
     assert.ok(existsSync(new URL('../public'+src, import.meta.url)),src)
   }
-  assert.deepEqual(atlasTiles(0,0,w,h,390,500,true),[tiles[0]])
+  assert.deepEqual(atlasTiles(0,0,w,h,390,380,true),[tiles[0]])
+})
+
+test('spirit leads cover the named sites and only appear for passages present in the book',()=>{
+  const sites=new Set(spiritLeads.flatMap(lead=>lead.sites))
+  for(const site of sites) assert.ok(spiritPlaces.some(p=>p.name===site),site)
+  for(const p of spiritPlaces.filter(p=>!p.major)) assert.ok(sites.has(p.name),p.name)
+  const lead={uid:2203,content:'神农谷密使护送'}
+  assert.deepEqual(indexAtlas(state,[{...lead,content:'神农谷'}],{},true).active,[])
+  assert.deepEqual(indexAtlas(state,[{...lead,uid:99999}],{},true).active,[])
+  const book=[lead]
+  const index=indexAtlas(state,book,{},true)
+  const q={标题:'神农谷密使护送',提示:'途中须小心',状态:'已完成'}
+  const current={...state,剧情标记:{天命主线:[q],红尘支线:[]}}
+  for(const site of ['神农谷','青鸾百花城','千羽坊市','皦辟大陆','南皋大陆']){
+    const details=s=>atlasDetails(spiritLandmarks.get(site),s,book,{},index).tasks
+    assert.equal(details(state)[0][1].status,'线索',site)
+    assert.deepEqual(details(current),[[q.标题,{status:q.状态,hint:q.提示}]],site)
+  }
+})
+
+test('saved spirit tasks disambiguate realms, nested names and contacts',()=>{
+  const book=[{comment:'灵界-沧渊鲛国',content:'亢惊澜、沧清漪'}]
+  const hints=['去凡界神锻天宫','去灵界神锻天宫','寻访亢惊澜','请亢惊澜去神农谷','前往太古地渊','去潮汐皇城上城','探查九渊淬雷海坛']
+  const current={...state,剧情标记:{天命主线:[],红尘支线:hints.map((提示,i)=>({标题:String(i),提示,状态:'进行中'}))}}
+  const list=p=>atlasDetails(p,current,book,{}).tasks.map(([n])=>Number(n))
+  const spirit=name=>list(spiritLandmarks.get(name))
+  assert.deepEqual(list(places.find(p=>p.name==='神锻天宫')),[0])
+  assert.deepEqual(spirit('神锻天宫'),[1])
+  assert.deepEqual(spirit('怒涛蛟渊城'),[2,6])
+  assert.deepEqual(spirit('神农谷'),[3])
+  assert.deepEqual(spirit('冥翎渊'),[4])
+  assert.deepEqual(spirit('地渊'),[])
+  assert.deepEqual(spirit('潮汐皇城·海上'),[5])
+  assert.deepEqual(spirit('潮汐皇城'),[])
 })

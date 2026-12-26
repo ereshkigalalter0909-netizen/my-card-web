@@ -5,11 +5,12 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import sites from '../src/atlas-places.json' with {type:'json'}
-import {atlasPixels, atlasTiles} from '../src/atlas-tiles.ts'
+import {atlasPixels, atlasTiles, spiritPixels} from '../src/atlas-tiles.ts'
 
 const {w,h}=atlasPixels
 const all=atlasTiles(0,0,w,h,w,h)
-const spiritTiles=atlasTiles(0,0,w,h,w,h,true)
+const spiritTiles=atlasTiles(0,0,spiritPixels.w,spiritPixels.h,spiritPixels.w,spiritPixels.h,true)
+const panoramas=[['凡界',all,atlasPixels,48],['灵界',spiritTiles,spiritPixels,160]]
 
 test('the repainted cloud area cannot reuse the old immutable tiles',()=>{
   const clouds=all.filter(t=>t.x<=4414 && t.x+t.w>4012 && t.y<=1520 && t.y+t.h>1347)
@@ -17,8 +18,8 @@ test('the repainted cloud area cannot reuse the old immutable tiles',()=>{
   for(const {src} of clouds) assert.ok(!/^\/ornaments\/atlas-v3\/\d-\d\.webp$/.test(src),src)
 })
 
-for (const [realm,tiles] of [['凡界',all],['灵界',spiritTiles]]) test(realm+' every tile is present and matches its position in the high-resolution panorama',()=>{
-  assert.equal(new Set(tiles.map(t=>t.src)).size,48)
+for (const [realm,tiles,{w,h},count] of panoramas) test(realm+' every tile is present and matches its position in the high-resolution panorama',()=>{
+  assert.equal(new Set(tiles.map(t=>t.src)).size,count)
   let area=0
   for(const t of tiles){
     const img=readFileSync(new URL('../public'+t.src,import.meta.url))
@@ -34,14 +35,14 @@ for (const [realm,tiles] of [['凡界',all],['灵界',spiritTiles]]) test(realm+
   assert.equal(area,w*h)
 })
 
-test('panning retains every visible slice, without loading the entire map',()=>{
+for (const [realm,tiles,{w,h}] of panoramas) test(realm+' panning retains every visible slice, without loading the entire map',()=>{
   for(const [width,height] of [[390,844],[1440,900],[2560,1440]]) {
     for(const zoom of [.55,.813,1]) {
       for(const u of [0,.45,1]) for(const v of [0,.68,1]) {
         const x=u*(width-w*zoom), y=v*(height-h*zoom)
-        const view=atlasTiles(x,y,w*zoom,h*zoom,width,height)
-        assert.ok(view.length>0 && view.length<all.length)
-        for(const t of all) {
+        const view=atlasTiles(x,y,w*zoom,h*zoom,width,height,realm==='灵界')
+        assert.ok(view.length>0 && view.length<tiles.length)
+        for(const t of tiles) {
           if(x+t.x*zoom<width && y+t.y*zoom<height && x+(t.x+t.w)*zoom>0 && y+(t.y+t.h)*zoom>0)
             assert.ok(view.includes(t),t.src)
         }

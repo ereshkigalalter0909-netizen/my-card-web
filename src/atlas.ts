@@ -1,3 +1,4 @@
+import { spiritLeads } from './atlas-spirit-leads.ts'
 import { atlasIndex, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
 import data from './atlas-places.json' with { type: 'json' }
 import spiritData from './atlas-spirit.json' with { type: 'json' }
@@ -36,16 +37,9 @@ const leads: Lead[] = [
   {uid:230, sites:['常夜幕府','鸣神风暴'],title:'雷海孤岛的叹息',people:['月咏'],flag:'东瀛_专属事件状态',hint:'在东瀛遇见月咏，探明鸣神风暴的根源，寻找解除海岛封锁的办法。'},
 ]
 
-const spiritLeads:Lead[] = [
-  {uid:2199,sites:['止戈仙台'],title:'太初道运之争',hint:'四陆各方会于钧天溟，循海路寻访止戈仙台，打听本届争道之期。'},
-  {uid:287,sites:['仙游宫'],title:'仙游宫',hint:'仙宫三百年一现，云上的位置随宫而移。先打听当世的出世征兆，再寻登临之途。'},
-  {uid:285,sites:['魇眒山'],title:'魇眒山',hint:'循灵脉向山腹探查，留意封印大阵的异动。'},
-  {uid:2206,sites:['玄溟水府','万丈海眼'],title:'玄溟水府',hint:'潜入海眼，循深流探访上古水府。'},
-]
-
 export function indexAtlas(state:ZhutianGameState, entries:LorebookEntry[], flags:Record<string,unknown>, spirit=false) {
   if (spirit) {
-    const active=spiritLeads.filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.title)))
+    const active:Lead[]=spiritLeads.filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.keyword)))
     return {...atlasIndex(spiritPlaces,entries,state,flags,active),active}
   }
   const sect=state.用户面板.所属势力
@@ -63,10 +57,28 @@ export function atlasDetails(place: Place, state: ZhutianGameState, entries: Lor
     || (place.name==='钧天溟海域' && p.layer==='水下')
     || (place.kind==='S' && p.region==='四海' && p.name.startsWith(place.name))
   const sites = (place.layer==='凡界' ? places : spiritPlaces).filter(nearby)
+  const otherLandmarks = place.layer==='凡界' ? spiritLandmarks : standardLandmarks
+  // Consume longer aliases first, e.g. 太古地渊 (冥翎渊) before the separate 地渊.
+  const destinations=[...landmarks].sort(([a],[b])=>b.length-a.length)
   const matches = (text: string) => {
     // Ignore obsolete 中州 prefixes in saved destinations without losing other stops.
-    const route=text.replace(/中州(?:神陆)?[\s·/的：:—-]*(?=天庭|监天塔|(?:天地一家)?大爱盟)/g,'')
-    return [...landmarks].some(([key,p])=>nearby(p) && route.includes(key))
+    let route=text.replace(/中州(?:神陆)?[\s·/的：:—-]*(?=天庭|监天塔|(?:天地一家)?大爱盟)/g,'')
+    let namedSite=false
+    for (const [key,p] of destinations) {
+      if (!route.includes(key)) continue
+      route=route.replaceAll(key,' ')
+      namedSite=true
+      if (!nearby(p)) continue
+      if (otherLandmarks.has(key)) {
+        const realm=route.includes('凡界')!==route.includes('灵界')
+          ? (route.includes('凡界')?'凡界':'灵界') : state.世界定位.当前界域
+        if (realm!==(place.layer==='凡界'?'凡界':'灵界')) continue
+      }
+      return true
+    }
+    // A named destination takes precedence over a contact's usual residence.
+    if (place.layer==='凡界' || namedSite || route.includes('凡界') || [...otherLandmarks.keys()].some(key=>route.includes(key))) return false
+    return [...people.keys()].some(name=>name.length>=2 && route.includes(name) && byPerson.get(name)?.length===1)
   }
   const linked=(lead:Lead)=>sites.some(p=>lead.sites.includes(p.name))
   const people = new Map<string,Association>()
@@ -80,16 +92,16 @@ export function atlasDetails(place: Place, state: ZhutianGameState, entries: Lor
     tasks.set(w.当前事件,{status:'当前事件',hint:w.当前场景 + ' · ' + w.当前区域})
   }
   const quests = [...state.剧情标记.天命主线,...state.剧情标记.红尘支线]
+  for (const q of quests) {
+    if (matches(q.标题 + ' ' + q.提示) || active.some(r=>linked(r) && q.标题.includes(r.title))) {
+      tasks.set(q.标题,{status:q.状态,hint:q.提示 || q.奖励 || '暂无更多描述'})
+    }
+  }
   for (const lead of active) {
     if (!linked(lead)) continue
     const phase = lead.flag ? Number(flags[lead.flag]) : 0
     if (!quests.some(q=>q.标题.includes(lead.title)) && !tasks.has(lead.title)) {
       tasks.set(lead.title,{status:phase===2?'已完成':phase===1?'进行中':'线索',hint:lead.hint})
-    }
-  }
-  for (const q of quests) {
-    if (matches(q.标题 + ' ' + q.提示) || active.some(r=>linked(r) && q.标题.includes(r.title))) {
-      tasks.set(q.标题,{status:q.状态,hint:q.提示 || q.奖励 || '暂无更多描述'})
     }
   }
   return { people:[...people.keys()], associations:people, variants:index.variants, tasks:[...tasks] }

@@ -15,7 +15,8 @@ export default function middleware(request: Request) {
   const token = request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-zt_session=([^;]+)/)?.[1]
   const session = token && readSession(token, process.env.DISCORD_CLIENT_SECRET?.trim())
   if (session) {
-    const atlasTile = /^\/ornaments\/(?:atlas-v3|atlas-spirit\/tiles)\/[0-5]-[0-7]\.webp$/.test(path)
+    const atlasTile = /^\/ornaments\/atlas-v3\/[0-5]-[0-7]\.webp$/.test(path) ||
+      /^\/ornaments\/atlas-spirit\/tiles\/[0-9]-(?:[0-9]|1[0-5])\.webp$/.test(path)
     if (atlasTile || /^\/assets\/scene-[\w-]+\.webp$/.test(path)) {
       const ttl = Math.max(0, Math.floor((session.expires - Date.now()) / 1000))
       return next({ headers: { 'Cache-Control': `private, max-age=${ttl}, immutable`, Vary: 'Cookie' } })
