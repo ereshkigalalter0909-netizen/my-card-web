@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {places, locate, atlasDetails, indexAtlas} from '../src/atlas.ts'
+import {existsSync} from 'node:fs'
+import {atlasTiles, atlasPixels} from '../src/atlas-tiles.ts'
+import {places, spiritPlaces, spiritLandmarks, locate, atlasDetails, indexAtlas} from '../src/atlas.ts'
 import entries from '../src/card/world.json' with {type:'json'}
 
 const state = {
@@ -165,4 +167,50 @@ test('edits to published mappings are read as data, including quoted JSON keys',
   assert.deepEqual(byPerson.get('访客').map(a=>a.place.name),['青丘国','登仙台'])
   assert.equal(byPerson.get('来客')[0].place.name,'药神谷')
   assert.ok(!byPerson.has('灵客'))
+})
+
+test('the spirit chart has four distinct continents, one sea and a separate submerged chart',()=>{
+  const domains=spiritPlaces.filter(p=>p.major)
+  assert.deepEqual(domains.map(p=>p.name).sort(),['颛顼大陆','皦辟大陆','皞荼大陆','南皋大陆','钧天溟海域'].sort())
+  assert.equal(new Set(spiritPlaces.map(p=>p.name)).size,spiritPlaces.length)
+  for(const p of spiritPlaces){
+    assert.ok(p.x>0 && p.x<1672 && p.y>0 && p.y<941 && p.description,p.name)
+  }
+  const under=spiritPlaces.filter(p=>p.layer==='水下')
+  assert.equal(under.length,8)
+  assert.equal(spiritLandmarks.get('千帆蜃市城').layer,'灵界')
+  for(const [scene,site] of [['潮汐皇城上城','潮汐皇城·海上'],['潮汐皇城','潮汐皇城'],['怒涛蛟渊城军港','怒涛蛟渊城']]){
+    const current={...state,世界定位:{...state.世界定位,当前界域:'灵界',当前大域:'钧天溟',当前区域:'沧渊鲛国',当前场景:scene}}
+    assert.equal(locate(current,spiritLandmarks)?.name,site)
+    assert.equal(locate(current),undefined)
+  }
+})
+test('spirit people are discoverable from the surface without moving the player or conflating realms',()=>{
+  const book=[{comment:'灵界-沧渊鲛国',content:'亢惊澜、沧清漪'}]
+  const index=indexAtlas(state,book,{},true)
+  assert.equal(index.byPerson.get('亢惊澜')[0].place.name,'怒涛蛟渊城')
+  assert.equal(index.byPerson.get('沧清漪')[0].place.layer,'水下')
+  const sea=atlasDetails(spiritLandmarks.get('钧天溟海域'),state,book,{},index)
+  assert.ok(sea.people.includes('亢惊澜') && sea.people.includes('沧清漪'))
+  assert.equal(index.byPerson.has('月姬'),false)
+  assert.equal(locate(state)?.name,'万蛊噬龙窟')
+  for(const realm of ['灵界','凡界']){
+    const current={...state,世界定位:{...state.世界定位,当前界域:realm,当前场景:'神锻天宫'}}
+    for(const spirit of [false,true]){
+      const map=indexAtlas(current,book,{},spirit)
+      const expected=realm===(spirit?'灵界':'凡界')
+      assert.equal(locate(current,map.landmarks)?.layer,expected?realm:undefined)
+      assert.equal(map.byPerson.get('月姬')?.[0].place.layer,expected?realm:undefined)
+    }
+  }
+})
+test('all spirit panorama tiles exist and only visible slices are requested at high zoom',()=>{
+  const {w,h}=atlasPixels
+  const tiles=atlasTiles(0,0,w,h,w,h,true)
+  assert.equal(new Set(tiles.map(t=>t.src)).size,48)
+  for(const {src} of tiles){
+    assert.ok(src.startsWith('/ornaments/atlas-spirit/tiles/'))
+    assert.ok(existsSync(new URL('../public'+src, import.meta.url)),src)
+  }
+  assert.deepEqual(atlasTiles(0,0,w,h,390,500,true),[tiles[0]])
 })

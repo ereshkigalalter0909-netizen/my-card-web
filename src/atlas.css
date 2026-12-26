@@ -205,6 +205,17 @@
 
 .atlas-plate { position:absolute; inset:0; width:100%; height:100%; max-width:none; opacity:0; transition:opacity .32s ease-in-out }
 .atlas-preview { background:url(/ornaments/atlas-detail.webp?v=4) center / 100% 100% }
+.atlas-land[data-layer="灵界"] {background-image:url(/ornaments/atlas-spirit/realms.webp)}
+.atlas-land[data-layer="灵界"] .atlas-preview {background-image:url(/ornaments/atlas-spirit/detail.webp)}
+.atlas-land[data-layer="水下"] {background-image:url(/ornaments/atlas-spirit/sea.webp)}
+.atlas-land[data-layer="水下"] .atlas-layers {display:none}
+.atlas-head select.atlas-layer-choice {font-size:20px;flex-shrink:0;cursor:pointer}
+.atlas-controls button.atlas-dive {font-weight:600;color:#b9ebe1}
+@media (max-width:650px) {
+  .atlas-head select.atlas-layer-choice {font-size:16px;padding:0 4px;max-width:38vw}
+  .atlas-controls button {padding:0 10px}
+  .atlas-controls button.atlas-dive {font-size:14px}
+}
 .atlas-plate[data-show=true] {opacity:1}
 .atlas-land[data-detail=false] .atlas-layers {opacity:0}
 .atlas-layers {transition:opacity .35s}

@@ -1,16 +1,24 @@
 import { atlasIndex, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
 import data from './atlas-places.json' with { type: 'json' }
+import spiritData from './atlas-spirit.json' with { type: 'json' }
 import type { ZhutianGameState } from './gameState'
 import type { LorebookEntry } from './sillytavern/importer'
 
-export const places = (data as [string,string,string,number,number,string][]).map(([region,kind,name,x,y,description]) =>
-  ({region,kind,name,x,y,description, major: kind === 'R' || kind === 'S'}))
+export type AtlasLayer = '凡界' | '灵界' | '水下'
+const readPlaces = (rows: (string|number)[][], realm: '凡界'|'灵界') =>
+  (rows as [string,string,string,number,number,string][]).map(([region,kind,name,x,y,description]) => ({
+    region,kind,name,x,y,description, major: kind === 'R' || kind === 'S',
+    layer: (region==='沧渊鲛国' ? '水下' : realm) as AtlasLayer,
+  }))
+export const places = readPlaces(data,'凡界')
+export const spiritPlaces = readPlaces(spiritData,'灵界')
 export type Place = typeof places[number]
 
 const standardLandmarks=landmarksFor(places)
+export const spiritLandmarks=landmarksFor(spiritPlaces)
 export function locate(state: ZhutianGameState, landmarks=standardLandmarks) {
   const w = state.世界定位
-  if (w.当前界域 !== '凡界') return
+  if (w.当前界域 !== (landmarks.has('颛顼大陆') ? '灵界' : '凡界')) return
   return resolvePosition([w.当前场景,w.当前区域,w.当前大域],landmarks)
 }
 
@@ -28,7 +36,18 @@ const leads: Lead[] = [
   {uid:230, sites:['常夜幕府','鸣神风暴'],title:'雷海孤岛的叹息',people:['月咏'],flag:'东瀛_专属事件状态',hint:'在东瀛遇见月咏，探明鸣神风暴的根源，寻找解除海岛封锁的办法。'},
 ]
 
-export function indexAtlas(state:ZhutianGameState, entries:LorebookEntry[], flags:Record<string,unknown>) {
+const spiritLeads:Lead[] = [
+  {uid:2199,sites:['止戈仙台'],title:'太初道运之争',hint:'四陆各方会于钧天溟，循海路寻访止戈仙台，打听本届争道之期。'},
+  {uid:287,sites:['仙游宫'],title:'仙游宫',hint:'仙宫三百年一现，云上的位置随宫而移。先打听当世的出世征兆，再寻登临之途。'},
+  {uid:285,sites:['魇眒山'],title:'魇眒山',hint:'循灵脉向山腹探查，留意封印大阵的异动。'},
+  {uid:2206,sites:['玄溟水府','万丈海眼'],title:'玄溟水府',hint:'潜入海眼，循深流探访上古水府。'},
+]
+
+export function indexAtlas(state:ZhutianGameState, entries:LorebookEntry[], flags:Record<string,unknown>, spirit=false) {
+  if (spirit) {
+    const active=spiritLeads.filter(r=>entries.some(e=>Number(e.uid)===r.uid && e.content?.includes(r.title)))
+    return {...atlasIndex(spiritPlaces,entries,state,flags,active),active}
+  }
   const sect=state.用户面板.所属势力
   const rules=[...leads]
   const home=sect && resolvePosition([sect],standardLandmarks)
@@ -37,12 +56,13 @@ export function indexAtlas(state:ZhutianGameState, entries:LorebookEntry[], flag
   return {...atlasIndex(places,entries,state,flags,active),active}
 }
 
-export function atlasDetails(place: Place, state: ZhutianGameState, entries: LorebookEntry[], flags: Record<string,unknown>, index=indexAtlas(state,entries,flags)) {
+export function atlasDetails(place: Place, state: ZhutianGameState, entries: LorebookEntry[], flags: Record<string,unknown>, index=indexAtlas(state,entries,flags,place.layer!=='凡界')) {
   const {landmarks,byPerson,active}=index
   const here = locate(state,landmarks)
   const nearby = (p: Place) => p === place || (place.kind === 'R' && place.name === p.region)
+    || (place.name==='钧天溟海域' && p.layer==='水下')
     || (place.kind==='S' && p.region==='四海' && p.name.startsWith(place.name))
-  const sites = places.filter(nearby)
+  const sites = (place.layer==='凡界' ? places : spiritPlaces).filter(nearby)
   const matches = (text: string) => {
     // Ignore obsolete 中州 prefixes in saved destinations without losing other stops.
     const route=text.replace(/中州(?:神陆)?[\s·/的：:—-]*(?=天庭|监天塔|(?:天地一家)?大爱盟)/g,'')

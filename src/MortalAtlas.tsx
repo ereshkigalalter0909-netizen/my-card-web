@@ -5,13 +5,14 @@ import { CharacterPortrait } from './SceneCast'
 import type { ZhutianGameState } from './gameState'
 import { activeBook } from './sillytavern/library'
 import type { LorebookEntry } from './sillytavern/importer'
-import { atlasDetails, indexAtlas, locate, places, type Place } from './atlas'
+import { atlasDetails, indexAtlas, locate, places as mortalPlaces, spiritPlaces, spiritLandmarks, type AtlasLayer, type Place } from './atlas'
 import { atlasPixels, atlasTiles } from './atlas-tiles'
-import { domainPaths, scrolls } from './atlas-zones'
+import { domainPaths, spiritPaths, scrolls } from './atlas-zones'
 import './atlas.css'
 
 const W=1672, H=941
-const domains=places.filter(p=>p.major).map(p=>({p,d:domainPaths[p.name]}))
+const layerNames:Record<AtlasLayer,string> = {凡界:'凡界舆图',灵界:'灵界舆图',水下:'钧天溟海底'}
+const layers:AtlasLayer[] = ['凡界','灵界','水下']
 type Point = {x:number;y:number}
 // Clearance below a gate for the market stalls, docks or terrace in the painting.
 const frontage:Record<string,number> = {百毒城:26, 洛水城:23, 鎏沙梵天城:18, 天澜城:15, 清和仙都:13}
@@ -32,11 +33,20 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const [hover,setHover] = useState<Place>()
   const [finding,setFinding]=useState(false)
   const [person,setPerson]=useState('')
-  const index=useMemo(()=>indexAtlas(state,entries??[],flags),[state,entries,flags])
+  const [layer,setLayer]=useState<AtlasLayer>(()=>state.世界定位.当前界域==='灵界'
+    ? locate(state,spiritLandmarks)?.layer ?? '灵界' : '凡界')
+  const spirit=layer!=='凡界'
+  const underwater=layer==='水下'
+  const allPlaces=spirit ? spiritPlaces : mortalPlaces
+  const places=allPlaces.filter(p=>p.layer===layer)
+  const paths=spirit ? spiritPaths : domainPaths
+  const domains=places.filter(p=>p.major).map(p=>({p,d:paths[p.name]}))
+  const index=useMemo(()=>indexAtlas(state,entries??[],flags,spirit),[state,entries,flags,spirit])
   const here = locate(state,index.landmarks)
   const info=useMemo(()=>selected && atlasDetails(selected,state,entries??[],flags,index),[selected,state,entries,flags,index])
   const [size,resize] = useState({w:0,h:0})
   const [camera,setCamera] = useState({...center,zoom:0})
+  const views=useRef<Partial<Record<AtlasLayer,typeof camera>>>({})
   const pointers = useRef(new Map<number,Point>())
   const dragged = useRef(false)
   const {w,h}=size
@@ -53,7 +63,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     return {scale,left:offset(current.x,w,W),top:offset(current.y,h,H)}
   }
   const {scale,left,top} = view(camera)
-  const detail = scale >= threshold
+  const detail = underwater || scale >= threshold
   const lit=detail ? undefined : hover
   function highlight(p:Place,kind:string) {
     if(kind!=='touch' && !pointers.current.size) setHover(p)
@@ -71,7 +81,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const cardHeight=compact && selected
     ? clamp(above ? siteY-116 : h-siteY-offsetY(selected)-146, 110, h*.56)
     : undefined
-  const showTiles = detail && scale*window.devicePixelRatio > 1.8
+  const showTiles = !underwater && detail && scale*window.devicePixelRatio > 1.8
   // A region card belongs to the overview, a site card to the detail plate.
   if (selected && selected.major === detail) select(undefined)
   function move(from:Point,to:Point,factor:number) {
@@ -90,6 +100,10 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     move(mid,mid,factor)
   }
   function focus(p:Place,who='') {
+    if (layer!==p.layer) {
+      views.current[layer]=camera
+      setLayer(p.layer)
+    }
     setHover(undefined)
     setFinding(false)
     setPerson(who)
@@ -111,6 +125,21 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       const targetX=east ? (cardLeft+cardWidth+w)/2 : cardLeft*.62
       setCamera({x:p.x+(w/2-targetX)/zoom,y:p.y,zoom})
     }
+  }
+  function switchLayer(next:AtlasLayer) {
+    if (next===layer) return
+    // The sea floor is a separate chart. Keep each chart's zoom and centre.
+    if (selected?.name.startsWith('潮汐皇城') && next!=='凡界') {
+      const gate=spiritPlaces.find(p=>p.layer===next && p.name.startsWith('潮汐皇城'))
+      if (gate) return focus(gate)
+    }
+    views.current[layer]=camera
+    setLayer(next)
+    setHover(undefined)
+    setFinding(false)
+    setPerson('')
+    select(undefined)
+    setCamera(views.current[next] ?? {...center,zoom:0})
   }
   function pickLabel(p:Place) {
     setHover(undefined)
@@ -166,13 +195,15 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const visible: Place[]=[]
   // Reserve label space in screen pixels, including when the map is zoomed out.
   for(const p of new Set([selected,here,...places.filter(p=>p.major),...places.filter(p=>p.kind==='A'),...places])) {
-    if (!p || p.major === detail) continue
+    if (!p || p.layer!==layer || p.major === detail) continue
     if (detail) {
       const x=labelX(p), y=labelY(p)
       if (x+left < -18 || x+left > w+18 || y+top < -12 || y+top > h+12) continue
       const height=24+p.name.length*19
       const gap=offsetY(p)
-      const options=[false,true].map(above=>{
+      // Keep the water palace and the eye of the sea readable below the capital on phones.
+      const preferAbove=underwater && compact && p.name==='潮汐皇城'
+      const options=[preferAbove,!preferAbove].map(above=>{
         const start=above ? y-gap-height : y+gap
         const end=start+height
         const fits=start+top>=(x+left<380 ? 78 : 14) && end+top<=h-(x+left<220 ? 78 : 14)
@@ -184,7 +215,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       })
       const tag=options.find(o=>o.free) ?? options.find(o=>o.fits) ?? options[0]
       const minScale=p.kind==='A' ? threshold : ['C','T'].includes(p.kind) ? threshold*1.12 : threshold*1.43
-      const folded=p!==selected && p!==here && (!tag.free || scale<minScale)
+      const folded=p!==selected && p!==here && (!tag.free || (!underwater && scale<minScale))
       if(!folded) occupied.push({x,start:tag.start,end:tag.end})
       tags.set(p,{above:tag.above,folded,height})
     } else if(p!==selected && visible.some(q=>
@@ -193,7 +224,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     )) continue
     visible.push(p)
   }
-  return <dialog ref={modal} className="mortal-atlas" aria-label="凡界舆图"
+  return <dialog ref={modal} className="mortal-atlas" aria-label={layerNames[layer]}
     onCancel={e=>{e.preventDefault();if(finding)setFinding(false);else if(selected)select(undefined);else onClose()}}>
     <div className="atlas-board" ref={board} tabIndex={0} aria-label="拖动舆图，滚轮或双指缩放"
       onKeyDown={e=>{
@@ -224,9 +255,9 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       onPointerUp={e=>points.delete(e.pointerId)} onPointerCancel={e=>points.delete(e.pointerId)}
       onClickCapture={e=>{if(e.detail && dragged.current)e.stopPropagation()}}
       onClick={e=>{if(e.target===e.currentTarget)select(undefined)}}>
-      <div className="atlas-land" data-detail={detail} style={{width:W*scale,height:H*scale,transform:'translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)'}}>
-        <AtlasArt detail={detail} width={w} height={h} />
-        {showTiles && atlasTiles(left,top,W*scale,H*scale,w,h).map(t=>
+      <div className="atlas-land" data-layer={layer} data-detail={detail} style={{width:W*scale,height:H*scale,transform:'translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)'}}>
+        <AtlasArt key={layer} layer={layer} detail={detail} width={w} height={h} />
+        {showTiles && atlasTiles(left,top,W*scale,H*scale,w,h,spirit).map(t=>
           <img key={t.src} src={t.src} alt="" decoding="async" draggable={false} className="atlas-tile"
             style={{left:t.x/atlasPixels.w*W*scale,top:t.y/atlasPixels.h*H*scale,
               width:t.w/atlasPixels.w*W*scale,height:t.h/atlasPixels.h*H*scale}}
@@ -249,7 +280,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
             <use href="#atlas-vapour" x="376" y="599"/>
           </g>
         </svg>
-        {!detail && <svg aria-hidden="true" className="atlas-zones" viewBox="0 40 1366 770" preserveAspectRatio="none">
+        {!detail && <svg aria-hidden="true" className="atlas-zones" viewBox={spirit?'0 0 1672 941':'0 40 1366 770'} preserveAspectRatio="none">
           <defs>
             <linearGradient id="atlas-gilding" x2="100%" y2="28%" spreadMethod="reflect" gradientUnits="userSpaceOnUse" gradientTransform="scale(.09)">
               <stop stopColor="#bf772b"/>
@@ -285,11 +316,14 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       <div className="atlas-mist" style={{transform:'translate3d('+(left+w/2)*.038+'px,'+(top+h/2)*.045+'px,0)'}}/>
     </div>
     <header className="atlas-head">
-      <button onClick={onClose} aria-label="收起地图"><ArrowLeft size={18}/><span className="ink-title">凡界舆图</span></button>
-      <select aria-label="寻访地点" value={selected?.name??''} onChange={e=>{const p=places.find(p=>p.name===e.target.value);if(p)focus(p);else select(undefined)}}>
+      <button onClick={onClose} aria-label="收起地图"><ArrowLeft size={18}/></button>
+      <select className="ink-title atlas-layer-choice" aria-label="切换舆图" value={layer} onChange={e=>switchLayer(e.target.value as AtlasLayer)}>
+        {layers.map(key=><option key={key} value={key}>{layerNames[key]}</option>)}
+      </select>
+      <select aria-label="寻访地点" value={selected?.name??''} onChange={e=>{const p=allPlaces.find(p=>p.name===e.target.value);if(p)focus(p);else select(undefined)}}>
         <option value="">寻访地点</option>
-        {[...new Set(places.map(p=>p.region))].map(r=><optgroup key={r} label={r}>
-          {places.filter(p=>p.region===r).map(p=><option key={p.name}>{p.name}</option>)}
+        {[...new Set(allPlaces.map(p=>p.region))].map(r=><optgroup key={r} label={r}>
+          {allPlaces.filter(p=>p.region===r).map(p=><option key={p.name}>{p.name}</option>)}
         </optgroup>)}
       </select>
       <button aria-expanded={finding} onClick={()=>{setFinding(!finding);select(undefined)}}><Search size={15}/>寻人</button>
@@ -300,6 +334,9 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       <button title="放大" onClick={()=>zoomBy(detail ? 1.3 : near/scale)}><Plus/></button>
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
       <button title="查看全图" onClick={()=>{setFinding(false);select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
+      {spirit && <button className="atlas-dive" onClick={()=>switchLayer(underwater?'灵界':'水下')}>
+        {underwater?'浮上海面':'下潜钧天溟'}
+      </button>}
     </div>
     {selected && info && <AtlasCard status={chronicle ? placeStatus(chronicle,selected.name) : ''} key={selected.name+person} initial={person} above={above}
       style={{left:cardLeft,width:cardWidth,maxHeight:cardHeight}} place={selected} opening={opening} close={()=>select(undefined)}
@@ -307,20 +344,22 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   </dialog>
 }
 
-function AtlasArt({detail,width,height}:{detail:boolean;width:number;height:number}) {
+function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;width:number;height:number}) {
   // Only load high-resolution plates inside the atlas. The lighter CSS copies
   // stay visible on slow connections or if the large file can't be decoded.
   const [nearReady,setNearReady]=useState(false)
   const [farReady,setFarReady]=useState(false)
   const wide=Math.min(width,height*W/H)*window.devicePixelRatio > 1550
   const saveData=(navigator as Navigator & {connection?:{saveData?:boolean}}).connection?.saveData
+  if(layer==='水下') return !saveData && (wide || detail) ? <img className="atlas-plate" alt="" decoding="async" draggable={false}
+    src="/ornaments/atlas-spirit/sea-hd.webp" onLoad={()=>setNearReady(true)} data-show={nearReady}/> : null
   return <>
     {wide && !saveData && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src="/ornaments/atlas-realms-hd.webp" fetchPriority={detail?'low':'high'}
+      src={layer==='灵界'?'/ornaments/atlas-spirit/realms-hd.webp':'/ornaments/atlas-realms-hd.webp'} fetchPriority={detail?'low':'high'}
       onLoad={()=>setFarReady(true)} data-show={farReady}/>}
     <div className="atlas-plate atlas-preview" data-show={detail} />
     {(detail || nearReady) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src="/ornaments/atlas-detail-hd.webp?v=4" fetchPriority={detail?'high':'low'}
+      src={layer==='灵界'?'/ornaments/atlas-spirit/detail-hd.webp':'/ornaments/atlas-detail-hd.webp?v=4'} fetchPriority={detail?'high':'low'}
       onLoad={()=>setNearReady(true)} data-show={detail && nearReady}/>}
   </>
 }
@@ -358,7 +397,7 @@ function AtlasCard({status,place,initial,above,style,opening,info,close,loading,
   },[initial])
   return <aside className="atlas-card" data-above={above} style={style} aria-label="地点详情">
     <div className="atlas-card-head">
-      <small>苍玄界　／　{place.region}</small>
+      <small>{place.layer==='凡界'?'苍玄界':layerNames[place.layer]}　／　{place.region}</small>
       <button className="atlas-close" aria-label="关闭地点详情" onClick={close}><X size="1.2em"/></button>
     </div>
     <div className="atlas-card-content">

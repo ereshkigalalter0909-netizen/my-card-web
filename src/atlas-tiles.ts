@@ -14,10 +14,11 @@ const tiles = Array.from({length:cols*rows},(_,i)=>{
 })
 
 // Accept screen-space values. Only the viewport and a narrow pan buffer need decoding.
-export function atlasTiles(left:number,top:number,width:number,height:number,vw:number,vh:number) {
+export function atlasTiles(left:number,top:number,width:number,height:number,vw:number,vh:number,spirit=false) {
   const sx=width/atlasPixels.w, sy=height/atlasPixels.h
   const margin=80
-  return tiles.filter(t=>
+  const visible=tiles.filter(t=>
     left+t.x*sx < vw+margin && left+(t.x+t.w)*sx > -margin &&
     top+t.y*sy < vh+margin && top+(t.y+t.h)*sy > -margin)
+  return spirit ? visible.map(t=>({...t,src:t.src.replace('/atlas-v3/','/atlas-spirit/tiles/').split('?')[0]})) : visible
 }
