@@ -118,12 +118,20 @@ export function cardValues(raw: Fields, before: Stats, patch: Fields = {}, locke
   const { state, stats, ...flat } = patch
   if ((state !== undefined && !isRecord(state)) || (stats !== undefined && !isRecord(stats))) return null
   const edits = deepMerge(obj(state), flat)
+  // The companion roster belongs to the player, outside model-editable card data.
+  delete edits.companions
+  delete edits.随行角色
   const numbers: Fields = { ...obj(stats) }
   for (const key of Object.keys(before)) if (Object.hasOwn(edits, key)) {
     numbers[key] = edits[key]
     delete edits[key]
   }
   const cardData = deepMerge(raw, edits)
+  if (isRecord(cardData.在场人物)) {
+    for (const [name, person] of Object.entries(cardData.在场人物)) {
+      if (person == null) delete cardData.在场人物[name]
+    }
+  }
   const p = cardData.用户面板, shop = cardData.MudShooter的小卖部
   if (!isRecord(p) || !isRecord(shop) || !isRecord(cardData.世界定位)) return null
   const bag = obj(p.持有物品)

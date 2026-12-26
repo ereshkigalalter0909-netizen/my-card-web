@@ -78,7 +78,8 @@ export function characterMemories(chat: ChatSession, names: Names = aliases, onl
 
 export function characterPrompt(chat: ChatSession, loaded: Set<string>, names: Names, budget: number) {
   if (chat.memoryEnabled === false || !loaded.size) return ''
-  const active = new Set(chat.variables.state.在场人物.map(p=>canonical(p.姓名,names)).filter(n=>loaded.has(n)))
+  const candidates = [...chat.variables.state.在场人物.map(p => p.姓名), ...(chat.variables.companions ?? [])]
+  const active = new Set(candidates.map(name => canonical(name,names)).filter(n => loaded.has(n)))
   if (!active.size) return ''
   const header = '\n【人物旧忆】各人仅知本人亲历或被告知之事。分别后他人经历不可视为已知，关系与约定以最新进展为准。'
   const encoder = new TextEncoder()

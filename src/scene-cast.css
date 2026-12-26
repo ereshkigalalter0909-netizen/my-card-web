@@ -127,6 +127,14 @@
   color: #d2b475ad;
 }
 .cast-empty > span { font: 500 1em var(--serif); letter-spacing: .12em; }
+.cast-companion {
+  position: absolute; top: 7px; left: 7px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 8px;
+  background: #1b1513e8; border: 1px solid #a78752; border-radius: 3px;
+  color: #f3dbac; font-size: 13px; line-height: 1.35;
+}
+.cast-companion[aria-pressed=true] { background: #603124ee; border-color: #ecc079; color: #ffebbf; }
+.cast-companion:hover { border-color: #ffdb92; }
 .cast-tools { display: flex; gap: 5px; position: absolute; right: 6px; bottom: 6px; }
 .cast-tools button {
   display: grid;

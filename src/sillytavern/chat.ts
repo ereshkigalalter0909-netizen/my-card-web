@@ -20,6 +20,8 @@ export type Variables = {
   overrides?: Record<string, unknown>
   cardData?: Record<string, unknown>
   chronicle?: Chronicle
+  /** Player-managed, saved with each floor and outside model-editable cardData. */
+  companions?: string[]
 }
 
 type Decision = { title: string; action: number | null; dice: number; rollLabel?: string; before: Stats; promptInfo?: string; alchemy?: Recipe }

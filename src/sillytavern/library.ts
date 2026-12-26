@@ -16,6 +16,7 @@ import type { Presets } from '../session'
 import { publishedWorld } from './published'
 import { memoryPrompt, summaryForNext } from './memory'
 import { characterPrompt } from './character-memory'
+import { activeCompanions } from './companions'
 import { scheduleBook, stageFor, type Selection } from './scheduler'
 import { selectSceneContext } from './context-policy'
 import { contextCost } from './context-report'
@@ -217,7 +218,7 @@ async function prepareOnce(chat: ChatSession, input: string, library: PromptLibr
   const original = options.lorebooks.find(b => b.id === cardBookId)
   const {state} = chat.variables
   const dispatch = original && !legacy && enabled && library.activeLorebookIds.includes(cardBookId)
-    ? scheduleBook(original,input,options.history.at(-1)?.content ?? '',state.世界定位.当前界域,state.MudShooter的小卖部.已激活系统)
+    ? scheduleBook(original,input,options.history.at(-1)?.content ?? '',state.世界定位.当前界域,state.MudShooter的小卖部.已激活系统,activeCompanions(chat))
     : undefined
   if (dispatch) options.lorebooks = options.lorebooks.map(b => b === original ? dispatch.book : b)
   const matches = matchPromptEntries(options)
@@ -280,6 +281,11 @@ async function prepareOnce(chat: ChatSession, input: string, library: PromptLibr
   // Matching still uses the original scan window. Only expand the history budget for narration.
   if (smart) options.countTokens = contextCost
   const breakdown: Selection[] = [...(pre.breakdown ?? [])]
+  const companions = breakdown.filter(row => row.reason === '随行角色').map(row => row.name)
+  if (companions.length) {
+    const context = '【随行角色】' + companions.join('、') + '。随主角同行，可跨界。具体在场、见闻及行动以本轮剧情为准，不据此引入原属地区或其他人物。'
+    options.pinnedContext = [options.pinnedContext, context].filter(Boolean).join('\n')
+  }
   for (const {bookId,entry,matchedKeywords,depth} of matches) {
     if (!entry.content?.trim() || (dispatch && bookId === cardBookId && stageFor(entry))) continue
     const reason = matchedKeywords.length ? (depth ? '递归匹配' : '关键词') + ' · ' + matchedKeywords.join('、') :
@@ -290,7 +296,7 @@ async function prepareOnce(chat: ChatSession, input: string, library: PromptLibr
     const loaded = new Set(breakdown.filter(row=>row.character).map(row=>row.name))
     options.memory = budget => memoryPrompt(chat,input,budget,bytes=>{
       const past = characterPrompt(chat,loaded,dispatch.schedule.aliases,bytes)
-      if (past) breakdown.push({name:'人物旧忆',reason:'在场且已加载设定',chars:past.length})
+      if (past) breakdown.push({name:'人物旧忆',reason:'在场或随行且已加载设定',chars:past.length})
       return past
     })
   }

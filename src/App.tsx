@@ -23,6 +23,8 @@ import { panelRows } from './systemContent'
 import { bondedTreasureRow } from './catalog'
 import { PanelSort } from './PanelSort'
 import { HongchenLedger } from './HongchenLedger'
+import { toggleCompanion } from './sillytavern/companions'
+import { characterName } from './sillytavern/character-panels'
 import { sortedRows, type Sort } from './ledgerSort'
 import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
@@ -396,6 +398,20 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     })
   }
 
+  function markCompanion(name: string) {
+    if (busy || generating) return
+    const next = toggleCompanion(chat, name)
+    if (next === chat) {
+      setToast('只能邀请仍在世的附近角色随行')
+      return
+    }
+    return store(async () => {
+      await saveChat(next)
+      setChat(next)
+      setToast((next.variables.companions?.includes(characterName(name)) ? '已设为随行 · ' : '已取消随行 · ') + name)
+    })
+  }
+
   function systemContent(surface: string) {
     const items = panelRows(state, catalog?.arts, treasure)[showGu ? 2 : panel]
     const filteredItems = panel !== 1 || bagFilter === '全部' ? items : items.filter(item => item[0] === bagFilter)
@@ -559,7 +575,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
               <StoryBody text={stream.text} receiving={!!stream.thinking} />
             </article>}
             </div>
-            <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])} />
+            <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])}
+              busy={busy || generating} companions={chat.variables.companions ?? []} onCompanion={markCompanion} />
             <section className="decision" aria-label="行动决策">
               {variables.cardData && clock && <ChroniclePanel key={chat.id} id={chat.id} clock={clock} raw={variables.cardData} onDispatch={music.setDispatch} />}
               <div className="decision-title"><h3>此刻，你如何应对？</h3>
@@ -620,7 +637,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
         <div className="overlay-head"><div><span className="eyebrow">{overlay === 'archive' || overlay === 'presets' ? (api ? '已配置接口' : '尚未配置接口') : '苍玄界'}</span><h2 id="overlay-title" tabIndex={-1}>{overlayNames[overlay]}</h2></div><button id="btn-close-overlay" data-sound="back" aria-label="关闭" onClick={closeOverlay}><X size={21} /></button></div>
 
 
-        {overlay === 'memory' && <MemoryPanel chat={chat} onToggle={toggleCharacter} draft={draft} busy={busy} save={async next => {
+        {overlay === 'memory' && <MemoryPanel chat={chat} onToggle={toggleCharacter} onCompanion={markCompanion} draft={draft} busy={busy || generating} save={async next => {
           setWriting(true)
           try { await saveChat(next); setChat(next) } finally { setWriting(false) }
         }}/>}

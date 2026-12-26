@@ -315,9 +315,15 @@ globalThis.__linked_locations = new Set();
 
 // 2. 收集在场人物与区域人物（最高优先级）
 function parseCharSource(source) {
-    const list = Array.isArray(source) ? source : typeof source === 'string' ? [source] : Object.keys(source || {})
+    const list = Array.isArray(source) ? source : typeof source === 'string' ? [source] : Object.keys(source || {}).filter(k => source[k] != null)
     for (const person of list) addPriority(typeof person === 'string' ? person : person?.姓名, true)
 }
+// Player-selected companions keep their own profiles across realms. The roster
+// is independent of scene presence and is never part of the keyword scan.
+const companions = new Set((config.companions || []).map(normalizeCharName).filter(Boolean))
+reason = '随行角色'
+for (const name of companions) addPriority(name,true)
+reason = '在场人物'
 parseCharSource(safeGet('stat_data.在场人物', {}))
 reason = '区域人物'
 parseCharSource(safeGet('stat_data.世界定位.区域人物', []))
@@ -782,12 +788,16 @@ var LING_ONLY_REFS = [
 
 var smartGetWi = async function(charName) {
     var canonical = normalizeCharName(charName);
-    if (!canonical || isCharDead(canonical) || (!inLing62 && canonical === '苏青檀')) return null
+    if (!canonical || isCharDead(canonical) || (!inLing62 && canonical === '苏青檀' && !companions.has(canonical))) return null
     if (TAICHU_ALLOW_SET && !TAICHU_ALLOW_SET.has(canonical) &&
         !String(charPanelObj62[canonical]?.所在界域 || '').includes('随身')) return null
     if (custom.has(canonical)) {
         const rule = custom.get(canonical)
-        return scopeMatches(rule,currentWorldRealm) ? safeGetWi(rule.title) : null
+        return companions.has(canonical) || scopeMatches(rule,currentWorldRealm) ? safeGetWi(rule.title) : null
+    }
+    if (companions.has(canonical) && !Object.hasOwn(CHAR_WI_MAP,canonical) && !Object.hasOwn(NEW_CHAR_OVERRIDE,canonical)) {
+        // Do not interpret an arbitrary NPC name as a world-book title.
+        return Object.hasOwn(config.companionProfiles,canonical) ? safeGetWi(config.companionProfiles[canonical]) : null
     }
     var baseRef = CHAR_WI_MAP[canonical] || CHAR_WI_MAP[charName] || '';
     if (!inLing62 && !explicitPresentSet.has(canonical) && LING_ONLY_REFS.indexOf(baseRef) > -1) {
@@ -824,6 +834,7 @@ var smartGetWi = async function(charName) {
         var rawMapped = await safeGetWi(CHAR_WI_MAP[charName]);
         if (rawMapped) return rawMapped;
     }
+    if (companions.has(canonical) && Object.hasOwn(config.companionProfiles,canonical)) return safeGetWi(config.companionProfiles[canonical])
     var prefixes = ['灵界-', '西漠-', '中州-', '南疆-', '东荒-', '北原-', '凡界-', '仙界-', '魔界-', '冥界-', '人物-', '', '九幽，'];
     if (__isNewOutline) {
         for (var pn = 0; pn < prefixes.length; pn++) {
@@ -854,12 +865,18 @@ const out = []
 let ambientBudget = 12000
 for (const name of finalCharacterList) {
     const content = await smartGetWi(name)
-    if (!content) continue
+    if (!content) {
+        if (companions.has(name)) record(name,'随行角色','')
+        continue
+    }
     const extra = !priorityChars.has(name) && !loadedCharContents.has(content)
     if (extra && content.length > ambientBudget) continue
     if (extra) ambientBudget -= content.length
     globalThis.__loaded_specs.add(name)
-    if (loadedCharContents.has(content)) continue
+    if (loadedCharContents.has(content)) {
+        if (companions.has(name)) record(name,'随行角色','',true)
+        continue
+    }
     loadedCharContents.add(content)
     out.push(content)
     record(name,reasons.get(name) || '场景关联',content,true)
@@ -867,7 +884,7 @@ for (const name of finalCharacterList) {
 // 人物反推所属势力，广播给地点引擎按需加载对应设定
 zoneToChars.forEach(function(item) {
     if (item.lingOnly && !inLing62) return;
-    if (item.sect && item.chars.some(function(c) { return globalThis.__loaded_specs.has(c); })) {
+    if (item.sect && item.chars.some(function(c) { return !companions.has(c) && globalThis.__loaded_specs.has(c); })) {
         globalThis.__linked_locations.add(item.sect);
     }
 });

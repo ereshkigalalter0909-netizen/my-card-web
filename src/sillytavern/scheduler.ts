@@ -11,7 +11,13 @@ type Rule = {
   places: string[]
 }
 
-export type Schedule = { newOutline: boolean; aliases: Record<string,string>; rules: Rule[] }
+export type Schedule = {
+  newOutline: boolean
+  aliases: Record<string,string>
+  rules: Rule[]
+  companions: string[]
+  companionProfiles: Record<string,string>
+}
 export type Selection = { name: string; reason: string; chars: number; character?: boolean }
 export function stageFor(entry: LorebookEntry) {
   if (Number(entry.uid) === 62 && entry.comment === '动态内容控制权') return 'characters'
@@ -56,17 +62,34 @@ function catalogRelevant(entry: LorebookEntry, input: string, recent: string, re
   return realm.includes(domain) && /丹方|炼丹|炼制.{0,10}丹|开炉|丹药|药方/.test(recent)
 }
 
-export function scheduleBook(book: Lorebook, input: string, previous: string, realm: string, system: string) {
+export function scheduleBook(book: Lorebook, input: string, previous: string, realm: string, system: string, companions: string[] = []) {
   const active = (entry: LorebookEntry) => !entry.disable && !entry.excluded && entry.content?.trim()
   const stages = new Set(book.entries.filter(e=>active(e) && e.constant).map(stageFor))
   if (!stages.has('characters') || !stages.has('locations')) return
   const schedule: Schedule = {
     newOutline:book.entries.some(e=>active(e) && outline(e) === routes[1]),
-    aliases:{...aliases}, rules:[],
+    aliases:{...aliases}, rules:[], companions, companionProfiles:Object.create(null),
   }
   const recent = previous + '\n' + input
   const deferred: string[] = []
   const entries = book.entries.map(entry => {
+    // Disabled profile entries are lookup targets for the built-in scripts. Never
+    // turn their keywords/places into automatic triggers.
+    if (entry.disable && !entry.excluded && entry.content && entry.comment) {
+      const meta = metadata(entry)
+      if (meta?.rule.kind === '角色') {
+        const {name, keys, title} = meta.rule
+        if (keys.some(k => companions.includes(k))) {
+          schedule.companionProfiles[name] = title
+          for (const key of keys) schedule.aliases[key] = name
+        }
+        return {...entry,content:meta.content}
+      }
+      if (companions.length) {
+        const name = entry.character || entry.content.match(/^\s*<character_([^>]+)>/u)?.[1]
+        if (name && companions.includes(name)) schedule.companionProfiles[name] = String(entry.comment).trim()
+      }
+    }
     if (!active(entry)) return entry
     if (stageFor(entry)) return {...entry, content:'[前端调度]', preventRecursion:true}
     const meta = metadata(entry)

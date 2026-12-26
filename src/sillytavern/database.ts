@@ -156,6 +156,9 @@ function validVariables(value: unknown) {
   if (!isRecord(value) || !isStats(value.stats) || typeof value.opening !== 'number' || !openings[value.opening] ||
       !difficulties.some(level => level === value.difficulty) || typeof value.dao !== 'number' || !daoStates[value.dao]) return false
   if (value.chronicle !== undefined && !validChronicle(value.chronicle)) return false
+  if (value.companions !== undefined && (!Array.isArray(value.companions) ||
+      value.companions.some(name => typeof name !== 'string' || !name.trim()) ||
+      new Set(value.companions).size !== value.companions.length)) return false
   if (value.cardData !== undefined && (!isRecord(value.cardData) || !isRecord(value.cardData.用户面板) ||
       !isRecord(value.cardData.世界定位) || !isRecord(value.cardData.MudShooter的小卖部))) return false
   return isGameState(value.state) && (value.overrides === undefined ||

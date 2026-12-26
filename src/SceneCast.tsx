@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Camera, ChevronRight, MapPin, RotateCcw, UserRound } from 'lucide-react'
+import { Camera, ChevronRight, Footprints, MapPin, RotateCcw, UserRound } from 'lucide-react'
+import { characterName } from './sillytavern/character-panels'
 import type { ZhutianGameState } from './gameState'
 import { CloudThunderFrame } from './ImperialMotifs'
 import { readPortrait, usePortrait } from './usePortrait'
@@ -11,6 +12,9 @@ import { usePublishedPortraits } from './sillytavern/published'
 import './scene-cast.css'
 
 type Props = {
+  companions: string[]
+  busy: boolean
+  onCompanion: (name: string) => void
   people: ZhutianGameState['在场人物']
   opening: number
   onInspect: (index: number) => void
@@ -81,10 +85,11 @@ function CastHeading({ count }: { count: number }) {
   return <h3><MapPin size={15} />在场人物<span>{String(count).padStart(2, '0')}</span></h3>
 }
 
-function CastSheet({ people, opening, index, select, onInspect, portraits }: Props & {
+function CastSheet({ people, opening, index, select, onInspect, portraits, companions, busy, onCompanion }: Props & {
   index: number; select: (name: string) => void; portraits: ReadonlyMap<string, string>
 }) {
   const person = people[index]
+  const following = companions.includes(characterName(person.姓名))
   const { portrait, input, choose, reset, feedback } = usePortrait(portraitKey(opening, person.姓名), 'scene')
   const fallback = (name: string, i: number) =>
     portraits.get(name.trim()) ?? linked(name) ?? (i === 0 ? preview : undefined)
@@ -103,6 +108,11 @@ function CastSheet({ people, opening, index, select, onInspect, portraits }: Pro
       <CloudThunderFrame />
       <div className="cast-art">
         <CastImage key={person.姓名} name={person.姓名} src={image} />
+        <button type="button" className="cast-companion" disabled={busy} aria-pressed={following}
+          aria-label={person.姓名 + (following ? ' · 取消随行' : ' · 设为随行')}
+          title={following ? '取消随行' : '随行后每轮读取角色设定，跨界保留'} onClick={() => onCompanion(person.姓名)}>
+          <Footprints size={14} />{following ? '已随行' : '设为随行'}
+        </button>
         <div className="cast-tools">
           {portrait && <button type="button" title="恢复默认立绘" aria-label="恢复默认立绘" onClick={reset}><RotateCcw size={15} /></button>}
           <button type="button" title="更换立绘" aria-label="更换立绘" onClick={choose}><Camera size={16} /></button>

@@ -3,6 +3,7 @@ import { Pin, Plus, Trash2 } from 'lucide-react'
 import { newChatId, type ChatSession } from './sillytavern/chat'
 import { characterMemories } from './sillytavern/character-memory'
 import { aliases } from './sillytavern/character-aliases'
+import { characterName } from './sillytavern/character-panels'
 import { CharacterPanel } from './CharacterPanel'
 import { categories, interval, roundCount, memories, recall, reviseMemory, type Memory } from './sillytavern/memory'
 import './memory.css'
@@ -13,9 +14,10 @@ type Props = {
   busy: boolean
   save: (next: ChatSession) => Promise<void>
   onToggle: (name: string) => void
+  onCompanion: (name: string) => void
 }
 
-export function MemoryPanel({ chat, draft, busy, save, onToggle }: Props) {
+export function MemoryPanel({ chat, draft, busy, save, onToggle, onCompanion }: Props) {
   const [people, setPeople] = useState(false)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('')
@@ -60,7 +62,7 @@ export function MemoryPanel({ chat, draft, busy, save, onToggle }: Props) {
       <small>第 {chat.messages.length} 层{!people && ' · 共 ' + rows.length + ' 条'}</small>
       {!people && <button type="button" disabled={busy || !!edit} onClick={() => begin()}><Plus size={15}/>新增记忆</button>}
     </div>
-    {people ? <CharacterMemoryPanel chat={chat} busy={busy} onToggle={onToggle}/> : <>
+    {people ? <CharacterMemoryPanel chat={chat} busy={busy} onToggle={onToggle} onCompanion={onCompanion}/> : <>
     <p className="memory-tip">每 {interval} 轮合记一条，距下次记录还差 {remaining} 轮。开启调用后，最多 8 条相关记忆会随下一轮发送给所选接口，置顶优先。</p>
     {edit ? <form onSubmit={e => {
       e.preventDefault()
@@ -115,7 +117,7 @@ export function MemoryPanel({ chat, draft, busy, save, onToggle }: Props) {
   </section>
 }
 
-function CharacterMemoryPanel({chat,busy,onToggle}: Pick<Props,'chat'|'busy'|'onToggle'>) {
+function CharacterMemoryPanel({chat,busy,onToggle,onCompanion}: Pick<Props,'chat'|'busy'|'onToggle'|'onCompanion'>) {
   const [query,setQuery] = useState('')
   const [selected,setSelected] = useState('')
   const people = useMemo(()=>characterMemories(chat),[chat])
@@ -125,8 +127,18 @@ function CharacterMemoryPanel({chat,busy,onToggle}: Pick<Props,'chat'|'busy'|'on
     p.panel?.changes.some(row=>row.value.toLowerCase().includes(key)) ||
     p.entries.some(row=>('第' + row.floor + '层' + row.kind + row.text).toLowerCase().includes(key)))
   const active = visible.find(p=>p.name === selected) ?? visible[0]
+  const roster = chat.variables.companions ?? []
+  const nearby = new Set(chat.variables.state.在场人物.map(p => characterName(p.姓名)))
   return <>
-    <p className="memory-tip">根据本存档的楼层快照和正文整理。开启调用后，只有在场且已加载设定的角色会带上相关旧忆。</p>
+    <p className="memory-tip">根据本存档的楼层快照和正文整理。开启调用后，在场或随行且已加载设定的角色会带上相关旧忆。</p>
+    <div className="hongchen-pins">
+      <strong>随行角色 · {roster.length}</strong>
+      {roster.map(name => <button type="button" key={name} disabled={busy}
+        onClick={() => onCompanion(name)}>取消随行 · {name}</button>)}
+      {[...nearby].filter(name => name && !roster.includes(name)).map(name => <button type="button" key={name} disabled={busy}
+        onClick={() => onCompanion(name)}>设为随行 · {name}</button>)}
+      <small>可从附近角色中选择随行者。跨界后每轮仍读取设定，离队时请手动取消。</small>
+    </div>
     {!!chat.pinnedCharacters?.length && <div className="hongchen-pins">
       <strong>每轮读取</strong>
       {chat.pinnedCharacters.map(name=><button type="button" key={name} disabled={busy}
