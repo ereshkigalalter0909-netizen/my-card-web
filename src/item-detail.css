@@ -49,7 +49,7 @@
 .item-detail-facts [data-fact="品级"] dd { color: #f1cd86; font-size: clamp(18px, 2vw, 25px); font-family: var(--serif); line-height: 1.3; }
 .item-detail-sections { display: grid; gap: 11px; }
 .item-detail-sections h3 { margin: 0; font: 700 16px/1.4 var(--serif); color: #e8c991; }
-.item-detail-sections p { margin: 4px 0 0; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.72; color: #e6ddcf; overflow-wrap: anywhere; }
+.item-detail-sections p { margin: 4px 0 0; font-size: clamp(14px, 1.2vw, 17px); line-height: 1.72; color: #e6ddcf; overflow-wrap: anywhere; white-space: pre-line; }
 .item-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .item-detail-actions button { min-height: 40px; }
 .product .product-actions { display: flex; flex: none; flex-wrap: wrap; justify-content: end; gap: 6px; max-width: 42%; }

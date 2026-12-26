@@ -1,11 +1,14 @@
 import type { ZhutianGameState } from './gameState'
+import { bondedTreasureRow, catalogName } from './catalog.ts'
 
-export function panelRows(state: ZhutianGameState, arts?: string[][]): ReadonlyArray<ReadonlyArray<readonly string[]>> {
+export function panelRows(state: ZhutianGameState, arts?: string[][], treasure = bondedTreasureRow(state.用户面板.本命法宝)): ReadonlyArray<ReadonlyArray<readonly string[]>> {
   const player = state.用户面板
   const [bondedArt, ...otherMainArts] = player.主修功法
   const quest = state.剧情标记
   const sect = state.宗门面板
   const bag = player.背包
+  const bondedName = treasure && catalogName('法器鉴赏', treasure[1])
+  const separateItem = (item: { 名称: string }) => !bondedName || catalogName('法器鉴赏', item.名称) !== bondedName
   return [
     arts ?? [
       ...(bondedArt ? [['本命功法', bondedArt, `${player.姓名}以此诀为修行根基，借吐纳收束灵息、稳固经脉。`, '黄阶上品']] : []),
@@ -17,10 +20,11 @@ export function panelRows(state: ZhutianGameState, arts?: string[][]): ReadonlyA
       ...player.辅助法宝.map(name => ['辅助法宝', name, '点燃后可照出地表残留的阴煞气机。', '下品法器']),
     ],
     [
+      ...(treasure ? [treasure] : []),
       ...bag.丹药.map(item => ['丹药', item.名称, item.效用, item.品阶]),
       ...bag.材料.map(item => [item.类型 ?? '材料', item.名称, item.效用, item.品阶]),
-      ...bag.未装备法宝.map(item => ['未装备法宝', item.名称, item.效用, item.品阶]),
-      ...bag.红尘杂物.map(item => ['红尘杂物', item.名称, item.描述, item.品阶 ?? '信物']),
+      ...bag.未装备法宝.filter(separateItem).map(item => ['未装备法宝', item.名称, item.效用, item.品阶]),
+      ...bag.红尘杂物.filter(separateItem).map(item => ['红尘杂物', item.名称, item.描述, item.品阶 ?? '信物']),
     ],
     state.蛊.map(item => [item.状态, item.名称, item.作用, item.品阶]),
     state.灵兽面板.map(item => [item.类型, item.名称, `${item.介绍} 神通「${item.神通.join('、')}」，当前${item.状态}。`, item.品阶]),

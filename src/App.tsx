@@ -20,6 +20,7 @@ import { useReading } from './useReading'
 import { useStoryMusic } from './useStoryMusic'
 import { ChatArchive } from './ChatArchive'
 import { panelRows } from './systemContent'
+import { bondedTreasureRow } from './catalog'
 import { PanelSort } from './PanelSort'
 import { HongchenLedger } from './HongchenLedger'
 import { sortedRows, type Sort } from './ledgerSort'
@@ -155,6 +156,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   const catalog = variables.cardData && cardCatalog(variables.cardData)
   const world = openingWorlds[opening]
   const { 世界定位: location, 用户面板: player } = state
+  const treasure = bondedTreasureRow(player.本命法宝, variables.cardData)
   const clock = clockFor(chat)
   const life = clock && vitality(clock, player.修为境界)
   const climate = clock && localSeason(clock, location)
@@ -394,7 +396,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   }
 
   function systemContent(surface: string) {
-    const items = panelRows(state, catalog?.arts)[showGu ? 2 : panel]
+    const items = panelRows(state, catalog?.arts, treasure)[showGu ? 2 : panel]
     const filteredItems = panel !== 1 || bagFilter === '全部' ? items : items.filter(item => item[0] === bagFilter)
     const visibleItems = sortedRows(filteredItems, currentSort)
     const sortControls = <PanelSort panel={active.key} value={currentSort}
@@ -415,15 +417,15 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             {panel === 1 && <div className="bag-actions">
               {variables.cardData && <strong>灵石 ×{stones(variables.cardData)}</strong>}
               {variables.cardData && <button className="resource-link" id="btn-bag-alchemy" disabled={busy} onClick={() => openSystemPage('alchemy')}><Flame size={16} />炼丹房<ArrowRight size={14} /></button>}
-              <label className="filter">物品分类<select id={`select-${surface}-bag`} value={bagFilter} onChange={e => setBagFilter(e.target.value)}>{['全部', '丹药', '草药', '灵药', '材料', '未装备法宝', '红尘杂物'].map(value => <option key={value}>{value}</option>)}</select></label>
+              <label className="filter">物品分类<select id={`select-${surface}-bag`} value={bagFilter} onChange={e => setBagFilter(e.target.value)}>{['全部', '丹药', '草药', '灵药', '材料', '本命法宝', '未装备法宝', '红尘杂物'].map(value => <option key={value}>{value}</option>)}</select></label>
             </div>}
           </div>
           <div className="ledger-entries" id={`scroll-${surface}-${active.key}`} tabIndex={0} role="region" aria-label={active.name + '列表'}>
             {panel === 5 && <div className="fate-panel"><p>{daoStates[dao]} · 气运 {player.气运}</p><button className="resource-link" id={`btn-${surface}-shop`} onClick={() => setOverlay('shop')}><span>系统商城 · {shop.系统点数} 源点</span><ArrowRight size={15} /></button></div>}
-            <div className="system-items">{visibleItems.map(item => <button className="system-item" data-bonded={item[0] === '本命功法' ? '' : undefined} key={item[0] + item[1]} id={`btn-${surface}-${active.key}-item-${items.indexOf(item)}`} onClick={() => showDetail(item)}>
+            <div className="system-items">{visibleItems.map(item => <button className="system-item" data-bonded={item[0] === '本命功法' || item[0] === '本命法宝' ? '' : undefined} key={item[0] + item[1]} id={`btn-${surface}-${active.key}-item-${items.indexOf(item)}`} onClick={() => showDetail(item)}>
               <InkWashTab />
               <span className="item-emblem"><active.icon size={17} strokeWidth={1.5} /></span>
-              <span><small>{item[0]}</small><b className="ink-title">{item[1]}{panel === 1 && quantities.has(item[1]) && ` ×${quantities.get(item[1])}`}</b></span>
+              <span><small>{item[0]}</small><b className="ink-title">{item[1]}{panel === 1 && item[0] !== '本命法宝' && quantities.has(item[1]) && ` ×${quantities.get(item[1])}`}</b></span>
               <span className="item-grade">{item[3]}</span>
             </button>)}</div>
             {!visibleItems.length && <p className="muted">暂无相关记录。</p>}
@@ -493,11 +495,11 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           </div>
         </div>
         <div className="cultivation"><TaiXuAstrolabe value={stats.progress} /><Meter label="修炼进度" value={stats.progress} tone="gold" /></div>
-        <button id="btn-status-bonded-treasure" disabled={player.本命法宝.startsWith("无")} className="system-item status-bonded-treasure" onClick={() => showDetail(['本命法宝', player.本命法宝, catalog?.treasure ?? `${player.姓名}随身携带的本命法宝。`, '已认主'])}>
+        <button id="btn-status-bonded-treasure" disabled={!treasure} className="system-item status-bonded-treasure" onClick={() => treasure && showDetail(treasure)}>
           <InkWashTab />
           <span className="item-emblem"><Sword size={16} strokeWidth={1.5} aria-hidden="true" /></span>
           <span><small>本命法宝</small><b className="ink-title">{player.本命法宝}</b></span>
-          <span className="item-grade">{player.本命法宝.startsWith("无") ? "" : "已认主"}</span>
+          <span className="item-grade">{treasure?.[3]}</span>
         </button>
         <details className="live-variables">
           <summary>角色变量 · 生命 {stats.health} ／ 灵力 {stats.spirit}</summary>

@@ -5,6 +5,7 @@ import { daoStates, isRecord, isStats, type Stats, type RealmLayer } from '../se
 import type { ZhutianGameState } from '../gameState'
 import { deepMerge } from '../sillytavern/stream-parser'
 import { herbKind, type ItemLocks } from '../alchemy'
+import { itemDescription } from '../catalog'
 
 type Fields = Record<string, unknown>
 export const card: { name: string; bookName: string; introduction: string; initial: Fields; stories: { title: string; text: string; raw: Fields }[] } = JSON.parse(rawCard)
@@ -37,7 +38,7 @@ export function projectCard(raw: Fields, stats: Stats, dao: number): ZhutianGame
   const realm = str(w.当前界域, '凡界') as RealmLayer
   const people = obj(raw.角色面板)
   const bag = rows(p.持有物品).map(({name, data}) => ({
-    名称: name, 数量: num(data.数量 ?? 1), 品阶: str(data.品阶), 效用: str(data.作用 ?? data.效用), 类型: herbKind(name, data) ?? str(data.类型),
+    名称: name, 数量: num(data.数量 ?? 1), 品阶: str(data.品阶 ?? data.品级), 效用: itemDescription(data) || '无', 类型: herbKind(name, data) ?? str(data.类型),
   })).filter(item => item.数量 > 0)
   const tasks = (v: unknown) => rows(v).map(({name, data}) => ({
     标题: name, 提示: str(data.提示), 奖励: str(data.成功奖励), 惩罚: str(data.失败惩罚),
@@ -59,7 +60,7 @@ export function projectCard(raw: Fields, stats: Stats, dao: number): ZhutianGame
       背包: {
         丹药: bag.filter(x => x.类型 === '丹药'), 材料: bag.filter(x => ['材料','草药','灵药'].includes(x.类型)),
         红尘杂物: bag.filter(x => !['丹药','材料','草药','灵药'].includes(x.类型)).map(x => ({...x, 描述: x.效用})),
-        未装备法宝: rows(gear.未装备法宝).map(({name, data}) => ({ 名称: name, 品阶: str(data.品阶), 效用: str(data.特效) })),
+        未装备法宝: rows(gear.未装备法宝).map(({name, data}) => ({ 名称: name, 品阶: str(data.品阶 ?? data.品级), 效用: itemDescription(data) || '无' })),
       },
     },
     蛊: rows(raw.蛊).map(({name, data}) => ({ 名称: name, 品阶: str(data.品阶), 作用: str(data.作用), 状态: str(data.状态) })),
@@ -97,16 +98,14 @@ export function projectCard(raw: Fields, stats: Stats, dao: number): ZhutianGame
 export function cardCatalog(raw: Fields) {
   const player = obj(raw.用户面板)
   const arts = obj(player.功法), gear = obj(player.法宝)
-  const detail = (item: Fields) => ['境界', '特效', '作用', '描述', '介绍', '器灵', '必杀技']
+  const detail = (item: Fields) => ['境界', '法宝介绍', '特效', '作用', '描述', '介绍', '器灵', '必杀技']
     .filter(key => item[key] && item[key] !== '无')
     .map(key => key + ' · ' + str(item[key])).join('。') || '暂无详细记载。'
   function group(label: string, value: unknown) {
     return rows(value).filter(row => !row.name.startsWith('无')).map(({ name, data }) =>
-      [label, name, detail(data), str(data.品阶 ?? data.境界, '未定')])
+      [label, name, detail(data), str(data.品阶 ?? data.品级 ?? data.境界, '未定')])
   }
-  const treasure = obj(gear.本命法宝)
   return {
-    treasure: detail(treasure),
     arts: [
       ...group('本命功法', [arts.主修功法].filter(Boolean)),
       ...group('辅修功法', arts.辅修功法), ...group('神通', player.神通), ...group('百艺技艺', player.技艺),

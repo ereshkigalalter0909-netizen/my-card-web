@@ -83,7 +83,7 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
     const key=itemKey({kind,name})
     const previous=found.get(key)
     const grade=text(data.品阶)||text(data.品级)||text(data.境界)
-    const detail=[...new Set(['介绍','描述','作用','效用','特效','特效简述','效果','器灵','必杀技','神通'].map(k=>{
+    const detail=[...new Set([...descriptionKeys,'器灵','必杀技','神通'].map(k=>{
       const v=Array.isArray(data[k]) ? data[k].map(text).filter(Boolean).join('、') : text(data[k])
       return !v || v==='无' ? '' : ['器灵','必杀技','神通'].includes(k) ? k+' · '+v : v
     }).filter(Boolean))].join('\n')
@@ -155,28 +155,68 @@ function listed(kind:Section,name:string) {
   return seeds.凡界?.[kind]?.includes(catalogName(kind,name))
 }
 
+const treasureNotes:Record<string,string>={
+  ...mortalCollections.法器鉴赏,
+  勿忘剑:'与天剑山渊源深厚的古剑，剑中居着一位名唤勿忘的器灵。山中旧剑多得是，有的因主人得名，有的以剑招传世。偏是这一柄，叫人念出剑名时，也像在唤一个人的名字。若有幸得见剑灵，倒可以亲口问问她，当年天剑山上还有哪些事不该忘却。',
+  明秀剑:'明秀剑的灵火平时伏在剑上，剑势一起，火光便沿着刃口次第亮开。旁人眼里只见剑锋过处拖出一线流焰，握剑之人却能觉出另一番动静。灵力正随出剑而消耗，掌中又有一缕温热传回，替执剑者补上些许灵力。',
+  魂幡:'万古养尸一脉传下的古宝。幡杆取自漆黑阴木，幡面以暗紫魂丝密密织成。背光望去，丝缕之间隐约浮着一张张面孔。待执幡人一抖手腕，万鬼齐声应召，阴魂便循着幡尖所指奔涌而出，缠住敌手撕咬其神魂。\n\n魂幡以收摄生魂壮大自身。传承中记载，幡内所聚人魂满十万之数，便可蜕为仿通天灵宝「万魂幡」。若再集齐十杆万魂幡合炼，方有望炼成通天灵宝「荡魂殿」。届时十幡展开，鬼城凌空，万千阴魂可自城门倾巢而出。',
+  金纹红玉棺椁:'整块太古红玉掏空雕成的棺椁。玉色深得近乎凝血，掌心贴上去却有一股暖意。细如游丝的金色镇文从棺盖一路延伸到棺身，合盖时道道相接，将棺中沉眠之人的因果一并镇住。\n\n棺内安放着尚未长成的仙僵幽蘅。养尸之人须每日以自身精血供养，借红玉温养其躯壳。此宝虽列通天灵宝之品，威能尽在这一方棺中，临阵既不能御敌，也不能替背棺人挡下一击。',
+  银花玉坠:'降尘贴身佩戴的玉坠，玉面上缀着一朵银花。坠子藏在衣襟深处，行走时极少露面，却一刻也疏忽不得。降尘体内的本源一旦失去约束，性情便会渐趋暴戾。将此玉贴身佩好，正是为了压住本源的躁动，免遭反噬。',
+  霜月白绫:'涵妭所使的一段白绫，展开时轻软似月色落在水上，随风便能贴上对手的衣袖。待绫角绕过腕间，层层白绫便缠合如锁。被缚之人纵然一时还使得上力，也须尽早挣脱，缠在身上的每一寸白绫，都在汲取他的血肉。',
+  万魂幡:'阴罗殿一脉的万魂幡长年受阴煞温养，幡中气机与锁魂狱深处积聚的阴煞相连。世间另有一条炼成同名宝幡的路。依万古养尸一脉的法门，须以魂幡收足十万人魂，方可使其进阶为仿通天灵宝。再聚齐十杆，便可着手炼制荡魂殿。',
+  井中月:'李穆魁的本命神兵，剑柄以玄晶制成，剑身霜白，唯有刃边浮着一线幽蓝。剑势展开，重重剑影便如井中月色，水纹稍动，一轮明月霎时碎成千百片。若循着最亮的一道剑光去挡，原先几乎淡得看不见的那一影，或许才是真正的剑锋。',
+  紫莲玉佩:'与紫霄浮尘一同随身携带的护身法宝。佩上莲瓣层层向内收拢，花心处的紫色最深，外缘迎着光看，几乎通透。临阵之际，一柄浮尘要在身前挥洒，凌空成符，化丝为剑。这一朵玉莲却始终静静贴在衣下，护着施术之人。',
+  紫霄浮尘:'太和山一脉传下的上品通天灵宝。静置时尘丝柔顺，垂过手腕，起手一挥，便能看出这一束细丝的不同寻常。尘丝随着腕势舒展，在半空绷直，化成道道剑锋。远望只见一柄浮尘拂过，近前才知眼前尽是剑刃。',
+  蚀星魔眼巨剑:'陨星圣祖所持的太古魔剑，剑身宽厚，远远便能望见其上那只巨大的魔眼。古魔铸造的魔器千奇百怪，像它这样本身就活着的却极为罕见。它有独立的意志，纵然持剑之人尚未出手，剑身上的眼睛也可能早已盯住了敌手。',
+}
 const notes:Record<string,string>={
-  勿忘剑:'与天剑山渊源深厚的古剑。剑中藏有器灵，名为勿忘。',
-  明秀剑:'剑上灵火随剑势而起，也能为执剑之人补充灵力。',
-  魂幡:'万古养尸系统所系的黑幡。幡中积蓄的魂魄会随行历渐增，器灵名为万鬼魂源。',
-  金纹红玉棺椁:'太古红玉雕成的棺椁，棺盖与棺身刻有金色镇文。此宝专为温养沉睡的仙僵幽蘅而设。',
-  银花玉坠:'贴身佩戴的玉坠，可压制本源，防止反噬。',
-  霜月白绫:'轻柔白绫缠合如锁，能汲取被缚者的血肉。',
-  万魂幡:'阴罗殿一脉温养的魂幡，与锁魂狱积聚的阴煞相连。',
-  井中月:'李穆魁的本命神兵。玄晶为柄，霜白剑身边缘浮着一线幽蓝，重重剑影在虚实间变换。',
-  紫莲玉佩:'与紫霄浮尘一同随身携带的护身法宝。',
-  紫霄浮尘:'太和山一脉的上品通天灵宝，尘丝可化为剑。',
-  蚀星魔眼巨剑:'魔界流传的太古活体魔剑，拥有独立的自我意识。',
   天命蚕丝:'玲珑绣阁以蚕丝编织命线的秘法，残留的丝线亦可隔空传音。',
   九幽玄天神功:'一门与仙僵渊源极深的功法。修至第八层，可截取本源炼化仙僵。',
   太清大黄庭:'太和山镇派大法。修习者在气海中温养黄庭内景，以天地清气与北冥真水凝炼真气。',
   太和天罡符箓:'太和山秘传符法。以先天道炁为墨，挥尘凌空成符。',
   九转仙丹:'仙界罕见的神丹，炼制之法掌握在玄阳真人李伯阳手中。',
 }
+const descriptionKeys = ['法宝介绍','介绍','描述','作用','效用','特效','特效简述','效果']
+function fieldValues(sources: Fields[], fields: string[]) {
+  return sources.flatMap(data => fields.map(field => {
+    const v = data[field]
+    return Array.isArray(v) ? v.map(text).filter(Boolean).join('、') : text(v)
+  })).filter(v => v && !/^(无|暂无|未知|未定|暂无详细记载。?)$/.test(v))
+}
+export function itemDescription(...sources: Fields[]) {
+  return [...new Set(fieldValues(sources, descriptionKeys))].join('\n')
+}
+
+export function treasureLore(name: string) {
+  const key = catalogName('法器鉴赏', name)
+  return Object.hasOwn(treasureNotes, key) ? treasureNotes[key] : ''
+}
+
+type TreasureRow = [category: '本命法宝', name: string, description: string, grade: string, spirit: string, skill: string]
+
+// 只在展示时合并。持有物品和本命栏分别参与结算，不能再往存档里加一件。
+export function bondedTreasureRow(name: string, raw?: Fields): TreasureRow | undefined {
+  if (!name) return
+  const key = catalogName('法器鉴赏', name)
+  if (!key || ignored.test(key)) return
+  const player = obj(raw?.用户面板), gear = obj(player.法宝)
+  const matching = [...rows(player.持有物品), ...rows(gear.未装备法宝)]
+    .filter(row => Number(row.data.数量 ?? 1) > 0 && catalogName('法器鉴赏', row.name) === key)
+  const sources = [obj(gear.本命法宝), ...matching.map(row => row.data)]
+  const first = (...fields: string[]) => fieldValues(sources, fields)[0] || ''
+  const grade = first('品阶','品级') || (key === '北方黑驰衮角断魔雄剑' ? '玄天之宝'
+    : key === '魂幡' ? '古宝(可进化)' : !raw && key === '寒铁长剑' ? '下品法器' : '未定')
+  return ['本命法宝', name, itemDescription(...sources), grade, first('器灵'), first('必杀技')]
+}
+
 export function introduction(item:Discovery) {
   const formula=formulas.find(f=>f.丹药.名称===item.name)
   const uses=formulas.filter(f=>Object.hasOwn(f.药材,item.name)).map(f=>f.丹药.名称)
   const detail=item.detail.trim()
+  if(item.kind==='法器鉴赏') {
+    const lore=treasureLore(item.name)
+    if(lore) return detail && !lore.includes(detail) ? lore+'\n'+detail : lore
+  }
   if(item.kind==='灵药鉴赏' && formula) {
     const pill=formula.丹药
     const lines=[formula.分类,pill.适用境界 && '适用境界 · '+pill.适用境界,pill.定位 && '定位 · '+pill.定位,

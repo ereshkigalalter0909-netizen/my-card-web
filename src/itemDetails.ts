@@ -1,4 +1,5 @@
 import type { ZhutianGameState } from './gameState'
+import { treasureLore } from './catalog.ts'
 
 type Lore = { 来源: string; 辨识: string; 用途: string; 品级?: string }
 const catalogArt: Partial<Record<string, { src: string; alt: string }>> = {}
@@ -34,11 +35,37 @@ export function catalogGrade(name: string, marker: string, isCurio: boolean) {
     (/[品阶]/.test(marker) ? marker : undefined)
 }
 
+// 开局之间的信物归属与现状不同，具体经历仍以当前存档的记载为准。
+const keepsakes: Record<string, string> = {
+  宗门令牌: '玲珑绣阁授给圣子的身份令牌。令面上细密的花纹仿着绣线的走向，一道压着一道，翻到背面，才看得清藏在花纹里的宗门印记。昔日在阁中行走，旁人远远见了这方令牌，便知道来人的身份。如今令牌还在，那一声「圣子」却已成了旧事。',
+  红色发绳: '一截寻常的红绳，绕在指尖时，能摸到绳结上细小的起伏。绳身有一处被揉得格外柔软，像是曾有人无数次在同一个地方打结，又耐心地将它解开。修士惯用神识辨认法器，唯独这样一件随身旧物，得握在掌心，才知道自己为什么舍不得丢。',
+  药神令: '药神谷用来礼遇贵客的令信。谷中门人认得令上的印记，持令之人纵然从未踏进过山门，也可凭它向谷中表明来意。对一个身负重伤、又举目无亲的人而言，这块令牌最可贵之处，便是到了药神谷门前，还有人肯停下来听他说完求医的缘由。',
+  定亲玉佩: '柳飞絮珍重的定亲信物。玉身温润，边角被长年摩挲得圆滑，握久了便分不清哪一分是玉的温度，哪一分是掌心的暖意。旁人争论这桩婚事的利害时，她把玉佩攥在手里，始终不肯松开。于她而言，当年许下的那句话，至今仍然作数。',
+  '阴阳转生蛊(空壳)': '阴阳转生蛊留下的空壳。薄壳上还看得清蛊虫蜷伏时一节一节的轮廓，迎着光，里面却已空空荡荡。阴蛊之力尽数耗在澹台烬瑶体内，纵然把残壳保存得再完好，也唤不回那一缕生机。留下它的人，记着的是当初动用此蛊的那一刻。',
+  玄黑古道袍: '从古墓中醒来时便穿在身上的旧道袍。远看通体玄黑，抬袖迎光，方能看见深浅相间的暗纹自袖口延至衣襟。那些纹路的式样十分古老，随着衣褶时隐时现。墓中岁月已难细数，这一身衣裳倒还留着当年入眠时的模样。',
+  灵石: '修行界各地商铺与拍卖行通行的钱币。灵石中蕴着天地灵气，隔着晶莹的石皮，隐约可见一缕清光。寻常坊市里，几枚灵石便能让摊主停下招呼，取出压在匣底的药材。到了拍卖场上，一件罕见法宝喊出的价钱，往往要以整袋灵石来计。',
+}
+
 export function detailRecord(state: ZhutianGameState, row: readonly string[], native = false) {
-  const [category, name, summary, marker] = row
+  const [category, name, summary, marker, spirit, skill] = row
   const player = state.用户面板
   const bag = player.背包
   const known = native ? undefined : lore[name]
+  if (category === '本命法宝') {
+    const facts = [['分类', category], ['品级', marker], ['认主', '已认主']]
+    if (spirit) facts.push(['器灵', spirit])
+    if (skill) facts.push(['必杀技', skill])
+    const story = treasureLore(name) || (known && [known.来源, known.辨识, known.用途].join(''))
+    const description = story || (summary.length >= 70 ? summary : [
+      name + '是' + player.姓名 + '的本命法宝。自认主之日起，此宝便与主人的心神相系。平日静坐吐纳，主人以自身灵力温养此宝，日久渐渐熟悉它的气机。临阵之时，心念才动，法宝已有感应。',
+      spirit && '此宝之中寄有器灵「' + spirit + '」。',
+      skill && '御使此宝时，可施展「' + skill + '」。',
+      summary && '\n' + summary,
+    ].filter(Boolean).join(''))
+    const sections = [{ title: '法宝介绍', text: description }]
+    if (story && summary && !story.includes(summary)) sections.push({ title: '当前记载', text: summary })
+    return { type: 'equipment' as const, facts, sections, image: catalogArt[name] }
+  }
   const beast = state.灵兽面板.find(entry => entry.名称 === name)
   const insect = state.蛊.find(entry => entry.名称 === name)
   const material = [...bag.丹药, ...bag.材料].find(entry => entry.名称 === name)
@@ -55,10 +82,12 @@ export function detailRecord(state: ZhutianGameState, row: readonly string[], na
   if (insect) facts.push(['状态', insect.状态])
   if (owned) facts.push(['持有', `${owned.数量} 件`])
   if (equipment || player.装备栏.includes(name)) facts.push(['状态', player.装备栏.includes(name) ? '已装备' : '可装备'])
-  if (category === '本命法宝') facts.push(['认主', marker])
   if (category === '本命功法') facts.push(['修炼进度', `${player.修炼进度} / 100`])
   if (person) facts.push(['所在界域', person.所在界域], ['关系', person.关系阶段])
-  const sections = [{ title: '图鉴介绍', text: known?.来源 ?? summary }]
+  const treasure = native && (curio || equipment || ['装备栏','辅助法宝'].includes(category)) ? treasureLore(name) : ''
+  const extra = treasure || (native && curio && Object.hasOwn(keepsakes, name) ? keepsakes[name] : '')
+  const sections = [{ title: treasure ? '法宝介绍' : '图鉴介绍', text: extra || (known?.来源 ?? summary) }]
+  if (extra && summary && summary !== '无' && !extra.includes(summary)) sections.push({ title: '当前记载', text: summary })
   if (known) {
     sections.push({ title: '外观辨识', text: known.辨识 }, { title: '用途与特性', text: known.用途 })
   } else if (beast && beast.神通.length) {
@@ -69,6 +98,6 @@ export function detailRecord(state: ZhutianGameState, row: readonly string[], na
     sections.push({ title: '羁绊记录', text: person.羁绊记忆.join(' ') })
   }
   const type: 'beast' | 'insect' | 'material' | 'equipment' | 'person' | 'record' =
-    beast ? 'beast' : insect ? 'insect' : material ? 'material' : equipment || player.装备栏.includes(name) ? 'equipment' : person ? 'person' : 'record'
+    beast ? 'beast' : insect ? 'insect' : material ? 'material' : treasure || equipment || player.装备栏.includes(name) ? 'equipment' : person ? 'person' : 'record'
   return { type, facts, sections, image: catalogArt[name] }
 }
