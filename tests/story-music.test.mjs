@@ -192,6 +192,7 @@ test('Vite resolves each story recording into its assigned playlist', async t =>
     激烈战斗: ['关大洲 - 鉴丹心'],
     史诗决战: ['离谱琴社 - 弥天 画江湖之不良人 民乐重奏', '薄彩生 - 赤黑诀别'],
     悲壮之战: ['VOLT,Distress - 果宝特攻交响曲'],
+    温柔旖旎: ['关大洲 - 奎文_H', '雪糕超人耶 - 一梦烟雨'],
   })) {
     for (const name of names) {
       const matches = Object.keys(music).filter(key =>
