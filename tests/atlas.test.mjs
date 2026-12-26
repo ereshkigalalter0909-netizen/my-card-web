@@ -1,5 +1,5 @@
 import {previewAtlas} from '../scripts/atlas-roster.ts'
-import {mortalPeople,spiritPeople} from '../src/atlas-people.ts'
+import {mainAtlasNames,mortalPeople,spiritPeople} from '../src/atlas-people.ts'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
@@ -246,7 +246,9 @@ test('map cards list local names and leads with no book or saved cast',()=>{
     assert.ok(!mortal(site,{古月阴荒_死亡:true}).people.includes('古月阴荒'))
   }
   assert.ok(mortal('北海龙墓').people.includes('璃月'))
-  assert.ok(mortal('烂陀山').people.includes('昙鸾菩萨'))
+  assert.ok(!mortal('烂陀山').people.includes('昙鸾菩萨'))
+  assert.deepEqual(mortal('白莲城').people,['低眉明王'])
+  assert.deepEqual(mortal('素华剑宗').people,['裴清婉'])
   assert.ok(mortal('合欢宗').people.includes('苏媚儿'))
   assert.ok(spirit('涂山王庭').people.includes('涂山小九'))
   assert.ok(spirit('酆墟古醮台').people.includes('张绾灵'))
@@ -255,9 +257,30 @@ test('map cards list local names and leads with no book or saved cast',()=>{
   assert.ok(spirit('玉清道宫').people.includes('珏玉'))
   assert.ok(!spirit('玉清道宫').people.includes('张重阳'))
   for(const name of ['亢玄戈','亢惊澜','赤溟']) assert.ok(spirit('怒涛蛟渊城').people.includes(name))
+  for(const name of ['刑骨','陆沉霜','玄晦','白挽月']) assert.ok(spirit('永霜死廷').people.includes(name))
 })
 
-test('every curated association is unique and searchable on the corresponding map',()=>{
+test('saved and present extras stay off the map while a main character follows the save',()=>{
+  const current={...state,在场人物:[{姓名:'客商'},{姓名:'莲达'},{姓名:'新月姬'}],
+    世界定位:{...state.世界定位,当前场景:'白莲城',区域人物:[{姓名:'莲隐师太',当前位置:'白莲城'}]}}
+  const index=indexAtlas(current,{})
+  const card=atlasDetails(places.find(p=>p.name==='白莲城'),current,{},index)
+  assert.deepEqual(card.people,['月姬','低眉明王'])
+  for(const name of ['客商','莲达','莲隐师太']) assert.equal(index.byPerson.has(name),false)
+  assert.equal(index.byPerson.get('月姬')[0].place.name,'白莲城')
+})
+
+test('a hidden contact still links a saved quest to its unique location',()=>{
+  const quest={标题:'请教雷诀',提示:'寻找张天衢',状态:'进行中'}
+  const current={...state,世界定位:{...state.世界定位,当前界域:'灵界'},剧情标记:{天命主线:[quest],红尘支线:[]}}
+  const index=indexAtlas(current,{},true)
+  const card=atlasDetails(spiritLandmarks.get('天师府'),current,{},index)
+  assert.equal(index.byPerson.has('张天衢'),false)
+  assert.ok(!card.people.includes('张天衢'))
+  assert.ok(card.tasks.some(([title])=>title===quest.标题))
+})
+
+test('every curated association is unique and only main characters are searchable',()=>{
   const blank={...state,在场人物:[]}
   for(const [spirit,sites,people] of [[false,places,mortalPeople],[true,spiritPlaces,spiritPeople]]){
     const index=indexAtlas(blank,{},spirit)
@@ -265,7 +288,10 @@ test('every curated association is unique and searchable on the corresponding ma
       assert.ok(sites.some(p=>p.name===site),site)
       const names=Object.values(group).flat()
       assert.equal(new Set(names).size,names.length,site)
-      for(const name of names) assert.ok(index.byPerson.get(name)?.some(l=>l.place.name===site),site+' '+name)
+      for(const name of names) {
+        assert.ok(index.taskContacts.get(name)?.some(l=>l.place.name===site),site+' '+name)
+        assert.equal(index.byPerson.get(name)?.some(l=>l.place.name===site) ?? false,mainAtlasNames.has(name),site+' '+name)
+      }
     }
   }
 })

@@ -62,6 +62,10 @@ export function atlasDetails(place: Place, state: ZhutianGameState, flags: Recor
   const otherLandmarks = place.layer==='凡界' ? spiritLandmarks : standardLandmarks
   // Consume longer aliases first, e.g. 太古地渊 (冥翎渊) before the separate 地渊.
   const destinations=[...landmarks].sort(([a],[b])=>b.length-a.length)
+  const localContacts:string[]=[]
+  if(place.layer!=='凡界') for(const [name,links] of index.taskContacts) {
+    if(name.length>=2 && links.length===1 && nearby(links[0].place)) localContacts.push(name)
+  }
   const matches = (text: string) => {
     // Ignore obsolete 中州 prefixes in saved destinations without losing other stops.
     let route=text.replace(/中州(?:神陆)?[\s·/的：:—-]*(?=天庭|监天塔|(?:天地一家)?大爱盟)/g,'')
@@ -80,7 +84,7 @@ export function atlasDetails(place: Place, state: ZhutianGameState, flags: Recor
     }
     // A named destination takes precedence over a contact's usual residence.
     if (place.layer==='凡界' || namedSite || route.includes('凡界') || [...otherLandmarks.keys()].some(key=>route.includes(key))) return false
-    return [...people.keys()].some(name=>name.length>=2 && route.includes(name) && byPerson.get(name)?.length===1)
+    return localContacts.some(name=>route.includes(name))
   }
   const linked=(lead:Lead)=>sites.some(p=>lead.sites.includes(p.name))
   const people = new Map<string,Association>()

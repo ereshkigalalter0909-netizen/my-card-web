@@ -1,13 +1,14 @@
 import type { ZhutianGameState } from './gameState'
 import type { Place } from './atlas'
 import { aliases as sharedAliases } from './sillytavern/character-aliases.ts'
-import { mortalSubsites, spiritSubsites, type SitePeople } from './atlas-people.ts'
+import { mainAtlasNames, mortalSubsites, spiritSubsites, type SitePeople } from './atlas-people.ts'
 import { mortalNames } from './codex.ts'
 
 type Source = '在场' | '存档' | '人物志' | '区域关联' | '事件'
 export type Association = { place: Place; source: Source }
 export type AtlasIndex = {
   byPerson: Map<string, Association[]>
+  taskContacts: Map<string, Association[]>
   variants: Map<string, string>
   landmarks: Map<string, Place>
 }
@@ -69,6 +70,7 @@ export function resolvePosition(parts:string[], landmarks:Map<string,Place>) {
 }
 
 export type Roster = {
+  visible?: ReadonlySet<string>
   landmarks: Map<string,Place>
   links: [site:string, name:string, source:Source, fallback?:'domain'][]
   known: Iterable<string>
@@ -82,7 +84,7 @@ export function listedRoster(landmarks:Map<string,Place>, people:Record<string,S
       for (const name of group[source] ?? []) links.push([site,name,source])
     }
   }
-  return {landmarks,links,known:Object.keys(sharedAliases).filter(n=>n.startsWith('新'))}
+  return {landmarks,links,visible:mainAtlasNames,known:Object.keys(sharedAliases).filter(n=>n.startsWith('新'))}
 }
 
 export function atlasIndex(roster:Roster, state:ZhutianGameState, flags:Record<string,unknown>): AtlasIndex {
@@ -130,18 +132,21 @@ export function atlasIndex(roster:Roster, state:ZhutianGameState, flags:Record<s
   for(const name of identities) {
     if(name.startsWith('新') && identities.has(name.slice(1))) variants.set(name.slice(1),name)
   }
-  const byPerson=new Map<string,Association[]>()
+  const taskContacts=new Map<string,Association[]>()
   const dead=(name:string)=>String(flags[name+'_死亡'])==='true'
   for(const {name:raw,place,source,fallback} of candidates) {
     const name=raw.startsWith('新') && identities.has(raw.slice(1)) ? raw.slice(1) : raw
     const variant=variants.get(name)
     if(source!=='在场' && (dead(name) || (variant && dead(variant)))) continue
-    const links=byPerson.get(name) ?? []
+    const links=taskContacts.get(name) ?? []
     if(fallback==='domain' && links.length) continue
     if(fallback==='region' && links.some(x=>x.place.region===place.name)) continue
     if(links.some(x=>x.place===place || x.source==='在场' || x.source==='存档')) continue
     links.push({place,source})
-    byPerson.set(name,links)
+    taskContacts.set(name,links)
   }
-  return {byPerson,landmarks,variants}
+  // 地点卡和寻人共用主要人物名单。只写了配角姓名的任务仍需按完整名单定位。
+  const {visible}=roster
+  const byPerson=visible ? new Map([...taskContacts].filter(([name])=>visible.has(name))) : taskContacts
+  return {byPerson,taskContacts,landmarks,variants}
 }

@@ -288,7 +288,7 @@ if(import.meta.main) {
     const current=indexAtlas(state,{},spirit)
     const draft=previewAtlas(state,entries,{},spirit)
     for(const [name,links] of draft.byPerson) for(const {place,source} of links) {
-      if(!current.byPerson.get(name)?.some(l=>l.place===place)) console.log(place.layer,place.name,name,source)
+      if(!current.taskContacts.get(name)?.some(l=>l.place===place)) console.log(place.layer,place.name,name,source)
     }
   }
 }
