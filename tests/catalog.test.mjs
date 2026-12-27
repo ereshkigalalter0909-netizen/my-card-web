@@ -131,6 +131,16 @@ test('灵界地图关联名字可从实际在场记录归档，异界、族名�
   for(const p of spiritRoster) assert.ok(recorded.has(p.name),p.name)
 })
 
+test('西陵瑶纾只留在传说中，旧档的相遇记录也不会重开图鉴',()=>{
+  const name='西陵瑶纾'
+  assert.equal(profiles.some(p=>p.name===name),false)
+  assert.equal(spiritPeople.斟鄩城.人物志.includes(name),false)
+  const chat=ensureCodex(save(spiritScene({在场人物:[{姓名:name},{姓名:'轩辕梦凰'}]})))
+  assert.deepEqual(chat.codex.map(e=>e.name),['轩辕梦凰'])
+  const old={...chat,codex:[...chat.codex,{name,first:'斟鄩城'}]}
+  assert.deepEqual([...encounters(old).keys()],['轩辕梦凰'])
+})
+
 test('惛飏圣祖归入南皋魇眒山，旧档按实际相遇补录，保留回退前已解锁的人物',()=>{
   const name='惛飏圣祖'
   const profile=spiritRoster.find(p=>p.name===name)
