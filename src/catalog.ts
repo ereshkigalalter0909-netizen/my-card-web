@@ -2,12 +2,14 @@ import type { Variables } from './sillytavern/chat'
 import formulas from './card/recipes.json' with { type:'json' }
 import { pillNotes } from './pill.ts'
 import mortalCollections from './card/mortal-collections.json' with { type:'json' }
+import spiritCollections from './card/spirit-collections.json' with { type:'json' }
+import spiritFormulas from './card/spirit-recipes.json' with { type:'json' }
 
 export const realms = ['凡界','灵界','仙界','魔界'] as const
 export type Realm = typeof realms[number]
 export const sections = ['灵兽','灵药鉴赏','法器鉴赏','功法鉴赏'] as const
 export type Section = typeof sections[number]
-export type Category = '男性' | '女性' | Section
+export type Category = '男性' | '女性' | '人物待考' | Section
 export const medicineTypes = ['药草','丹药'] as const
 export type MedicineType = typeof medicineTypes[number]
 export type Discovery = { realm:Realm; kind:Section; name:string; source:string; first:string; grade:string; detail:string; medicine?:MedicineType }
@@ -15,11 +17,16 @@ type Fields = Record<string,unknown>
 const obj = (v:unknown):Fields => v && typeof v==='object' && !Array.isArray(v) ? v as Fields : {}
 const text = (v:unknown) => typeof v==='string' ? v.trim() : ''
 export const isRealm = (v:unknown):v is Realm => realms.some(r=>r===v)
+export const isOpenRealm = (v:unknown):v is '凡界'|'灵界' => v==='凡界'||v==='灵界'
 const herbs = new Set(formulas.flatMap(r=>Object.keys(r.药材)))
 const pills = new Set(formulas.map(r=>r.丹药.名称))
+// Years and quantities belong in the recipe, not in the ingredient's catalogue key.
+const materialName = (s:string)=>s.replace(/[（(](?:千年|万年|半截)[)）]$/u,'').trim()
+const spiritHerbs = new Set(spiritFormulas.flatMap(f=>f.丹方.map(materialName)))
+const spiritPills = new Set(spiritFormulas.map(f=>f.名称))
 export function medicineType({name,item}:{name:string;item?:Discovery}):MedicineType {
-  if(herbs.has(name)) return '药草'
-  if(pills.has(name)) return '丹药'
+  if(herbs.has(name)||spiritHerbs.has(name)) return '药草'
+  if(pills.has(name)||spiritPills.has(name)||name==='翠羽养颜露') return '丹药'
   return item?.medicine ?? (/[丹丸散膏汤剂]$/.test(name) ? '丹药' : '药草')
 }
 const ignored = /^(?:无|暂且无|暂无|未知|空|未装备|未习得|未绑定|未修炼|未选择|无名|无功法|未获得|无本命法宝|无主修功法|null|undefined|\d+)(?:$|[（(])/u
@@ -52,6 +59,7 @@ const aliases:Partial<Record<Section,Map<string,string>>> = {
 }
 export function catalogName(kind:Section,label:string) {
   const name=itemName(label)
+  if(kind==='灵药鉴赏' && spiritHerbs.has(materialName(name))) return materialName(name)
   return aliases[kind]?.get(name.replaceAll('(','（').replaceAll(')','）'))??name
 }
 export const itemKey = (entry:Pick<Discovery,'kind'|'name'>) => entry.kind+'·'+catalogName(entry.kind,entry.name)
@@ -75,7 +83,7 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
   const {state,cardData}=variables
   const {当前界域:realm,当前场景:first}=state.世界定位
   const player=state.用户面板
-  if(realm!=='凡界') return
+  if(!isOpenRealm(realm)) return
   const origin=realm
   function add(kind:Section, source:string, label:string, data:Fields={}, medicine?:MedicineType) {
     const name=catalogName(kind,label)
@@ -98,18 +106,18 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
   // A guardian can be encountered without ever becoming a companion.
   const present = [...state.在场人物.map(p=>p.姓名), ...rows(cardData?.在场人物).map(p=>p.name)]
   for(const label of present) {
-    if(listed('灵兽',label)) add('灵兽','在场人物',label)
+    if(listed(origin,'灵兽',label)) add('灵兽','在场人物',label)
   }
   if(!player) return
   function inventory(name:string,data:Fields, fallback='') {
     const type=[data.类型,data.分类,data.子类,fallback].map(text).join(' ')
-    if(herbType.test(type)||listed('灵药鉴赏',name)) {
+    if(herbType.test(type)||listed(origin,'灵药鉴赏',name)) {
       const medicine=/丹药|灵丹/.test(type) ? '丹药' : /药草|草药|药材|灵草|灵植|仙草|灵果/.test(type) ? '药草' : undefined
       add('灵药鉴赏','储物栏',name,data,medicine)
     }
     else if(artType.test(type)) add('功法鉴赏','储物栏',name,data)
-    else if(gearType.test(type)||listed('法器鉴赏',name)) add('法器鉴赏','储物栏',name,data)
-    else if(listed('功法鉴赏',name)) add('功法鉴赏','储物栏',name,data)
+    else if(gearType.test(type)||listed(origin,'法器鉴赏',name)) add('法器鉴赏','储物栏',name,data)
+    else if(listed(origin,'功法鉴赏',name)) add('功法鉴赏','储物栏',name,data)
   }
   const raw=obj(cardData?.用户面板)
   for(const {name,data} of rows(raw.持有物品)) inventory(name,data)
@@ -146,16 +154,22 @@ const seeds:Partial<Record<Realm,Partial<Record<Section,string[]>>>> = {
     法器鉴赏:['勿忘剑','明秀剑','魂幡','金纹红玉棺椁','银花玉坠','霜月白绫','万魂幡',...Object.keys(mortalCollections.法器鉴赏)],
     功法鉴赏:['天命蚕丝','九幽玄天神功','归息篇',...Object.keys(mortalCollections.功法鉴赏)],
   },
-  灵界:{灵兽:['穷奇','饕餮','冥海玄龟','空幽烛龙'],法器鉴赏:['井中月','紫霄浮尘','紫莲玉佩'],功法鉴赏:['太清大黄庭','太和天罡符箓']},
+  灵界:{
+    灵兽:Object.keys(spiritCollections.灵兽),
+    灵药鉴赏:[...new Set([...spiritHerbs,...spiritPills,...Object.keys(spiritCollections.灵药鉴赏)])],
+    法器鉴赏:['井中月','紫霄浮尘','紫莲玉佩',...Object.keys(spiritCollections.法器鉴赏)],
+    功法鉴赏:['太清大黄庭','太和天罡符箓',...Object.keys(spiritCollections.功法鉴赏)],
+  },
   仙界:{灵药鉴赏:['九转仙丹']},
   魔界:{法器鉴赏:['蚀星魔眼巨剑']},
 }
 
-function listed(kind:Section,name:string) {
-  return seeds.凡界?.[kind]?.includes(catalogName(kind,name))
+function listed(realm:Realm,kind:Section,name:string) {
+  return seeds[realm]?.[kind]?.includes(catalogName(kind,name))
 }
 
 const treasureNotes:Record<string,string>={
+  ...spiritCollections.法器鉴赏,
   ...mortalCollections.法器鉴赏,
   勿忘剑:'与天剑山渊源深厚的古剑，剑中居着一位名唤勿忘的器灵。山中旧剑多得是，有的因主人得名，有的以剑招传世。偏是这一柄，叫人念出剑名时，也像在唤一个人的名字。若有幸得见剑灵，倒可以亲口问问她，当年天剑山上还有哪些事不该忘却。',
   明秀剑:'明秀剑的灵火平时伏在剑上，剑势一起，火光便沿着刃口次第亮开。旁人眼里只见剑锋过处拖出一线流焰，握剑之人却能觉出另一番动静。灵力正随出剑而消耗，掌中又有一缕温热传回，替执剑者补上些许灵力。',
@@ -213,6 +227,19 @@ export function introduction(item:Discovery) {
   const formula=formulas.find(f=>f.丹药.名称===item.name)
   const uses=formulas.filter(f=>Object.hasOwn(f.药材,item.name)).map(f=>f.丹药.名称)
   const detail=item.detail.trim()
+  if(item.realm==='灵界') {
+    const entries:Record<string,string>=spiritCollections[item.kind]
+    const lines=Object.hasOwn(entries,item.name) ? [entries[item.name]] : []
+    if(item.kind==='灵药鉴赏') {
+      const recipe=spiritFormulas.find(f=>f.名称===item.name)
+      if(recipe) lines.push(recipe.分类,recipe.适用境界 ? '适用境界 · '+recipe.适用境界 : '',
+        '功效 · '+recipe.功效,'丹方 · '+recipe.丹方.join('、'))
+      const recipes=spiritFormulas.filter(f=>f.丹方.some(m=>materialName(m)===item.name))
+      if(recipes.length) lines.push('可入药，炼制'+recipes.map(f=>f.名称).join('、')+'。')
+    }
+    const lore=lines.filter(Boolean).join('\n')
+    if(lore) return detail && !lore.includes(detail) ? lore+'\n'+detail : lore
+  }
   if(item.kind==='法器鉴赏') {
     const lore=treasureLore(item.name)
     if(lore) return detail && !lore.includes(detail) ? lore+'\n'+detail : lore

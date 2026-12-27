@@ -1,12 +1,19 @@
 import roster from './card/mortal-codex.json' with {type:'json'}
 import additional from './card/realm-codex.json' with {type:'json'}
-import { catalogName, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
+import spirit from './card/spirit-codex.json' with {type:'json'}
+import { aliases as characterAliases } from './sillytavern/character-aliases.ts'
+import { catalogName, isOpenRealm, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
 import type { ChatSession, Variables } from './sillytavern/chat'
 import type { ZhutianGameState } from './gameState'
 
 export type Profile = typeof roster[number] & {realm:Realm}
-export const profiles:Profile[] = [...roster.map(p=>({...p,realm:'凡界' as const})), ...additional.filter((p):p is Profile=>isRealm(p.realm))]
+export const profiles:Profile[] = [
+  ...roster.map(p=>({...p,realm:'凡界' as const})),
+  ...spirit.map(p=>({...p,realm:'灵界' as const})),
+  ...additional.filter((p):p is Profile=>isRealm(p.realm)),
+]
 export const mortalRoster = profiles.filter(p=>p.realm==='凡界')
+export const spiritRoster = profiles.filter(p=>p.realm==='灵界')
 export const levels = [60,80,100] as const
 type Level = typeof levels[number]
 type Person = ZhutianGameState['角色面板'][number]
@@ -18,6 +25,8 @@ export type Episode = { title:string; lines:[{speaker?:string; text:string; back
 export const episodes: Record<string,Partial<Record<Level,Episode>>> = {}
 
 const aliases = new Map(Object.entries({
+  ...characterAliases,
+  姜雪柔:'饕雪',李伯阳:'李伯阳',
   浅间晓:'浅间咲','阿芸-艾尼瓦尔':'阿芸·艾尼瓦尔',新月姬:'月姬',新涂山鸾:'涂山鸾',
   新柳飞絮:'柳飞絮',新勿忘:'勿忘',
   诺敏:'诺敏·阿勒坦',托娅:'托娅·阿勒坦',伽璃:'伽璃·药罗剌',阿芸:'阿芸·艾尼瓦尔',
@@ -30,11 +39,13 @@ export function canonical(name:string) {
   const key=name.trim().replace(/^(?:本命)?仙僵[·・：:]?\s*/u,'')
   return /^chatgpt$/i.test(key) ? 'ChatGPT' : aliases.get(key) ?? key
 }
-// Keep non-catalogued characters recognizable on the map and out of beast discoveries.
-const unlisted = ['姚江雪','勿忘']
-export const mortalNames = [...mortalRoster.map(p=>p.name), ...unlisted]
-const known=new Set([...profiles.map(p=>p.name), ...unlisted])
-const available=new Set(mortalRoster.map(p=>p.name))
+// These two names still occur in the mortal atlas. Their biographies belong to the spirit realm.
+export const mortalNames = [...mortalRoster.map(p=>p.name), '姚江雪','勿忘']
+const known=new Set(profiles.map(p=>p.name))
+for(const [alias,name] of aliases) if(known.has(name)) known.add(alias)
+const available=new Map(profiles.filter(p=>isOpenRealm(p.realm)).map(p=>[p.name,p.realm]))
+const travelers=new Set(['罗元','天玑子','苏媚儿','神斩','林清雪','柳飞絮','涂山小九','涂山玉','涂山鸾','苍钺'])
+const manifestations=new Set(spiritRoster.filter(p=>p.sex==='异').map(p=>p.name))
 // Existing main cast only. Adding a biography alone must not create a storyline.
 const storyCast=new Set([
   '古月阴荒','月姬','林清雪','张心慈','素手医师','千问','ChatGPT','澹台烬瑶','灵月曦','夜幽',
@@ -55,23 +66,24 @@ export function validCodex(value:unknown, floors:number) {
     && (e.floor===undefined || (Number.isSafeInteger(e.floor) && e.floor>=0 && e.floor<floors)))
 }
 
-// Recheck saved appearances once so earlier encounters with 新柳飞絮 unlock 柳飞絮.
-const revision=8
+// Rebuild spirit discoveries from saved appearances, never from pre-opening roster caches.
+const revision=9
 const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
 
 // Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.
 function observe(found:Map<string,CodexEntry>, variables:Variables, floor:number) {
   const {state,cardData}=variables
   const {当前界域:realm,当前场景:first}=state.世界定位
-  if(realm && realm!=='凡界') return
+  if(realm && !isOpenRealm(realm)) return
   const present=new Set(state.在场人物.map(p=>canonical(p.姓名)))
   for(const {name} of rows(cardData?.在场人物)) present.add(canonical(name))
   for(const beast of state.灵兽面板??[]) {
     const name=canonical(beast.名称)
-    if(undeadNames.has(name) || name==='万蛊之祖') present.add(name)
+    if(undeadNames.has(name) || name==='万蛊之祖' || manifestations.has(name)) present.add(name)
   }
   for(const name of present) {
-    if(available.has(name) && !found.has(name)) found.set(name,{name,first})
+    const local=available.get(name)===(realm||'凡界')
+    if((local || (realm==='灵界' && travelers.has(name))) && !found.has(name)) found.set(name,{name,first})
   }
   for(const p of state.角色面板) {
     const name=canonical(p.姓名)
@@ -92,8 +104,12 @@ export function trackCodex(chat:ChatSession):IndexedChat {
     observeItems(items,v,known)
   }
   if(backfill) chat.messages.forEach((m,i)=>visit(m.variablesAfter,i))
-  for(const e of chat.codex??[]) if(!found.has(e.name)) found.set(e.name,e)
+  for(const e of chat.codex??[]) {
+    if(backfill && available.get(canonical(e.name))==='灵界') continue
+    if(!found.has(e.name)) found.set(e.name,e)
+  }
   for(const e of chat.discoveries??[]) {
+    if(backfill && e.kind==='灵兽' && known.has(canonical(e.name))) continue
     const key=itemKey(e)
     if(!backfill) items.set(key,e)
     else {

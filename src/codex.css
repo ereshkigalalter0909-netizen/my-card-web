@@ -180,6 +180,21 @@
   .folio-sections button:is(:hover,:focus-visible) strong { transform: translateY(-3px); }
   .folio-portals button:enabled:is(:hover,:focus-visible) img { transform: scale(1.05); }
 }
+.character-codex .folio-sections button.folio-pending {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  justify-content: center;
+  color: var(--foil);
+  border-top: 1px solid #c698514a;
+  padding-top: 10px;
+}
+.folio-tools select {
+  background: #241d19;
+  color: #eed6ad;
+  border: 1px solid #b78e5366;
+  padding: 5px 8px;
+  font: inherit;
+}
 .folio-tools > span { color: var(--foil); margin-right: 12px; }
 .folio-medicines { display: flex; gap: 8px; margin-right: 8px; }
 .folio-medicines button { min-height: 38px; font: 20px var(--brush); }
