@@ -131,6 +131,16 @@ test('灵界地图关联名字可从实际在场记录归档，异界、族名�
   for(const p of spiritRoster) assert.ok(recorded.has(p.name),p.name)
 })
 
+test('青鸾大长老陆飞鸿归入灵界男性，保留青鸾百花城的相遇记录',()=>{
+  const name='陆飞鸿'
+  const elder=spiritRoster.find(p=>p.name===name)
+  assert.equal(elder?.sex,'男')
+  assert.doesNotMatch(elder.bio,/她/)
+  assert.ok(spiritPeople.青鸾百花城.人物志.includes(name))
+  const old={...save(spiritScene()),codexRevision:10,codex:[{name,first:'青鸾百花城'}],discoveries:[]}
+  assert.equal(encounters(old).get(name)?.first,'青鸾百花城')
+})
+
 test('西陵瑶纾只留在传说中，旧档的相遇记录也不会重开图鉴',()=>{
   const name='西陵瑶纾'
   assert.equal(profiles.some(p=>p.name===name),false)
