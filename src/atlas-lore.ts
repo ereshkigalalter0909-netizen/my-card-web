@@ -1,3 +1,4 @@
+import { demonAliases } from './atlas-demon.ts'
 import type { ZhutianGameState } from './gameState'
 import type { Place } from './atlas'
 import { aliases as sharedAliases } from './sillytavern/character-aliases.ts'
@@ -38,9 +39,15 @@ const spiritAliases: Record<string,string> = {
   沧渊鲛国:'潮汐皇城',潮汐皇城上城:'潮汐皇城·海上',潮汐皇城海上:'潮汐皇城·海上',
 }
 
+export function atlasRealm(landmarks:Map<string,Place>) {
+  const layer=landmarks.values().next().value?.layer
+  return layer==='水下' ? '灵界' : layer ?? '凡界'
+}
+
 export function landmarksFor(places:Place[]) {
   const sites=new Map(places.map(p=>[p.name,p]))
-  for (const [alias,name] of Object.entries(sites.has('颛顼大陆') ? spiritAliases : alternatives)) {
+  const names={凡界:alternatives,灵界:spiritAliases,魔界:demonAliases}
+  for (const [alias,name] of Object.entries(names[atlasRealm(sites)])) {
     const p=sites.get(name)
     if(p) sites.set(alias,p)
   }
@@ -49,6 +56,12 @@ export function landmarksFor(places:Place[]) {
 // Old saves and books still put these locations under 中州. Never fall back
 // to that region for an immortal site. People can still have mortal ties.
 export const outsideMortalMap = (location:string) => /^(灵界|冥界|魔界|仙界)|天庭|监天塔|大爱盟/.test(location)
+
+function outside(location:string,realm:ReturnType<typeof atlasRealm>) {
+  if(realm==='凡界') return outsideMortalMap(location)
+  const prefix=location.match(/^(凡界|灵界|冥界|魔界|仙界)/)?.[0]
+  return !!prefix && prefix!==realm
+}
 
 function findSite(text:string, landmarks:Map<string,Place>, major:boolean) {
   let found:Place|undefined, length=0
@@ -62,7 +75,8 @@ function findSite(text:string, landmarks:Map<string,Place>, major:boolean) {
 }
 
 export function resolvePosition(parts:string[], landmarks:Map<string,Place>) {
-  if (landmarks.has('颛顼大陆') ? parts.some(p=>/^(凡界|冥界|魔界|仙界)/.test(p)) : parts.some(outsideMortalMap)) return
+  const realm=atlasRealm(landmarks)
+  if (parts.some(p=>outside(p,realm))) return
   for (const major of [false,true]) for (const part of parts) {
     const match=findSite(part,landmarks,major)
     if (match) return match
@@ -89,7 +103,7 @@ export function listedRoster(landmarks:Map<string,Place>, people:Record<string,S
 
 export function atlasIndex(roster:Roster, state:ZhutianGameState, flags:Record<string,unknown>): AtlasIndex {
   const {landmarks,known,aliases}=roster
-  const spirit=landmarks.has('颛顼大陆')
+  const realm=atlasRealm(landmarks)
   type Fallback = 'domain' | 'region'
   const candidates:{name:string;place:Place;source:Source;fallback?:Fallback}[]=[]
   const alias=(raw:string)=>{
@@ -101,19 +115,19 @@ export function atlasIndex(roster:Roster, state:ZhutianGameState, flags:Record<s
     const place=landmarks.get(site)
     const name=alias(raw)
     // 苏青檀 belongs to 灵界. Mortal legends and legacy event bindings do not place her here.
-    if(!spirit && (name==='苏青檀' || name==='新苏青檀')) return
+    if(realm==='凡界' && (name==='苏青檀' || name==='新苏青檀')) return
     if (!place || !name || name==='无' || name==='四大仙僵' || landmarks.has(name)) return
     candidates.push({name,place,source,fallback})
   }
 
   const regional=new Map<string,string>()
   const w=state.世界定位
-  if (w.当前界域===(spirit?'灵界':'凡界')) {
+  if (w.当前界域===realm) {
     const parts=[w.当前场景,w.当前区域,w.当前大域]
     const here=resolvePosition(parts,landmarks)
     if(here) for(const person of state.在场人物) add(here.name,person.姓名,'在场')
     for(const person of w.区域人物) {
-      if (spirit ? /^(凡界|冥界|魔界|仙界)/.test(person.当前位置) : outsideMortalMap(person.当前位置)) continue
+      if (outside(person.当前位置,realm)) continue
       const site=findSite(person.当前位置,landmarks,false) ?? findSite(person.当前位置,landmarks,true)
       if(site) add(site.name,person.姓名,'存档')
       else if(here) regional.set(person.姓名,here.region)
@@ -133,7 +147,10 @@ export function atlasIndex(roster:Roster, state:ZhutianGameState, flags:Record<s
     if(name.startsWith('新') && identities.has(name.slice(1))) variants.set(name.slice(1),name)
   }
   const taskContacts=new Map<string,Association[]>()
-  const dead=(name:string)=>String(flags[name+'_死亡'])==='true'
+  const deceased=new Set(Object.entries(flags)
+    .filter(([key,value])=>key.endsWith('_死亡') && String(value)==='true')
+    .map(([key])=>alias(key.slice(0,-'_死亡'.length))))
+  const dead=(name:string)=>deceased.has(name)
   for(const {name:raw,place,source,fallback} of candidates) {
     const name=raw.startsWith('新') && identities.has(raw.slice(1)) ? raw.slice(1) : raw
     const variant=variants.get(name)

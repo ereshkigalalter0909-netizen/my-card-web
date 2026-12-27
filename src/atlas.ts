@@ -1,27 +1,40 @@
 import { spiritLeads } from './atlas-spirit-leads.ts'
-import { atlasIndex, listedRoster, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
+import demonData from './atlas-demon.json' with { type: 'json' }
+import { demonCity, demonLeads, demonPeople, demonTitles } from './atlas-demon.ts'
+import { atlasIndex, atlasRealm, listedRoster, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
 import data from './atlas-places.json' with { type: 'json' }
 import spiritData from './atlas-spirit.json' with { type: 'json' }
 import type { ZhutianGameState } from './gameState'
 import { mortalPeople, spiritPeople } from './atlas-people.ts'
 
-export type AtlasLayer = '凡界' | '灵界' | '水下'
-const readPlaces = (rows: (string|number)[][], realm: '凡界'|'灵界') =>
+export type AtlasRealm = '凡界' | '灵界' | '魔界'
+export type AtlasLayer = AtlasRealm | '水下'
+// Older callers pass a boolean for the spirit chart.
+export function mapRealm(selector:AtlasLayer | boolean):AtlasRealm {
+  if (typeof selector==='boolean') return selector ? '灵界' : '凡界'
+  return selector==='水下' ? '灵界' : selector
+}
+const readPlaces = (rows: (string|number)[][], realm: AtlasRealm) =>
   (rows as [string,string,string,number,number,string][]).map(([region,kind,name,x,y,description]) => ({
     region,kind,name,x,y,description, major: kind === 'R' || kind === 'S',
     layer: (region==='沧渊鲛国' ? '水下' : realm) as AtlasLayer,
   }))
 export const places = readPlaces(data,'凡界')
 export const spiritPlaces = readPlaces(spiritData,'灵界')
+export const demonPlaces = readPlaces(demonData,'魔界')
+export const realmPlaces={凡界:places,灵界:spiritPlaces,魔界:demonPlaces}
 export type Place = typeof places[number]
 
 const standardLandmarks=landmarksFor(places)
 export const spiritLandmarks=landmarksFor(spiritPlaces)
+export const demonLandmarks=landmarksFor(demonPlaces)
 const mortalRoster=listedRoster(standardLandmarks,mortalPeople)
 const spiritRoster=listedRoster(spiritLandmarks,spiritPeople)
+const demonRoster={...listedRoster(demonLandmarks,demonPeople),aliases:new Map(Object.entries(demonTitles))}
+const rosters={凡界:mortalRoster,灵界:spiritRoster,魔界:demonRoster}
 export function locate(state: ZhutianGameState, landmarks=standardLandmarks) {
   const w = state.世界定位
-  if (w.当前界域 !== (landmarks.has('颛顼大陆') ? '灵界' : '凡界')) return
+  if (w.当前界域 !== atlasRealm(landmarks)) return
   return resolvePosition([w.当前场景,w.当前区域,w.当前大域],landmarks)
 }
 
@@ -39,8 +52,10 @@ const leads: Lead[] = [
   {uid:230, sites:['常夜幕府','鸣神风暴'],title:'雷海孤岛的叹息',people:['月咏'],flag:'东瀛_专属事件状态',hint:'在东瀛遇见月咏，探明鸣神风暴的根源，寻找解除海岛封锁的办法。'},
 ]
 
-export function atlasLeads(state:ZhutianGameState, spirit:boolean):Lead[] {
-  if (spirit) return spiritLeads
+export function atlasLeads(state:ZhutianGameState, selector:AtlasLayer | boolean):Lead[] {
+  const realm=mapRealm(selector)
+  if (realm==='魔界') return demonLeads
+  if (realm==='灵界') return spiritLeads
   const sect=state.用户面板.所属势力
   const rules=[...leads]
   const home=sect && resolvePosition([sect],standardLandmarks)
@@ -48,18 +63,22 @@ export function atlasLeads(state:ZhutianGameState, spirit:boolean):Lead[] {
   return rules
 }
 
-export function indexAtlas(state:ZhutianGameState, flags:Record<string,unknown>, spirit=false) {
-  return {...atlasIndex(spirit?spiritRoster:mortalRoster,state,flags),active:atlasLeads(state,spirit)}
+export function indexAtlas(state:ZhutianGameState, flags:Record<string,unknown>, selector:AtlasLayer | boolean=false) {
+  const realm=mapRealm(selector)
+  const roster=rosters[realm]
+  return {...atlasIndex(roster,state,flags),active:atlasLeads(state,realm),aliases:roster.aliases}
 }
 
-export function atlasDetails(place: Place, state: ZhutianGameState, flags: Record<string,unknown>, index=indexAtlas(state,flags,place.layer!=='凡界')) {
+export function atlasDetails(place: Place, state: ZhutianGameState, flags: Record<string,unknown>, index=indexAtlas(state,flags,place.layer)) {
   const {landmarks,byPerson,active}=index
+  const realm=mapRealm(place.layer)
   const here = locate(state,landmarks)
   const nearby = (p: Place) => p === place || (place.kind === 'R' && place.name === p.region)
+    || (realm==='魔界' && demonCity[p.name]===place.name)
     || (place.name==='钧天溟海域' && p.layer==='水下')
     || (place.kind==='S' && p.region==='四海' && p.name.startsWith(place.name))
-  const sites = (place.layer==='凡界' ? places : spiritPlaces).filter(nearby)
-  const otherLandmarks = place.layer==='凡界' ? spiritLandmarks : standardLandmarks
+  const sites = realmPlaces[realm].filter(nearby)
+  const otherLandmarks = Object.values(rosters).map(r=>r.landmarks).filter(map=>map!==landmarks)
   // Consume longer aliases first, e.g. 太古地渊 (冥翎渊) before the separate 地渊.
   const destinations=[...landmarks].sort(([a],[b])=>b.length-a.length)
   const localContacts:string[]=[]
@@ -75,16 +94,22 @@ export function atlasDetails(place: Place, state: ZhutianGameState, flags: Recor
       route=route.replaceAll(key,' ')
       namedSite=true
       if (!nearby(p)) continue
-      if (otherLandmarks.has(key)) {
-        const realm=route.includes('凡界')!==route.includes('灵界')
-          ? (route.includes('凡界')?'凡界':'灵界') : state.世界定位.当前界域
-        if (realm!==(place.layer==='凡界'?'凡界':'灵界')) continue
+      if (otherLandmarks.some(map=>map.has(key))) {
+        // 两界罅地 has an entrance on each side. Prefer a qualified name in a quest.
+        const named=Object.keys(rosters).filter(r=>text.includes(r))
+        const fallback=named.length===1 ? named[0] : state.世界定位.当前界域
+        const stops=text.split(key).slice(0,-1)
+        if (!stops.some(stop=>{
+          const prefix=stop.match(/(凡界|灵界|魔界)(?:[·\s/：:—-]+[\u4e00-\u9fa5]+大陆)?[·\s/：:—-]*$/)?.[1]
+          return (prefix ?? fallback)===realm
+        })) continue
       }
       return true
     }
     // A named destination takes precedence over a contact's usual residence.
-    if (place.layer==='凡界' || namedSite || route.includes('凡界') || [...otherLandmarks.keys()].some(key=>route.includes(key))) return false
-    return localContacts.some(name=>route.includes(name))
+    if (place.layer==='凡界' || namedSite || Object.keys(rosters).some(r=>r!==realm && route.includes(r)) || otherLandmarks.some(map=>[...map.keys()].some(key=>route.includes(key)))) return false
+    return localContacts.some(name=>route.includes(name)) ||
+      [...index.aliases ?? []].some(([alias,name])=>localContacts.includes(name) && route.includes(alias))
   }
   const linked=(lead:Lead)=>sites.some(p=>lead.sites.includes(p.name))
   const people = new Map<string,Association>()

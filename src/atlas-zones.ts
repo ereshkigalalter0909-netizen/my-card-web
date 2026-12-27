@@ -72,3 +72,35 @@ export const scrolls:Record<string,Scroll[]>={
   南疆:[delta,hills,cliffs,bay], 南海:[bay], 东荒妖域:[gulf,hills], 东海:[gulf],
   灵域:[[144,96,-5]], 东瀛:[[1199,538,-67]], 西海:[[31,387,-68]],
 }
+
+// 魔界横卷 1672 × 941。相邻区域复用山脊、黑沼和两道海岸的折线。
+const dunesNorth=edge('667,0 698,58 681,145 626,163 573,231 610,247')
+const dunesEast=edge('610,247 595,293 524,340 476,326 444,341 366,413 350,430')
+const dunesSouth=edge('350,430 293,420 243,454 178,442 132,458 83,433 0,459')
+const highlands=edge('610,247 670,259 786,246 836,222 924,207 1015,303 1032,363 1111,411')
+const highCoast=edge('1111,411 1185,420 1212,385 1287,357 1339,358 1370,379')
+const riftNorth=edge('1370,379 1405,314 1476,254 1552,261 1619,235 1672,230')
+const riftWest=edge('1370,379 1397,413 1468,433 1426,459 1363,438 1344,460 1371,476 1322,514 1400,532 1496,563 1450,596')
+const riftSouth=edge('1450,596 1496,610 1570,583 1614,594 1672,556')
+const citadelCoast=edge('1111,411 1148,428 1088,447 1031,467 1059,505 977,514 943,534 892,531 866,548 797,557 825,577 774,590 727,596 713,606')
+const marsh=edge('350,430 305,461 349,497 208,522 216,549 269,587 394,618 341,650 456,663')
+const citadelSouth=edge('456,663 503,618 566,577 624,575 687,621 713,606')
+const wasteland=edge('456,663 399,702 328,724 344,769 282,820 313,873 244,941')
+const darkCoast=edge('713,606 727,628 765,637 721,659 794,644 779,660 862,679 812,708 860,730 908,749 985,728 1061,741 1126,717 1159,737')
+const strait=edge('1159,737 1194,710 1259,672 1328,622 1388,599 1450,596')
+const outerCoast=edge('1159,737 1246,723 1254,756 1135,783 1169,804 1077,819 1104,853 1244,862 1240,876 1331,889 1264,941')
+for (const line of [dunesNorth,dunesEast,dunesSouth,highlands,highCoast,riftNorth,riftWest,riftSouth,citadelCoast,marsh,citadelSouth,wasteland,darkCoast,strait,outerCoast]) {
+  junctions.add(line[0])
+  junctions.add(line.at(-1))
+}
+for (const p of ['0,0','0,941','1672,0','1672,941']) junctions.add(p)
+export const demonPaths:Record<string,string> = {
+  焚暝沙海:contour(['0,0',...dunesNorth,...dunesEast,...dunesSouth]),
+  五煞擎峰:contour([...back(dunesNorth),'1672,0',...back(riftNorth),...back(highCoast),...back(highlands)]),
+  幽垓墟:contour([...highlands,...citadelCoast,...back(citadelSouth),...back(marsh),...back(dunesEast)]),
+  莽瘴荒原:contour([...back(dunesSouth),...marsh,...wasteland,'0,941']),
+  黯萼山系:contour([...back(wasteland),...citadelSouth,...darkCoast,...outerCoast]),
+  浊元冥海:contour([...highCoast,...riftWest,...back(strait),...back(darkCoast),...back(citadelCoast)]),
+  两界罅地:contour([...riftNorth,...back(riftSouth),...back(riftWest)]),
+  浮魔屿群:contour([...strait,...riftSouth,'1672,941',...back(outerCoast)]),
+}

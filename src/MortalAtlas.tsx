@@ -3,14 +3,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { ArrowLeft, Crosshair, Maximize, Minus, Plus, Search, X } from 'lucide-react'
 import { PortraitFace } from './SceneCast'
 import type { ZhutianGameState } from './gameState'
-import { atlasDetails, indexAtlas, locate, places as mortalPlaces, spiritPlaces, spiritLandmarks, type AtlasLayer, type Place } from './atlas'
-import { atlasPixels, spiritPixels, atlasTiles } from './atlas-tiles'
-import { domainPaths, spiritPaths, scrolls } from './atlas-zones'
+import { atlasDetails, indexAtlas, locate, realmPlaces, mapRealm, spiritPlaces, spiritLandmarks, type AtlasLayer, type Place } from './atlas'
+import { atlasPixels, sheetPixels, atlasTiles } from './atlas-tiles'
+import { domainPaths, spiritPaths, demonPaths, scrolls } from './atlas-zones'
 import './atlas.css'
 
 const W=1672, H=941
-const layerNames:Record<AtlasLayer,string> = {凡界:'凡界舆图',灵界:'灵界舆图',水下:'钧天溟海底'}
-const layers:AtlasLayer[] = ['凡界','灵界','水下']
+const layerNames:Record<AtlasLayer,string> = {凡界:'凡界舆图',灵界:'灵界舆图',水下:'钧天溟海底',魔界:'魔界舆图'}
+const layers:AtlasLayer[] = ['凡界','灵界','水下','魔界']
 type Point = {x:number;y:number}
 // Clearance below a gate for the market stalls, docks or terrace in the painting.
 const frontage:Record<string,number> = {百毒城:26, 洛水城:23, 鎏沙梵天城:18, 天澜城:15, 清和仙都:13}
@@ -31,15 +31,18 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const [hover,setHover] = useState<Place>()
   const [finding,setFinding]=useState(false)
   const [person,setPerson]=useState('')
-  const [layer,setLayer]=useState<AtlasLayer>(()=>state.世界定位.当前界域==='灵界'
-    ? locate(state,spiritLandmarks)?.layer ?? '灵界' : '凡界')
-  const spirit=layer!=='凡界'
+  const [layer,setLayer]=useState<AtlasLayer>(()=>{
+    const realm=state.世界定位.当前界域
+    if(realm==='灵界') return locate(state,spiritLandmarks)?.layer ?? '灵界'
+    return realm==='魔界' ? '魔界' : '凡界'
+  })
+  const realm=mapRealm(layer)
   const underwater=layer==='水下'
-  const allPlaces=spirit ? spiritPlaces : mortalPlaces
+  const allPlaces=realmPlaces[realm]
   const places=allPlaces.filter(p=>p.layer===layer)
-  const paths=spirit ? spiritPaths : domainPaths
+  const paths={凡界:domainPaths,灵界:spiritPaths,魔界:demonPaths}[realm]
   const domains=places.filter(p=>p.major).map(p=>({p,d:paths[p.name]}))
-  const index=useMemo(()=>indexAtlas(state,flags,spirit),[state,flags,spirit])
+  const index=useMemo(()=>indexAtlas(state,flags,realm),[state,flags,realm])
   const here = locate(state,index.landmarks)
   const info=useMemo(()=>selected && atlasDetails(selected,state,flags,index),[selected,state,flags,index])
   const [size,resize] = useState({w:0,h:0})
@@ -51,7 +54,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const fit = Math.min(w/W,h/H)
   const threshold = Math.max(.72,fit*1.4)
   const near = Math.max(2.15, Math.min(3.95,fit*2.5),threshold*1.18)
-  const pixels=layer==='灵界' ? spiritPixels : atlasPixels
+  const pixels=underwater ? atlasPixels : sheetPixels[realm]
   const limit = Math.max(pixels.w/W,fit*1.95)
   function view(current: typeof camera) {
     const scale = clamp(current.zoom || fit,fit,limit)
@@ -80,7 +83,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const cardHeight=compact && selected
     ? clamp(above ? siteY-116 : h-siteY-offsetY(selected)-146, 110, h*.56)
     : undefined
-  const showTiles = !underwater && detail && scale*window.devicePixelRatio > (spirit ? 2.5 : 1.8)
+  const showTiles = !underwater && detail && scale*window.devicePixelRatio > (realm==='凡界' ? 1.8 : 2.5)
   // A region card belongs to the overview, a site card to the detail plate.
   if (selected && selected.major === detail) select(undefined)
   function move(from:Point,to:Point,factor:number) {
@@ -128,7 +131,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   function switchLayer(next:AtlasLayer,fromWheel=false) {
     if (next===layer) return
     // The sea floor is a separate chart. Keep each chart's zoom and centre.
-    if (!fromWheel && selected?.name.startsWith('潮汐皇城') && next!=='凡界') {
+    if (!fromWheel && selected?.name.startsWith('潮汐皇城') && mapRealm(next)==='灵界') {
       const gate=spiritPlaces.find(p=>p.layer===next && p.name.startsWith('潮汐皇城'))
       if (gate) return focus(gate)
     }
@@ -263,7 +266,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       onClick={e=>{if(e.target===e.currentTarget)select(undefined)}}>
       <div className="atlas-land" data-layer={layer} data-detail={detail} style={{width:W*scale,height:H*scale,transform:'translate3d('+Math.round(left)+'px,'+Math.round(top)+'px,0)'}}>
         <AtlasArt key={layer} layer={layer} detail={detail} width={w} height={h} />
-        {showTiles && atlasTiles(left,top,W*scale,H*scale,w,h,spirit).map(t=>
+        {showTiles && atlasTiles(left,top,W*scale,H*scale,w,h,realm).map(t=>
           <img key={t.src} src={t.src} alt="" decoding="async" draggable={false} className="atlas-tile"
             style={{left:t.x/pixels.w*W*scale,top:t.y/pixels.h*H*scale,
               width:t.w/pixels.w*W*scale,height:t.h/pixels.h*H*scale}}
@@ -287,7 +290,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
             <use href="#atlas-vapour" x="376" y="599"/>
           </g>
         </svg>
-        {!detail && <svg aria-hidden="true" className="atlas-zones" viewBox={spirit?'0 0 1672 941':'0 40 1366 770'} preserveAspectRatio="none">
+        {!detail && <svg aria-hidden="true" className="atlas-zones" viewBox={realm!=='凡界'?'0 0 1672 941':'0 40 1366 770'} preserveAspectRatio="none">
           <defs>
             <linearGradient id="atlas-gilding" x2="100%" y2="28%" spreadMethod="reflect" gradientUnits="userSpaceOnUse" gradientTransform="scale(.09)">
               <stop stopColor="#bf772b"/>
@@ -341,7 +344,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
       <button title="放大" onClick={()=>zoomBy(detail ? 1.3 : near/scale)}><Plus/></button>
       <button title="缩小" onClick={()=>zoomBy(1/1.3)}><Minus/></button>
       <button title="查看全图" onClick={()=>{setFinding(false);select(undefined);setCamera({...center,zoom:0})}}><Maximize/></button>
-      {spirit && <button className="atlas-dive" title={underwater?'缩至全图后继续滚轮缩小，可返回海面':'对准钧天溟海域，放至最大后继续滚轮放大可下潜'} onClick={()=>switchLayer(underwater?'灵界':'水下')}>
+      {realm==='灵界' && <button className="atlas-dive" title={underwater?'缩至全图后继续滚轮缩小，可返回海面':'对准钧天溟海域，放至最大后继续滚轮放大可下潜'} onClick={()=>switchLayer(underwater?'灵界':'水下')}>
         {underwater?'浮上海面':'下潜钧天溟'}
       </button>}
     </div>
@@ -362,11 +365,11 @@ function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;w
     src="/ornaments/atlas-spirit/sea-hd.webp" onLoad={()=>setNearReady(true)} data-show={nearReady}/> : null
   return <>
     {wide && !saveData && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src={layer==='灵界'?'/ornaments/atlas-spirit/realms-hd.webp?v=2':'/ornaments/atlas-realms-hd.webp'} fetchPriority={detail?'low':'high'}
+      src={layer==='魔界'?'/ornaments/atlas-demon/realms-hd.webp':layer==='灵界'?'/ornaments/atlas-spirit/realms-hd.webp?v=2':'/ornaments/atlas-realms-hd.webp'} fetchPriority={detail?'low':'high'}
       onLoad={()=>setFarReady(true)} data-show={farReady}/>}
     <div className="atlas-plate atlas-preview" data-show={detail} />
     {(detail || nearReady) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src={layer==='灵界'?'/ornaments/atlas-spirit/detail-hd.webp?v=2':'/ornaments/atlas-detail-hd.webp?v=4'} fetchPriority={detail?'high':'low'}
+      src={layer==='魔界'?'/ornaments/atlas-demon/detail-hd.webp':layer==='灵界'?'/ornaments/atlas-spirit/detail-hd.webp?v=2':'/ornaments/atlas-detail-hd.webp?v=4'} fetchPriority={detail?'high':'low'}
       onLoad={()=>setNearReady(true)} data-show={detail && nearReady}/>}
   </>
 }
@@ -374,7 +377,9 @@ function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;w
 function AtlasFinder({index,onPick}:{index:ReturnType<typeof indexAtlas>;onPick:(p:Place,n:string)=>void}) {
   const [query,setQuery]=useState('')
   const term=query.trim()
-  const matches=[...index.byPerson].filter(([name])=>name.includes(term) || index.variants.get(name)?.includes(term))
+  const aliases=[...index.aliases ?? []]
+  const matches=[...index.byPerson].filter(([name])=>name.includes(term) || index.variants.get(name)?.includes(term)
+    || aliases.some(([alias,person])=>person===name && alias.includes(term)))
   return <section className="atlas-finder" aria-label="寻人">
     <input autoFocus type="search" placeholder="输入人物姓名" aria-label="人物姓名" value={query}
       onChange={e=>setQuery(e.target.value)}/>

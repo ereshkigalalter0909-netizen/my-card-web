@@ -9,8 +9,9 @@ import {atlasPixels, atlasTiles, spiritPixels} from '../src/atlas-tiles.ts'
 
 const {w,h}=atlasPixels
 const all=atlasTiles(0,0,w,h,w,h)
+const demonTiles=atlasTiles(0,0,spiritPixels.w,spiritPixels.h,spiritPixels.w,spiritPixels.h,'魔界')
 const spiritTiles=atlasTiles(0,0,spiritPixels.w,spiritPixels.h,spiritPixels.w,spiritPixels.h,true)
-const panoramas=[['凡界',all,atlasPixels,48],['灵界',spiritTiles,spiritPixels,160]]
+const panoramas=[['凡界',all,atlasPixels,48],['灵界',spiritTiles,spiritPixels,160],['魔界',demonTiles,spiritPixels,160]]
 
 test('the repainted cloud area cannot reuse the old immutable tiles',()=>{
   const clouds=all.filter(t=>t.x<=4414 && t.x+t.w>4012 && t.y<=1520 && t.y+t.h>1347)
@@ -40,7 +41,7 @@ for (const [realm,tiles,{w,h}] of panoramas) test(realm+' panning retains every 
     for(const zoom of [.55,.813,1]) {
       for(const u of [0,.45,1]) for(const v of [0,.68,1]) {
         const x=u*(width-w*zoom), y=v*(height-h*zoom)
-        const view=atlasTiles(x,y,w*zoom,h*zoom,width,height,realm==='灵界')
+        const view=atlasTiles(x,y,w*zoom,h*zoom,width,height,realm)
         assert.ok(view.length>0 && view.length<tiles.length)
         for(const t of tiles) {
           if(x+t.x*zoom<width && y+t.y*zoom<height && x+(t.x+t.w)*zoom>0 && y+(t.y+t.h)*zoom>0)
@@ -81,7 +82,7 @@ test('map tiles remain private and expire with the player session',t=>{
     }))
   }
   const expires=Date.now()+60000
-  for(const {src} of [...all,...spiritTiles]){
+  for(const {src} of [...all,...spiritTiles,...demonTiles]){
     const guest=request(src)
     assert.equal(guest.status,401)
     assert.equal(guest.headers.get('cache-control'),'private, no-store')
@@ -92,6 +93,6 @@ test('map tiles remain private and expire with the player session',t=>{
     const ttl=player.headers.get('cache-control').match(/^private, max-age=(\d+), immutable$/)
     assert.ok(ttl && Number(ttl[1])>0 && Number(ttl[1])<=60)
   }
-  for(const src of ['/ornaments/atlas-detail.webp','/ornaments/atlas-spirit/detail.webp'])
+  for(const src of ['/ornaments/atlas-detail.webp','/ornaments/atlas-spirit/detail.webp','/ornaments/atlas-demon/detail.webp'])
     assert.equal(request(src,expires).headers.get('cache-control'),'private, no-cache')
 })
