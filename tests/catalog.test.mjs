@@ -156,6 +156,18 @@ test('灵界相遇按别名合并，跨界人物只记一次，回退保留小�
   assert.equal(encounters(save(spiritScene())).size,0)
 })
 
+test('魔渊三道分身归入男性，旧灵兽面板补录与在场相遇共享同一份记录',()=>{
+  const names=['魔渊分身血涡','魔渊分身黑伤','魔渊分身人屠']
+  for(const name of names) assert.equal(spiritRoster.find(p=>p.name===name)?.sex,'男',name)
+  const first=spiritScene({灵兽面板:names.map(名称=>({名称}))})
+  const old=ensureCodex(save(first,scene()))
+  const again=spiritScene({在场人物:names.map(姓名=>({姓名})),世界定位:{当前界域:'灵界',当前场景:'龙柱'}})
+  const current=trackCodex({...old,variables:again})
+  assert.deepEqual(current.codex,names.map(name=>({name,first:'潮汐皇城'})))
+  assert.deepEqual([...encounters(save(again)).keys()],names)
+  assert.ok(collectionList(current.discoveries,'灵界','灵兽').every(e=>!names.includes(e.name)))
+})
+
 test('灵界灵兽与化身分别收录，未开放界域不解锁',()=>{
   const cast={在场人物:[{姓名:'狴犴'},{姓名:'沧青神牛'}],灵兽面板:[{名称:'魔渊分身血涡'},{名称:'狴犴'}]}
   const chat=ensureCodex(save(spiritScene(cast)))

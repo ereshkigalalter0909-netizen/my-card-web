@@ -45,7 +45,6 @@ const known=new Set(profiles.map(p=>p.name))
 for(const [alias,name] of aliases) if(known.has(name)) known.add(alias)
 const available=new Map(profiles.filter(p=>isOpenRealm(p.realm)).map(p=>[p.name,p.realm]))
 const travelers=new Set(['罗元','天玑子','苏媚儿','神斩','林清雪','柳飞絮','涂山小九','涂山玉','涂山鸾','苍钺'])
-const manifestations=new Set(spiritRoster.filter(p=>p.sex==='异').map(p=>p.name))
 // Existing main cast only. Adding a biography alone must not create a storyline.
 const storyCast=new Set([
   '古月阴荒','月姬','林清雪','张心慈','素手医师','千问','ChatGPT','澹台烬瑶','灵月曦','夜幽',
@@ -68,9 +67,12 @@ export function validCodex(value:unknown, floors:number) {
 
 // Rebuild spirit discoveries from saved appearances, never from pre-opening roster caches.
 const revision=9
-const undeadNames = new Set(['幽蘅','殷姤','降尘','涵妭','逅卿'])
+// Older saves may record these characters only in the beast panel, regardless of their codex category.
+const beastPanelCharacters = new Set([
+  '幽蘅','殷姤','降尘','涵妭','逅卿','万蛊之祖',
+  '魔渊分身血涡','魔渊分身黑伤','魔渊分身人屠',
+])
 
-// Ordinary characters require a cast appearance. Undead companions can also appear in the beast panel.
 function observe(found:Map<string,CodexEntry>, variables:Variables, floor:number) {
   const {state,cardData}=variables
   const {当前界域:realm,当前场景:first}=state.世界定位
@@ -79,7 +81,7 @@ function observe(found:Map<string,CodexEntry>, variables:Variables, floor:number
   for(const {name} of rows(cardData?.在场人物)) present.add(canonical(name))
   for(const beast of state.灵兽面板??[]) {
     const name=canonical(beast.名称)
-    if(undeadNames.has(name) || name==='万蛊之祖' || manifestations.has(name)) present.add(name)
+    if(beastPanelCharacters.has(name)) present.add(name)
   }
   for(const name of present) {
     const local=available.get(name)===(realm||'凡界')
