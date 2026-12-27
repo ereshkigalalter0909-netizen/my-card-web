@@ -2,17 +2,19 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { canonical, ensureCodex, mortalRoster } from '../src/codex.ts'
-import { linkedPortraits, portraitOrigin } from '../src/linkedPortraits.ts'
+import { createPortraitSelection, linkedPortraits, portraitOptions, portraitOrigin } from '../src/linkedPortraits.ts'
 import { loadPortrait, preloadPortraits } from '../src/portraitCache.ts'
 
 const art = [...linkedPortraits].filter(([name]) => name !== '月姬')
 const urls = art.map(([, url]) => url)
 const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type': 'image/png' } })
 
-test('hosted originals cover 67 mortal profiles, one beast and the non-catalogued 勿忘', () => {
-  assert.equal(art.length, 69)
-  assert.equal(new Set(urls).size, 69)
-  for (const url of urls) {
+test('hosted originals cover 86 mortal profiles, one beast and the non-catalogued 勿忘', () => {
+  assert.equal(art.length, 88)
+  const all = art.flatMap(([name]) => portraitOptions(name))
+  assert.equal(all.length, 89)
+  assert.equal(new Set(all).size, all.length)
+  for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
     assert.equal(new URL(portraitOrigin(url)).origin, 'https://raw.githubusercontent.com')
   }
@@ -24,17 +26,46 @@ test('hosted originals cover 67 mortal profiles, one beast and the non-catalogue
 
 test('new portraits resolve to the supplied originals and keep the working versions of broken links', () => {
   const file = name => linkedPortraits.get(canonical(name))?.split('/').at(-1)
-  assert.equal(file('天蝶'), '281415e5e8c6e2f98605f1186af78717.png')
+  assert.equal(file('天蝶'), '天碟.png')
+  assert.equal(file('天碟'), file('天蝶'))
+  assert.equal(file('柳飞絮'), '新柳飞絮.png')
+  for (const name of ['天蝶', '柳飞絮', '新柳飞絮']) {
+    assert.deepEqual(portraitOptions(canonical(name)), [linkedPortraits.get(canonical(name))])
+  }
+  assert.equal(file('张百辟'), '970674580838bdac925e26978c040f8b.png')
+  assert.equal(file('梵天'), '82b8683f8e16f743434a774b3aaa5149.png')
+  assert.equal(file('婵儿'), '杨婵.png')
+  assert.equal(file('新司命玄'), '司命玄.png')
   assert.equal(file('姬灵均'), '33d010f0ee92c50708d61f35b0a19fce.png')
   assert.equal(file('阿芸-艾尼瓦尔'), '5b7d083ceefae16bdecec4b2fea4a582.png')
   for (const name of ['ChatGPT', '凰', '勿忘', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
-    '曦瑶', '林清雪', '柳飞絮', '澹台烬瑶', '神斩', '素手医师', '莲隐师太', '烛云', '聆溪', '逅卿']) {
+    '曦瑶', '林清雪', '澹台烬瑶', '神斩', '素手医师', '莲隐师太', '烛云', '聆溪', '逅卿']) {
     assert.equal(file(name), name + '.png')
   }
   for (const [alias, name] of Object.entries({ 新柳飞絮: '柳飞絮', 新勿忘: '勿忘', 灵儿: '勿忘',
     小白龙: 'ChatGPT', 千问大小姐: '千问', 昙鸾: '昙鸾菩萨', 莲隐: '莲隐师太' })) {
     assert.equal(file(alias), file(name))
   }
+})
+
+test('降尘 rolls once per page, shares the selected art across aliases, and cycles by hand', () => {
+  const name = canonical('仙僵降尘')
+  const [first, second] = portraitOptions(name)
+  assert.match(first, /27279ed5cda804518c67e0d1e662e348\.png$/)
+  assert.match(second, /7394ee9dd12775032588c8e7fde61760\.png$/)
+  assert.equal(createPortraitSelection(() => 0.99).current(name), second)
+  const session = createPortraitSelection(() => 0)
+  const changes = []
+  const stop = session.subscribe(() => changes.push(session.current('降尘')))
+  assert.equal(session.current(name), first)
+  session.next('天蝶')
+  session.next(name)
+  assert.equal(session.current('降尘'), second)
+  assert.equal(session.current(name), second)
+  session.next(name)
+  stop()
+  session.next(name)
+  assert.deepEqual(changes, [second, first])
 })
 
 test('old save aliases reuse the same codex entries without adding 勿忘 to the mortal roster', () => {

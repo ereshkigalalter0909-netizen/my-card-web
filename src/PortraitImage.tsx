@@ -1,8 +1,21 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { portraitOrigin } from './linkedPortraits'
+import { Images } from 'lucide-react'
+import { portraitOptions, portraitOrigin } from './linkedPortraits'
+import { switchPortrait, useLinkedPortrait } from './usePortrait'
 import { loadPortrait } from './portraitCache'
 
 type Props = { src: string; alt: string; className?: string; lazy?: boolean; fallback: ReactNode }
+
+export function PortraitSwitch({ name }: { name: string }) {
+  const src = useLinkedPortrait(name)
+  const options = portraitOptions(name)
+  if (!src || options.length < 2) return null
+  const position = (options.indexOf(src) + 1) + '/' + options.length
+  return <button type="button" className="portrait-switch" title="切换立绘"
+    aria-label={name + ' · 切换立绘，当前 ' + position} onClick={() => switchPortrait(name)}>
+    <Images size={15} aria-hidden="true" />{position}
+  </button>
+}
 
 export function PortraitImage(props: Props) {
   return <ImageSource key={props.src} {...props} />

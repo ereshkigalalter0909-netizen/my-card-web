@@ -127,8 +127,28 @@ test('灵界地图关联名字可从实际在场记录归档，异界、族名�
   const chat=ensureCodex(save(spiritScene({在场人物:[...names].map(姓名=>({姓名}))})))
   const recorded=new Set([...encounters(chat).keys(),...chat.discoveries.map(e=>e.name)])
   assert.deepEqual(new Set([...names].filter(name=>!recorded.has(canonical(name)))),
-    new Set(['顾清霜','惛飏圣祖','白凤','雷震子']))
+    new Set(['顾清霜','白凤','雷震子']))
   for(const p of spiritRoster) assert.ok(recorded.has(p.name),p.name)
+})
+
+test('惛飏圣祖归入南皋魇眒山，旧档按实际相遇补录，保留回退前已解锁的人物',()=>{
+  const name='惛飏圣祖'
+  const profile=spiritRoster.find(p=>p.name===name)
+  assert.deepEqual([profile?.sex,profile?.region,profile?.place],['女','南皋大陆','魇眒山'])
+  for(const alias of ['惛飏','新惛飏','新惛飏圣祖','幻梦圣祖','幻梦']) assert.equal(canonical(alias),name)
+  const mountain={世界定位:{当前界域:'灵界',当前场景:'魇眒山'},角色面板:[{姓名:name,好感度:62}]}
+  assert.equal(encounters(save(spiritScene(mountain))).has(name),false)
+  const first=spiritScene({...mountain,在场人物:[{姓名:'新惛飏'}]})
+  const later=spiritScene({角色面板:[{姓名:'惛飏',好感度:55}]},{在场人物:{幻梦圣祖:{}}})
+  const old={...save(first,later,scene()),codexRevision:9,codex:[{name:'勿忘',first:'天剑山'}],discoveries:[]}
+  const updated=ensureCodex(old)
+  const seen=encounters(updated)
+  assert.equal(seen.size,2)
+  assert.equal(seen.get('勿忘').first,'天剑山')
+  assert.equal(seen.get(name).first,'魇眒山')
+  assert.equal(seen.get(name).peak,62)
+  assert.equal(seen.get(name).record.姓名,'惛飏')
+  assert.equal(ensureCodex(updated),updated)
 })
 
 test('灵界全部预置藏品能从无分类的持有物品逐件识别',()=>{

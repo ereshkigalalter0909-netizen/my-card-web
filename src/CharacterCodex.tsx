@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
 import { canonical, chapters, encounters, profiles, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
-import { linkedPortraits } from './linkedPortraits'
-import { PortraitImage } from './PortraitImage'
+import { linkedPortraits, portraitOptions } from './linkedPortraits'
+import { PortraitImage, PortraitSwitch } from './PortraitImage'
+import { useLinkedPortrait } from './usePortrait'
 import { preloadPortraits } from './portraitCache'
 import { collectionList, isOpenRealm, realms, sections, medicineType, medicineTypes, type MedicineType, type Category, type Discovery, type Realm, type Section, introduction } from './catalog'
 import { ItemIllustration } from './ItemIllustration'
@@ -17,11 +18,13 @@ function Portrait({person, known}: {person:Profile; known:boolean}) {
   return <FolioPortrait name={name} />
 }
 
-function FolioPortrait({name}: {name:string}) {
-  const url = linkedPortraits.get(name)
+function FolioPortrait({name,detail=false}: {name:string;detail?:boolean}) {
+  const artName = canonical(name)
+  const url = useLinkedPortrait(artName)
   const fallback = <><b aria-hidden="true">{name[0]}</b><small>{url ? '立绘加载失败' : '立绘待补'}</small></>
   return <span className="folio-art">
     {url ? <PortraitImage src={url} alt={name} lazy fallback={fallback}/> : fallback}
+    {detail && <PortraitSwitch name={artName}/>}
   </span>
 }
 
@@ -29,7 +32,7 @@ function Biography({person, met, play}: {person:Profile; met:Encounter; play:(ep
   const {record,peak} = met
   const stories = chapters(person, met)
   return <div className="folio-detail">
-    {person.sex==='异' ? <ItemPortrait name={person.name} kind="灵兽" known/> : <Portrait person={person} known />}
+    {person.sex==='异' ? <ItemPortrait name={person.name} kind="灵兽" known/> : <FolioPortrait name={person.name} detail />}
     <article>
       <small>{person.region}　／　{person.place}</small>
       <h3>{person.name}</h3>
@@ -123,7 +126,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
       return [...people,...goods].sort((a:Leaf,b:Leaf)=>Number(!!(b.met||b.item))-Number(!!(a.met||a.item)))
     }
     const beasts=items.filter(e=>isOpenRealm(e.realm) && e.kind==='灵兽').map(e=>e.name)
-    const art=[...seen.keys(),...beasts].map(name=>linkedPortraits.get(name))
+    const art=[...seen.keys(),...beasts].flatMap(name=>portraitOptions(canonical(name)))
     return {entries,art,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
   },[chat])
   useEffect(() => preloadPortraits(book.art), [book])

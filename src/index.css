@@ -58,3 +58,25 @@ svg { flex-shrink: 0; }
 .cloud-corners svg:nth-child(2) { right: 0; transform: scaleX(-1); }
 .cloud-corners svg:nth-child(3) { bottom: 0; transform: scaleY(-1); }
 .cloud-corners svg:nth-child(4) { right: 0; bottom: 0; transform: scale(-1); }
+
+.cast-tools button.portrait-switch, .folio-art button.portrait-switch, .item-detail-art button.portrait-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: auto;
+  aspect-ratio: auto;
+  min-height: 32px;
+  padding: 4px 8px;
+  font: 600 13px var(--serif);
+  color: #f3dbac;
+  background: #1b1513e8;
+  border: 1px solid #a78752;
+  border-radius: 3px;
+}
+.folio-art .portrait-switch, .item-detail-art .portrait-switch {
+  position: absolute;
+  right: 7px;
+  bottom: 7px;
+}
+button.portrait-switch:is(:hover, :focus-visible) { color: #fff4d7; border-color: #e7c785; }

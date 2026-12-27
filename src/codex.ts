@@ -28,12 +28,13 @@ const aliases = new Map(Object.entries({
   ...characterAliases,
   姜雪柔:'饕雪',李伯阳:'李伯阳',
   浅间晓:'浅间咲','阿芸-艾尼瓦尔':'阿芸·艾尼瓦尔',新月姬:'月姬',新涂山鸾:'涂山鸾',
-  新柳飞絮:'柳飞絮',新勿忘:'勿忘',
+  新柳飞絮:'柳飞絮',新勿忘:'勿忘',天碟:'天蝶',
   诺敏:'诺敏·阿勒坦',托娅:'托娅·阿勒坦',伽璃:'伽璃·药罗剌',阿芸:'阿芸·艾尼瓦尔',
   莱丽塔妮:'莱丽塔妮·阿跌',婉珠:'叶勒婉珠',天蝉变:'天婵变',天蚕变:'天婵变',灵儿:'勿忘',
   昙鸾:'昙鸾菩萨',莲隐:'莲隐师太',
   千问大小姐:'千问',小白龙:'ChatGPT',GPT:'ChatGPT',
   陨星圣祖:'斯瑞格斯',玄阳真人:'李伯阳',玄阳真人李伯阳:'李伯阳',
+  惛飏:'惛飏圣祖',幻梦圣祖:'惛飏圣祖',幻梦:'惛飏圣祖',新惛飏:'惛飏圣祖',新惛飏圣祖:'惛飏圣祖',
 }))
 export function canonical(name:string) {
   const key=name.trim().replace(/^(?:本命)?仙僵[·・：:]?\s*/u,'')
@@ -65,8 +66,9 @@ export function validCodex(value:unknown, floors:number) {
     && (e.floor===undefined || (Number.isSafeInteger(e.floor) && e.floor>=0 && e.floor<floors)))
 }
 
-// Rebuild spirit discoveries from saved appearances, never from pre-opening roster caches.
-const revision=9
+// Pre-opening caches are unreliable. Later saves also retain encounters from rewound floors.
+const spiritOpeningRevision=9
+const revision=10
 // Older saves may record these characters only in the beast panel, regardless of their codex category.
 const beastPanelCharacters = new Set([
   '幽蘅','殷姤','降尘','涵妭','逅卿','万蛊之祖',
@@ -107,7 +109,7 @@ export function trackCodex(chat:ChatSession):IndexedChat {
   }
   if(backfill) chat.messages.forEach((m,i)=>visit(m.variablesAfter,i))
   for(const e of chat.codex??[]) {
-    if(backfill && available.get(canonical(e.name))==='灵界') continue
+    if((chat.codexRevision??0)<spiritOpeningRevision && available.get(canonical(e.name))==='灵界') continue
     if(!found.has(e.name)) found.set(e.name,e)
   }
   for(const e of chat.discoveries??[]) {

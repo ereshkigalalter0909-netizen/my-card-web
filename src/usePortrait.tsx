@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortraitSelection } from './linkedPortraits'
+
+const selection = createPortraitSelection()
+export const switchPortrait = selection.next
+
+export function useLinkedPortrait(name: string) {
+  return useSyncExternalStore(selection.subscribe, () => selection.current(name))
+}
 
 const maxFileBytes = 15 * 1024 * 1024
 const supportedImages = ['image/jpeg', 'image/png', 'image/webp']
