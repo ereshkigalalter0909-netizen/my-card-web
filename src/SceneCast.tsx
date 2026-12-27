@@ -70,7 +70,7 @@ export function SceneCast(props: Props) {
   const [name, select] = useState('')
   const index = Math.max(0, props.people.findIndex(person => person.姓名 === name))
   const person = props.people[index]
-  return <aside className="scene-cast" aria-label="在场人物">
+  return <aside id="mobile-cast" className="scene-cast" aria-label="在场人物">
     {person ? <CastSheet key={person.姓名} {...props} portraits={portraits} index={index} select={select} /> :
       <div className="cast-sheet">
         <div className="cast-roster"><CastHeading count={0} /></div>

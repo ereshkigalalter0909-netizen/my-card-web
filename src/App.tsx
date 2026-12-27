@@ -44,6 +44,7 @@ import './imperial-preview.css'
 import './reading-layout.css'
 import './scene-backdrop.css'
 import './tavern.css'
+import './mobile-reading.css'
 import { BrushStrokeDivider, CangxuanBrandSeal, CloudThunderFrame, FlyingSwordAccent, ImperialSealBadge, TaiXuAstrolabe, InkWashTab, WaveMountainBackdrop } from './ImperialMotifs'
 
 type Overlay = 'archive' | 'presets' | 'shop' | 'detail' | 'confirm' | 'memory'
@@ -136,6 +137,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   const [panel, setPanel] = useState(0)
   const [systemPage, setSystemPage] = useState<'ledger' | 'profile' | 'alchemy'>('ledger')
   const [systemsOpen, setSystemsOpen] = useState(false)
+  const [mobilePanel, setMobilePanel] = useState<'menu' | 'player' | 'cast' | 'more' | null>(null)
 
   const [overlay, setOverlay] = useState<Overlay | null>(null)
   const [detailSource, setDetailSource] = useState<Overlay | null>(null)
@@ -151,6 +153,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   const dialog = useRef<HTMLDialogElement>(null)
   const restoreFocus = useRef<HTMLElement | null>(null)
   const transcript = useRef<HTMLDivElement>(null)
+  const latestButton = useRef<HTMLButtonElement>(null)
   const conversationPosition = useRef<{ scroll: number; transcriptScroll: number; trigger: HTMLElement | null } | null>(null)
   const ledgerContent = useRef<HTMLElement>(null)
   const systemsTitle = useRef<HTMLHeadingElement>(null)
@@ -177,6 +180,17 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     content.scrollTop = 0
     content.querySelector('.ledger-entries')?.scrollTo(0, 0)
   }, [panel, showGu, bagFilter, currentSort])
+
+  useEffect(() => {
+    if (!mobilePanel) return
+    function dismiss(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return
+      setMobilePanel(null)
+      document.querySelector<HTMLButtonElement>('.mobile-toggle[aria-expanded="true"]')?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [mobilePanel])
 
   useLayoutEffect(() => {
     if (systemsOpen) {
@@ -212,6 +226,45 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     const id = window.setTimeout(() => setToast(''), 3400)
     return () => window.clearTimeout(id)
   }, [toast])
+
+  useLayoutEffect(() => {
+    const log = transcript.current
+    const button = latestButton.current
+    if (systemsOpen || !log || !button) return
+    // Some mobile keyboards only shrink the visual viewport, even with resizes-content.
+    const viewport = window.visualViewport
+    const game = log.closest<HTMLElement>('.game')
+    const fitKeyboard = () => {
+      if (viewport && viewport.scale === 1 && viewport.height < window.innerHeight - 80) {
+        game?.style.setProperty('--visible-height', viewport.height + 'px')
+      } else {
+        game?.style.removeProperty('--visible-height')
+      }
+    }
+    viewport?.addEventListener('resize', fitKeyboard)
+    fitKeyboard()
+    let previousHeight = log.clientHeight
+    const update = () => {
+      button.hidden = log.scrollHeight - log.scrollTop - log.clientHeight < 96
+    }
+    const resize = new ResizeObserver(() => {
+      // Keep the last line in view when a keyboard reduces the reading area.
+      if (log.clientHeight < previousHeight && log.scrollHeight - log.scrollTop <= previousHeight + 2) {
+        log.scrollTop = log.scrollHeight
+      }
+      previousHeight = log.clientHeight
+      update()
+    })
+    resize.observe(log)
+    log.addEventListener('scroll', update)
+    update()
+    return () => {
+      viewport?.removeEventListener('resize', fitKeyboard)
+      game?.style.removeProperty('--visible-height')
+      resize.disconnect()
+      log.removeEventListener('scroll', update)
+    }
+  }, [systemsOpen, chat.id])
 
   useLayoutEffect(() => {
     const log = transcript.current
@@ -259,6 +312,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   }
 
   function activate(next: ChatSession) {
+    setMobilePanel(null)
     setChat(restoreScenes(next))
     if (systemPage === 'alchemy') setSystemsOpen(false)
     setDraft('')
@@ -308,12 +362,14 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
 
   function openSystemPage(page: typeof systemPage, trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null) {
     if (!systemsOpen) {
+      const panelToggle = document.querySelector<HTMLButtonElement>('.mobile-toggle[aria-expanded="true"]')
       conversationPosition.current = {
         scroll: window.scrollY,
         transcriptScroll: transcript.current?.scrollTop ?? 0,
-        trigger,
+        trigger: trigger?.closest('.player-overview, .extra-systems') && panelToggle ? panelToggle : trigger,
       }
     }
+    setMobilePanel(null)
     setSystemPage(page)
     setSystemsOpen(true)
   }
@@ -457,13 +513,27 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     setOverlay(overlay === 'confirm' ? confirm?.back ?? null : overlay === 'detail' ? detailSource : null)
   }
 
+  function mobileToggle(key: NonNullable<typeof mobilePanel>, label: string) {
+    return <button type="button" className="mobile-toggle" aria-controls={'mobile-' + key}
+      aria-expanded={mobilePanel === key} onClick={() => setMobilePanel(mobilePanel === key ? null : key)}>
+      {label}<ChevronDown size={13} aria-hidden="true" />
+    </button>
+  }
+
+  const systemButtons = panels.map(({ key, name }, index) => <button key={key} id={`btn-hanging-${key}`} className="ink-tab" {...panelIntent(key)} aria-current={systemPage === 'ledger' && panel === index ? 'true' : undefined} onClick={() => openSystems(index)}><InkWashTab /><small>0{index + 1}</small><span className="ink-title">{name}</span></button>)
   const overlayNames: Record<Overlay, string> = { memory: '记忆库', archive: '存档与楼层分支', presets: '天机预设', shop: 'MudShooter的小卖部', detail: details[1] ?? '详情', confirm: '请确认' }
 
-  return <div className="game" style={reading.style} data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
+  return <div className="game" data-mobile-panel={mobilePanel} style={reading.style} data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
     <header className="topbar">
-      <div className="brand"><CangxuanBrandSeal /><div><h1>诸天<span> · </span>苍玄界</h1><p><MapPin size={12} aria-hidden="true" />{location.当前界域}／{location.当前大域}／{location.当前区域}／{location.当前场景}</p></div></div>
+      <div className="brand"><CangxuanBrandSeal /><div><h1>诸天<span> · </span>苍玄界</h1><p><MapPin size={12} aria-hidden="true" /><span className="location-path">{location.当前界域}／{location.当前大域}／{location.当前区域}／</span>{location.当前场景}</p></div></div>
+      <button type="button" className="jump-latest" ref={latestButton} hidden aria-label="回到最新" title="回到最新" onClick={() => {
+        setMobilePanel(null)
+        const log = transcript.current
+        if (log) log.scrollTop = log.scrollHeight
+      }}><ArrowDown size={16} /><span>回到最新</span></button>
       <div className="display-controls"><SoundToggle /><FullscreenToggle /></div>
-      <nav className="global-nav" aria-label="全局操作">
+      {mobileToggle('menu', '菜单')}
+      <nav className="global-nav" id="mobile-menu" aria-label="全局操作" onClick={() => setMobilePanel(null)}>
         <button id="btn-open-memory" className="ink-tab" disabled={busy || generating} onClick={() => setOverlay('memory')}><InkWashTab /><BookOpen size={14}/><span className="ink-title">记忆库</span></button>
         <button id="btn-open-archive" className="ink-tab" onClick={() => { setPreview(null); setOverlay('archive') }}><InkWashTab /><Archive size={14} /><span className="ink-title">存档分支</span></button>
         <button id="btn-open-presets" className="ink-tab" onClick={() => setOverlay('presets')}><InkWashTab /><Settings2 size={14} /><span className="ink-title">天机预设</span></button>
@@ -477,21 +547,33 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     <div className="workspace">
       <div className="columns">
         <main className="narrative" hidden={systemsOpen}>
-          <div className="chapter chapter-brocade">
-            <div className="chapter-copy"><span className="eyebrow"><Compass size={14} /> {title} <span className="thin-divider" /> {location.当前大域}</span><h2 className="chapter-title">{location.当前场景}</h2><p>{location.时间}{season} · {location.场景类型}</p></div>
-          </div>
           <nav className="hanging-systems" aria-label="修仙图录与系统">
-            {panels.map(({ key, name }, index) => <button key={key} id={`btn-hanging-${key}`} className="ink-tab" {...panelIntent(key)} aria-current={systemPage === 'ledger' && panel === index ? 'true' : undefined} onClick={() => openSystems(index)}><InkWashTab /><small>0{index + 1}</small><span className="ink-title">{name}</span></button>)}
-            <button id="btn-hanging-codex" {...panelIntent('codex')} className="ink-tab" aria-haspopup="dialog" onClick={() => setCodexOpen(true)}>
-              <InkWashTab /><small>08</small><span className="ink-title">图鉴</span>
-            </button>
-            <button id="btn-open-systems" {...panelIntent('profile')} className="ink-tab" aria-current={systemPage === 'profile' ? 'true' : undefined} onClick={() => openSystemPage('profile')}><InkWashTab /><small>09</small><span className="ink-title">修仙系统</span></button>
-            {variables.cardData && <button id="btn-hanging-alchemy" {...panelIntent('alchemy')} className="ink-tab" disabled={busy}
-              aria-current={systemPage === 'alchemy' ? 'true' : undefined} onClick={() => openSystemPage('alchemy')}>
-              <InkWashTab /><small>10</small><span className="ink-title">炼丹</span>
-            </button>}
+            {systemButtons.slice(0, 2)}
+            {mobileToggle('player', '角色')}
+            {mobileToggle('cast', '在场')}
+            {mobileToggle('more', '更多')}
+            <div className="extra-systems" id="mobile-more" onClick={() => setMobilePanel(null)}>
+              {systemButtons.slice(2)}
+              <button id="btn-hanging-codex" {...panelIntent('codex')} className="ink-tab" aria-haspopup="dialog" onClick={() => setCodexOpen(true)}>
+                <InkWashTab /><small>08</small><span className="ink-title">图鉴</span>
+              </button>
+              <button id="btn-open-systems" {...panelIntent('profile')} className="ink-tab" aria-current={systemPage === 'profile' ? 'true' : undefined} onClick={() => openSystemPage('profile')}><InkWashTab /><small>09</small><span className="ink-title">修仙系统</span></button>
+              {variables.cardData && <button id="btn-hanging-alchemy" {...panelIntent('alchemy')} className="ink-tab" disabled={busy}
+                aria-current={systemPage === 'alchemy' ? 'true' : undefined} onClick={() => openSystemPage('alchemy')}>
+                <InkWashTab /><small>10</small><span className="ink-title">炼丹</span>
+              </button>}
+            </div>
           </nav>
           <div className="scroll-body">
+            <div className="player-overview" id="mobile-player">
+              <div className="chapter chapter-brocade">
+                <div className="chapter-copy">
+                  <span className="eyebrow"><Compass size={14} /> {title} <span className="thin-divider" /> {location.当前大域}</span>
+                  <h2 className="chapter-title">{location.当前场景}</h2>
+                  <p className="mobile-region">{location.当前界域} · {location.当前区域}</p>
+                  <p>{location.时间}{season} · {location.场景类型}</p>
+                </div>
+              </div>
             <aside className="status-bar" aria-label="御灵总览">
         <section className="desk-status-group desk-location">
           <h3>天时与地界</h3>
@@ -531,6 +613,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           <button id="btn-status-inventory" className="resource-link" onClick={() => openSystems(1)}>查看储物栏 <ArrowRight size={14} /></button>
         </section>
       </aside>
+            </div>
             <div className="reader"><SceneBackdrop environment={chat.variables.cardData?.当前环境} pending={writing && !chat.variables.cardData?.当前环境} /><CloudThunderFrame /><FlyingSwordAccent />{!overlay && showFlash && <SwordFlash key={toast} />}
             <div ref={transcript} className="story-scroll" role="region" aria-label="对话记录" tabIndex={0}
               onScroll={e => {
@@ -575,6 +658,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
               <StoryBody text={stream.text} receiving={!!stream.thinking} />
             </article>}
             </div>
+            {mobilePanel && <button type="button" className="mobile-shade" aria-label="收起面板" onClick={() => setMobilePanel(null)} />}
             <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])}
               busy={busy || generating} companions={chat.variables.companions ?? []} onCompanion={markCompanion} />
             <section className="decision" aria-label="行动决策">

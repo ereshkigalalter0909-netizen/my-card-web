@@ -1,0 +1,231 @@
+/* The desktop grid keeps its chapter, player column and full system rail. */
+.player-overview, .extra-systems { display: contents; }
+.brand p .location-path { display: contents; color: inherit; }
+.game .mobile-toggle, .narrative .hanging-systems .mobile-toggle,
+.jump-latest, .mobile-shade, .narrative .chapter-copy .mobile-region { display: none; }
+
+@media (width < 1100px), (height < 650px) {
+  .game[data-view="narrative"] {
+    height: 100vh;
+    height: var(--visible-height, 100dvh);
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+    --mobile-line: 1px solid #c59f6454;
+    --mobile-paper: linear-gradient(120deg, #281b20, #171519 72%, #131a1e);
+  }
+  .game[data-view="narrative"] > .wave-abyss { display: none; }
+  .game[data-view="narrative"] .workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0;
+  }
+  .game[data-view="narrative"] .columns { display: block; height: 100%; }
+  .narrative:not([hidden]) {
+    display: grid;
+    height: 100%;
+    min-height: 0;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    isolation: isolate;
+  }
+  .game[data-view="narrative"] .topbar {
+    position: relative;
+    z-index: 6;
+    flex: none;
+    flex-wrap: nowrap;
+    min-height: 0;
+    gap: 6px;
+    padding: 5px clamp(8px, 2.5vw, 26px);
+  }
+  .game[data-view="narrative"] .brand { flex: 1; min-width: 0; gap: 7px; }
+  .game[data-view="narrative"] .brand > div { min-width: 0; }
+  .game[data-view="narrative"] .brand-emblem { width: 33px; }
+  .game[data-view="narrative"] .brand h1 { font-size: 18px; letter-spacing: .08em; }
+  .game[data-view="narrative"] .brand p {
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    font-size: 11px;
+    margin: 2px 0 0;
+  }
+  .game[data-view="narrative"] .brand p svg { margin-right: 3px; vertical-align: -2px; }
+  .game[data-view="narrative"] .display-controls { gap: 4px; flex: none; }
+  .game[data-view="narrative"] .global-nav, .narrative .extra-systems,
+  .narrative .player-overview, .narrative .scene-cast {
+    display: none;
+    position: absolute;
+    z-index: 4;
+    inset: 0 0 auto;
+    margin: 0 auto;
+    width: min(100%, 540px);
+    max-height: 100%;
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--mobile-paper);
+    border-bottom: var(--mobile-line);
+    box-shadow: 0 10px 26px #06050a80;
+  }
+  .game[data-view="narrative"] .global-nav, .narrative .extra-systems {
+    top: 100%;
+    max-height: calc(100dvh - 102px);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: 6px;
+    gap: 4px;
+  }
+  .game[data-view="narrative"][data-mobile-panel="menu"] .global-nav,
+  [data-mobile-panel="more"] .narrative .extra-systems { display: grid; }
+  .game[data-view="narrative"] .global-nav button { width: 100%; min-height: 44px; }
+  .game .narrative .hanging-systems {
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    padding: 0;
+    background: var(--mobile-paper);
+    border-bottom: var(--mobile-line);
+    overflow: visible;
+  }
+  .game[data-view="narrative"] .topbar .mobile-toggle,
+  .game .narrative .hanging-systems button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    height: 44px;
+    padding: 0;
+    color: #f1d8a8;
+    font: 600 clamp(14px, 3.8vw, 17px)/1.2 var(--serif);
+    white-space: nowrap;
+  }
+  .narrative .hanging-systems .ink-title, .narrative #btn-open-systems .ink-title { font: inherit; }
+  .narrative .hanging-systems small, .narrative .hanging-systems > button > svg { display: none; }
+  .game .narrative .hanging-systems > button {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    translate: none;
+  }
+  .game .narrative .hanging-systems > button + button { border-left: var(--mobile-line); }
+  .game .narrative .hanging-systems .mobile-toggle svg { display: block; color: #bd9966; }
+  .game[data-view="narrative"] .topbar .mobile-toggle {
+    width: auto;
+    padding: 0 6px;
+    height: 40px;
+    border: var(--mobile-line);
+    background: #c79e5d0d;
+  }
+  .game[data-view="narrative"] .mobile-toggle[aria-expanded="true"] {
+    background: #c99d5326;
+    box-shadow: inset 0 -2px #d4aa65;
+  }
+  .mobile-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+  .narrative .scroll-body { position: relative; min-height: 0; }
+  .narrative .reader > :is(.cloud-corners, .sword-accent) { display: none; }
+  .narrative .reader {
+    height: 100%;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    padding: 0;
+    min-height: 0;
+    isolation: isolate;
+    overflow: clip;
+  }
+  .narrative .story-scroll {
+    grid-area: 1 / 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 16px clamp(14px, 4vw, 52px) 22px;
+    outline-offset: -4px;
+  }
+  .narrative .reader .decision {
+    grid-area: 2 / 1;
+    max-height: max(110px, calc(var(--visible-height, 100dvh) - 180px));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    margin: 0;
+    width: 100%;
+    padding: 0 clamp(8px, 3vw, 30px) max(5px, env(safe-area-inset-bottom));
+    background: var(--mobile-paper);
+    border-top: var(--mobile-line);
+  }
+  .narrative .decision-title h3, .narrative .decision-title:has(> span) { display: none; }
+  .narrative .decision-title { justify-content: center; margin: 0 0 5px; }
+  .narrative .setup-api {
+    color: #f5d9a0;
+    border: var(--mobile-line);
+    background: #b6904f12;
+    min-height: 34px;
+  }
+  .narrative .model-options { max-height: 20dvh; overflow-y: auto; margin: 0 auto 6px; }
+  .narrative .composer { margin-top: 0; }
+  .narrative .command-line input { min-width: 0; font-size: 16px; }
+  .narrative .composer-tools { gap: 4px; padding-top: 4px; }
+  .narrative .composer-tools button { min-height: 32px; padding: 2px 5px; }
+  .game[data-view="narrative"] .jump-latest:not([hidden]) {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 40px;
+    min-width: 40px;
+    background: #c79e5d0d;
+    border: 1px solid #c79d63a1;
+    color: #f5d9a0;
+    font: 600 13px var(--serif);
+    padding: 0 10px;
+    border-radius: 24px;
+  }
+  .mobile-shade {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    background: #0705098c;
+    border: 0;
+    touch-action: none;
+  }
+  [data-mobile-panel="player"] .player-overview,
+  [data-mobile-panel="cast"] .scene-cast { display: block; }
+  .narrative .chapter { min-height: 0; }
+  .narrative .chapter-copy { padding: 12px 16px; }
+  .narrative .chapter-copy .mobile-region { display: block; }
+  .narrative .status-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
+  .narrative .status-bar :is(.identity, .live-variables) { grid-column: 1 / -1; }
+  .narrative .cast-sheet { width: min(100%, 320px, max(210px, 42dvh)); margin: 12px auto; }
+}
+@media (width < 560px) {
+  .game[data-view="narrative"] .brand p .location-path { display: none; }
+  .game[data-view="narrative"] .global-nav { grid-template-columns: 1fr 1fr; }
+  .narrative .composer-tools { justify-content: space-between; }
+  .narrative .composer-tools span { display: none; }
+}
+@media (width < 365px) {
+  .game[data-view="narrative"] .brand-emblem, .narrative .composer-tools svg { display: none; }
+  .narrative .composer-tools button { font-size: 12px; }
+}
+@media (width < 420px) {
+  .jump-latest span { display: none; }
+}
+@media (height < 500px) {
+  .game[data-view="narrative"] .topbar { padding-block: 1px; }
+  .game[data-view="narrative"] .brand p { display: none; }
+  .narrative .composer-tools span { display: none; }
+}
+@media (height < 500px) and (width >= 620px) {
+  .narrative .composer { display: flex; gap: 8px; flex-wrap: wrap; }
+  .narrative .batch-pending { width: 100%; }
+  .narrative .command-line { flex: 1; min-width: 0; }
+  .narrative .composer-tools { padding-top: 0; }
+}
+@media (height < 310px) {
+  .game[data-view="narrative"]:has(#input-free-command:focus) :is(.topbar, .hanging-systems) { display: none; }
+}
