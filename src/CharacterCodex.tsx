@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, LockKeyhole, Search, X } from 'lucide-react'
 import type { ChatSession } from './sillytavern/chat'
-import { canonical, chapters, encounters, profiles, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
+import { canonical, chapters, encounters, matchesProfile, rosterForRealm, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
 import { linkedPortraits, portraitOptions } from './linkedPortraits'
 import { PortraitImage, PortraitSwitch } from './PortraitImage'
 import { useLinkedPortrait } from './usePortrait'
@@ -75,8 +75,14 @@ function Story({episode, finish}: {episode:Episode; finish:()=>void}) {
 const views = {凡界:'mortal',灵界:'sect',仙界:'immortal',魔界:'demon'}
 const categories: Category[] = ['男性','女性',...sections]
 const spiritCategories: Category[] = [...categories,'人物待考']
-const regions = [...new Set(profiles.filter(p=>p.realm==='灵界').map(p=>p.region))]
+const demonLabels:Partial<Record<Category|MedicineType,string>> = {
+  灵兽:'魔兽', 灵药鉴赏:'魔药鉴赏', 法器鉴赏:'魔器鉴赏', 药草:'药材', 丹药:'丹药与药饮',
+}
+function caption(realm:Realm|undefined,kind:Category|MedicineType) {
+  return realm==='魔界' ? demonLabels[kind]??kind : kind
+}
 const isPeople = (k?:Category) => k==='男性'||k==='女性'||k==='人物待考'
+const personCategory = (p:Profile) => p.sex==='异' ? '灵兽' : p.sex==='未详' ? '人物待考' : p.sex+'性'
 function ItemPortrait({kind,name,known}:{kind:Section;name:string;known:boolean}) {
   if(!known) return <span className="folio-art unknown" data-kind={kind}>
     <span><LockKeyhole size={12}/>未解锁</span>
@@ -93,7 +99,7 @@ function Specimen({item}: {item:Discovery}) {
   return <div className="folio-detail specimen">
     <ItemPortrait kind={item.kind} name={item.name} known/>
     <article>
-      <small>{item.realm}　／　{item.kind}</small>
+      <small>{item.realm}　／　{caption(item.realm,item.kind)}</small>
       <h3>{item.name}</h3>
       <p className="folio-relation">{item.grade}</p>
       <h4>初次收录</h4>
@@ -117,17 +123,16 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   const book = useMemo(() => {
     const current=ensureCodex(chat)
     const seen=encounters(current)
-    const roster=profiles
     const items=current.discoveries
     function entries(r:Realm,k:Category):Leaf[] {
-      const people=roster.filter(p=>p.realm===r && (p.sex==='异' ? k==='灵兽' : p.sex==='未详' ? k==='人物待考' : k===p.sex+'性'))
+      const people=rosterForRealm(r).filter(p=>personCategory(p)===k)
         .map(person=>({name:person.name,person,met:seen.get(person.name)}))
       const goods=isPeople(k) ? [] : collectionList(items,r,k)
       return [...people,...goods].sort((a:Leaf,b:Leaf)=>Number(!!(b.met||b.item))-Number(!!(a.met||a.item)))
     }
     const beasts=items.filter(e=>isOpenRealm(e.realm) && e.kind==='灵兽').map(e=>e.name)
     const art=[...seen.keys(),...beasts].flatMap(name=>portraitOptions(canonical(name)))
-    return {entries,art,count:(r:Realm)=>roster.filter(p=>p.realm===r && seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
+    return {entries,art,count:(r:Realm)=>rosterForRealm(r).filter(p=>seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
   },[chat])
   useEffect(() => preloadPortraits(book.art), [book])
   const entries=realm && category ? book.entries(realm,category) : []
@@ -135,8 +140,11 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     type, rows:entries.filter(entry=>medicineType(entry)===type),
   })) : undefined
   const rows=groups?.find(group=>group.type===medicine)?.rows ?? (region ? entries.filter(p=>p.person?.region===region) : entries)
-  const list=rows.filter(p=>(!metOnly||p.met||p.item) && (p.name.includes(search.trim())||p.name===canonical(search)))
+  const query=search.trim()
+  const list=rows.filter(p=>(!metOnly||p.met||p.item) && (p.person ? matchesProfile(p.name,query) : p.name.includes(query)))
   const people=isPeople(category)
+  const regions=people && (realm==='灵界'||realm==='魔界')
+    ? [...new Set(rosterForRealm(realm).filter(p=>personCategory(p)===category).map(p=>p.region))] : []
 
   useLayoutEffect(() => {
     const dialog = modal.current!
@@ -159,7 +167,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     onCancel={event => { event.preventDefault(); back() }}>
     <header>
       <span className="folio-seal">{realm?.[0]??'诸'}</span>
-      <h2 id="folio-title">{category??realm??'诸天图鉴'}</h2>
+      <h2 id="folio-title">{category ? caption(realm,category) : realm??'诸天图鉴'}</h2>
       <small>{category ? realm : realm ? '诸天图鉴' : '四界总览'}</small>
       {realm && <button onClick={back}><ArrowLeft size={16} />{episode ? '小传' : leaf ? '名录' : category ? '分类' : '四界'}</button>}
       <button aria-label="关闭图鉴" onClick={onClose}><X size={19} /></button>
@@ -176,20 +184,20 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
         const all=book.entries(realm,kind)
         const count=all.filter(e=>e.met||e.item).length
         return <button key={kind} className={kind==='人物待考'?'folio-pending':undefined} onClick={()=>chooseCategory(kind)}>
-          {kind==='人物待考'?<span>人物待考</span>:<strong>{kind}</strong>}
+          {kind==='人物待考'?<span>人物待考</span>:<strong>{caption(realm,kind)}</strong>}
           <span>已收录　{count} / {all.length}</span>
         </button>
       })}
     </div>}
     {category && <div hidden={!!leaf} className="folio-index">
       <div className="folio-tools">
-        {groups ? <div className="folio-medicines" role="group" aria-label="灵药分类">
+        {groups ? <div className="folio-medicines" role="group" aria-label={realm==='魔界'?'魔药分类':'灵药分类'}>
           {groups.map(({type,rows})=><button key={type} aria-pressed={medicine===type}
             onClick={()=>{if(type!==medicine){setMedicine(type);setSearch('')}}}>
-            {type}<small>{rows.filter(e=>e.item).length} / {rows.length}</small>
+            {caption(realm,type)}<small>{rows.filter(e=>e.item).length} / {rows.length}</small>
           </button>)}
         </div> : <span>已收录　{rows.filter(e=>e.met||e.item).length} / {rows.length}</span>}
-        {realm==='灵界' && people && <select aria-label="所在地域" value={region} onChange={e=>setRegion(e.target.value)}>
+        {regions.length>0 && <select aria-label="所在地域" value={region} onChange={e=>setRegion(e.target.value)}>
           <option value="">全部地域</option>
           {regions.map(place=><option key={place} value={place}>{place}</option>)}
         </select>}

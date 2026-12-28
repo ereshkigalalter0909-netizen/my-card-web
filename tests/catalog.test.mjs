@@ -1,8 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {canonical,chapters,encounters,ensureCodex,mortalRoster,profiles,rewindCodex,spiritRoster,trackCodex,validCodex} from '../src/codex.ts'
+import {canonical,chapters,demonRoster,encounters,ensureCodex,matchesProfile,mortalRoster,profiles,rewindCodex,rosterForRealm,spiritRoster,trackCodex,validCodex} from '../src/codex.ts'
 import {collectionList,introduction,medicineType,validDiscoveries} from '../src/catalog.ts'
 import {spiritPeople} from '../src/atlas-people.ts'
+import {demonPeople,demonTitles} from '../src/atlas-demon.ts'
 
 function scene(state={},cardData={}) {
   return {state:{
@@ -233,11 +234,89 @@ test('灵界灵兽与化身分别收录，未开放界域不解锁',()=>{
   const chat=ensureCodex(save(spiritScene(cast)))
   assert.deepEqual([...encounters(chat).keys()],['魔渊分身血涡'])
   assert.deepEqual(chat.discoveries.map(e=>e.name).sort(),['狴犴','沧青神牛'].sort())
-  for(const 当前界域 of ['仙界','魔界']) {
-    const closed=ensureCodex(save(scene({...cast,世界定位:{当前界域,当前场景:'山顶'},用户面板:{本命法宝:'井中月'}})))
-    assert.deepEqual(closed.codex,[])
-    assert.deepEqual(closed.discoveries,[])
+  const closed=ensureCodex(save(scene({...cast,世界定位:{当前界域:'仙界',当前场景:'山顶'},用户面板:{本命法宝:'井中月'}})))
+  assert.deepEqual(closed.codex,[])
+  assert.deepEqual(closed.discoveries,[])
+})
+
+const demonScene=(state={},data={})=>scene({世界定位:{当前界域:'魔界',当前场景:'夜碛城'},...state},data)
+
+test('魔界人物覆盖两座圣城，封印于南皋的惛飏两卷共用，称号和异写可查',()=>{
+  assert.equal(rosterForRealm('魔界'),demonRoster)
+  const names=new Set(demonRoster.map(p=>p.name))
+  assert.equal(names.size,14)
+  assert.deepEqual(['男','女'].map(sex=>demonRoster.filter(p=>p.sex===sex).length),[5,9])
+  assert.deepEqual(demonRoster.filter(p=>spiritRoster.includes(p)).map(p=>p.name),['惛飏圣祖'])
+  for(const p of demonRoster) {
+    assert.equal(canonical(p.name),p.name)
+    assert.ok(p.region && p.place && p.bio.length>=40,p.name)
   }
+  for(const site of Object.values(demonPeople)) for(const name of site.人物志) assert.ok(names.has(canonical(name)),name)
+  for(const [alias,name] of Object.entries({...demonTitles,派蒙:'拜蒙',厉怒魔将:'阿莱克托','绯晏圣祖（萨洛美）':'绯晏圣祖'})) {
+    assert.equal(canonical(alias),name)
+    assert.ok(matchesProfile(name,alias))
+  }
+  assert.ok(matchesProfile('斯瑞格斯','陨星'))
+  const chat=ensureCodex(save(demonScene({在场人物:[...names].map(姓名=>({姓名}))})))
+  assert.deepEqual(new Set(encounters(chat).keys()),names)
+  assert.deepEqual(chat.discoveries,[])
+})
+
+test('旧档在灵界入侵期间实际遇见古魔才开卷，回退保留收录，换档不继承',()=>{
+  const first=spiritScene({在场人物:[{姓名:'烬夜圣祖·巴尔'},{姓名:'新惛飏'}],角色面板:[{姓名:'巴尔',好感度:95}]})
+  const later=demonScene({角色面板:[{姓名:'烬夜圣祖',好感度:72},{姓名:'绯晏圣祖',好感度:100}]},
+    {在场人物:{巴尔:{},幻梦圣祖:{},派蒙:{}},剧情总结:'陨星圣祖挥动蚀星魔眼巨剑，绯晏圣祖施展七重绯舞。'})
+  const old={...save(first,later,scene()),codexRevision:11,codex:[{name:'斯瑞格斯',first:'旧缓存'}],discoveries:[]}
+  const current=ensureCodex(old)
+  const found=encounters(current)
+  assert.deepEqual([...found.keys()],['烬夜圣祖','惛飏圣祖','拜蒙'])
+  assert.equal(found.get('烬夜圣祖').first,'潮汐皇城')
+  assert.equal(found.get('烬夜圣祖').peak,95)
+  assert.equal(found.get('烬夜圣祖').record.好感度,72)
+  assert.equal(found.get('拜蒙').first,'夜碛城')
+  assert.deepEqual(current.discoveries,[])
+  assert.equal(encounters(rewindCodex(current,save(scene()))).get('烬夜圣祖').peak,undefined)
+  assert.equal(encounters(save(demonScene())).size,0)
+})
+
+test('魔界四类藏品默认锁定，魔兽可相遇，魔药、魔器和功法以实得为准',()=>{
+  const 持有物品={},在场人物=[]
+  for(const [kind,total] of Object.entries({灵兽:5,灵药鉴赏:4,法器鉴赏:8,功法鉴赏:20})) {
+    const list=collectionList([],'魔界',kind)
+    assert.equal(list.length,total)
+    for(const {name,item} of list) {
+      assert.equal(item,undefined)
+      if(kind==='灵兽') 在场人物.push({姓名:name})
+      else 持有物品[name]={数量:1}
+    }
+  }
+  const chat=ensureCodex(save(demonScene({在场人物,灵兽面板:[{名称:'背生骨刺的百足魔蜈'}]},{用户面板:{持有物品}})))
+  assert.ok(validDiscoveries(chat.discoveries))
+  assert.equal(chat.discoveries.length,37)
+  for(const entry of chat.discoveries) {
+    assert.equal(entry.realm,'魔界')
+    assert.ok(introduction(entry).length>=40,entry.name)
+  }
+  assert.equal(medicineType({name:'沙海魔虫内丹'}),'药草')
+  assert.equal(medicineType({name:'墨兰清心茗'}),'丹药')
+})
+
+test('魔界藏品跨界携带或旧档补录不重复，新增魔器和魔功可按类型归档',()=>{
+  const got=spiritScene({在场人物:[{姓名:'双翼太古独角驼兽'}],用户面板:{神通:['血月刈魂 · 无视护体']}},
+    {用户面板:{持有物品:{血棘圣矛:{类型:'魔器'},异毒魔莲:{数量:0}}}})
+  const later=demonScene({用户面板:{本命法宝:'血棘圣矛',神通:['血月刈魂']}},
+    {用户面板:{持有物品:{新铠:{类型:'魔甲'},新法:{类型:'魔功'},新药:{类型:'魔丹'}}}})
+  const old={name:'蚀星魔眼巨剑',realm:'灵界',kind:'法器鉴赏',first:'边关',source:'储物栏',grade:'',detail:''}
+  const chat=ensureCodex({...save(got,later),codexRevision:11,codex:[],discoveries:[old]})
+  const items=chat.discoveries
+  assert.ok(items.every(e=>e.realm==='魔界'))
+  assert.equal(items.length,7)
+  for(const name of ['太古独角驼兽','血月刈魂','血棘圣矛']) assert.equal(items.find(e=>e.name===name).first,'潮汐皇城')
+  assert.equal(items.find(e=>e.name===old.name).first,'边关')
+  assert.equal(items.find(e=>e.name==='新铠').kind,'法器鉴赏')
+  assert.equal(items.find(e=>e.name==='新法').kind,'功法鉴赏')
+  assert.equal(items.find(e=>e.name==='新药').medicine,'丹药')
+  assert.deepEqual(trackCodex(chat).discoveries,items)
 })
 
 test('灵界图鉴只解锁实际持有的藏品，丹方保留年份，同一种药材只记一页',()=>{

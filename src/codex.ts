@@ -1,8 +1,9 @@
 import roster from './card/mortal-codex.json' with {type:'json'}
 import additional from './card/realm-codex.json' with {type:'json'}
+import { demonTitles } from './atlas-demon.ts'
 import spirit from './card/spirit-codex.json' with {type:'json'}
 import { aliases as characterAliases } from './sillytavern/character-aliases.ts'
-import { catalogName, isOpenRealm, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
+import { catalogName, collectionRealm, isOpenRealm, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
 import type { ChatSession, Variables } from './sillytavern/chat'
 import type { ZhutianGameState } from './gameState'
 
@@ -14,6 +15,10 @@ export const profiles:Profile[] = [
 ]
 export const mortalRoster = profiles.filter(p=>p.realm==='凡界')
 export const spiritRoster = profiles.filter(p=>p.realm==='灵界')
+// 惛飏来自魔界，封印地在灵界。两卷共用同一份小传与初遇记录。
+export const demonRoster = profiles.filter(p=>p.realm==='魔界' || p.name==='惛飏圣祖')
+const rosters = {凡界:mortalRoster,灵界:spiritRoster,魔界:demonRoster,仙界:profiles.filter(p=>p.realm==='仙界')}
+export const rosterForRealm = (realm:Realm)=>rosters[realm]
 export const levels = [60,80,100] as const
 type Level = typeof levels[number]
 type Person = ZhutianGameState['角色面板'][number]
@@ -33,13 +38,24 @@ const aliases = new Map(Object.entries({
   莱丽塔妮:'莱丽塔妮·阿跌',婉珠:'叶勒婉珠',天蝉变:'天婵变',天蚕变:'天婵变',灵儿:'勿忘',
   昙鸾:'昙鸾菩萨',莲隐:'莲隐师太',
   千问大小姐:'千问',小白龙:'ChatGPT',GPT:'ChatGPT',
-  陨星圣祖:'斯瑞格斯',玄阳真人:'李伯阳',玄阳真人李伯阳:'李伯阳',
+  玄阳真人:'李伯阳',玄阳真人李伯阳:'李伯阳',
+  ...demonTitles,
+  陨星:'斯瑞格斯',绯晏:'绯晏圣祖',烬夜:'烬夜圣祖',派蒙:'拜蒙',
+  幽骸大总管:'墨菲斯托',血棘卫统领:'阿斯莫迪',
+  厉怒魔将:'阿莱克托',妒怨魔将:'墨盖拉',血偿魔将:'提西福涅',
+  陨星圣祖斯瑞格斯:'斯瑞格斯',烬夜圣祖巴尔:'烬夜圣祖',绯晏圣祖萨洛美:'绯晏圣祖',
   惛飏:'惛飏圣祖',幻梦圣祖:'惛飏圣祖',幻梦:'惛飏圣祖',新惛飏:'惛飏圣祖',新惛飏圣祖:'惛飏圣祖',
   '赵琰【温婉生魂】':'赵琰','赵琰【麻木村魂】':'赵琰','赵琰【滔天鬼煞】':'赵琰',
 }))
 export function canonical(name:string) {
   const key=name.trim().replace(/^(?:本命)?仙僵[·・：:]?\s*/u,'')
+    .replace(/^(陨星圣祖|烬夜圣祖|绯晏圣祖)[\s·・：:（(]+(斯瑞格斯|巴尔|萨洛美)[)）]?$/u,'$1$2')
   return /^chatgpt$/i.test(key) ? 'ChatGPT' : aliases.get(key) ?? key
+}
+export function matchesProfile(name:string,query:string) {
+  if(name.includes(query) || name===canonical(query)) return true
+  for(const [alias,target] of aliases) if(target===name && alias.includes(query)) return true
+  return false
 }
 // These two names still occur in the mortal atlas. Their biographies belong to the spirit realm.
 export const mortalNames = [...mortalRoster.map(p=>p.name), '姚江雪','勿忘']
@@ -69,7 +85,8 @@ export function validCodex(value:unknown, floors:number) {
 
 // Pre-opening caches are unreliable. Later saves also retain encounters from rewound floors.
 const spiritOpeningRevision=9
-const revision=11
+const demonOpeningRevision=12
+const revision=demonOpeningRevision
 // Older saves may record these characters only in the beast panel, regardless of their codex category.
 const beastPanelCharacters = new Set([
   '幽蘅','殷姤','降尘','涵妭','逅卿','万蛊之祖',
@@ -87,8 +104,10 @@ function observe(found:Map<string,CodexEntry>, variables:Variables, floor:number
     if(beastPanelCharacters.has(name)) present.add(name)
   }
   for(const name of present) {
-    const local=available.get(name)===(realm||'凡界')
-    if((local || (realm==='灵界' && travelers.has(name))) && !found.has(name)) found.set(name,{name,first})
+    const home=available.get(name)
+    const visiting=(realm==='灵界' && (travelers.has(name) || home==='魔界'))
+      || (realm==='魔界' && name==='惛飏圣祖')
+    if((home===(realm||'凡界') || visiting) && !found.has(name)) found.set(name,{name,first})
   }
   for(const p of state.角色面板) {
     const name=canonical(p.姓名)
@@ -112,6 +131,7 @@ export function trackCodex(chat:ChatSession):IndexedChat {
   for(const e of chat.codex??[]) {
     const name=backfill ? canonical(e.name) : e.name
     if((chat.codexRevision??0)<spiritOpeningRevision && available.get(name)==='灵界') continue
+    if((chat.codexRevision??0)<demonOpeningRevision && available.get(name)==='魔界') continue
     // A rewound save may retain encounters under both names without the original floors.
     if(backfill && name==='饕雪') {
       const entry:CodexEntry=found.get(name) ?? {name,first:e.first}
@@ -121,12 +141,14 @@ export function trackCodex(chat:ChatSession):IndexedChat {
     } else if(!found.has(e.name)) found.set(e.name,e)
   }
   for(const e of chat.discoveries??[]) {
+    if((chat.codexRevision??0)<demonOpeningRevision && e.realm==='魔界') continue
     if(backfill && e.kind==='灵兽' && known.has(canonical(e.name))) continue
     const key=itemKey(e)
     if(!backfill) items.set(key,e)
     else {
       const earlier=items.get(key)
-      items.set(key,{...e,medicine:earlier?.medicine??e.medicine,name:catalogName(e.kind,e.name),first:earlier?.first??e.first,
+      const name=catalogName(e.kind,e.name)
+      items.set(key,{...e,medicine:earlier?.medicine??e.medicine,name,realm:collectionRealm(e.kind,name,e.realm),first:earlier?.first??e.first,
         source:earlier?.source??e.source,grade:e.grade||earlier?.grade||'',detail:e.detail||earlier?.detail||''})
     }
   }
