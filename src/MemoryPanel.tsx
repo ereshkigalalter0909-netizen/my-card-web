@@ -3,7 +3,7 @@ import { Pin, Plus, Trash2 } from 'lucide-react'
 import { newChatId, type ChatSession } from './sillytavern/chat'
 import { characterMemories } from './sillytavern/character-memory'
 import { aliases } from './sillytavern/character-aliases'
-import { characterName } from './sillytavern/character-panels'
+import { characterName, uniqueCharacterNames } from './sillytavern/character-panels'
 import { CharacterPanel } from './CharacterPanel'
 import { categories, interval, roundCount, memories, recall, reviseMemory, type Memory } from './sillytavern/memory'
 import './memory.css'
@@ -127,7 +127,8 @@ function CharacterMemoryPanel({chat,busy,onToggle,onCompanion}: Pick<Props,'chat
     p.panel?.changes.some(row=>row.value.toLowerCase().includes(key)) ||
     p.entries.some(row=>('第' + row.floor + '层' + row.kind + row.text).toLowerCase().includes(key)))
   const active = visible.find(p=>p.name === selected) ?? visible[0]
-  const roster = chat.variables.companions ?? []
+  const roster = uniqueCharacterNames(chat.variables.companions)
+  const pins = uniqueCharacterNames(chat.pinnedCharacters)
   const nearby = new Set(chat.variables.state.在场人物.map(p => characterName(p.姓名)))
   return <>
     <p className="memory-tip">根据本存档的楼层快照和正文整理。开启调用后，在场或随行且已加载设定的角色会带上相关旧忆。</p>
@@ -139,9 +140,9 @@ function CharacterMemoryPanel({chat,busy,onToggle,onCompanion}: Pick<Props,'chat
         onClick={() => onCompanion(name)}>设为随行 · {name}</button>)}
       <small>可从附近角色中选择随行者。跨界后每轮仍读取设定，离队时请手动取消。</small>
     </div>
-    {!!chat.pinnedCharacters?.length && <div className="hongchen-pins">
+    {!!pins.length && <div className="hongchen-pins">
       <strong>每轮读取</strong>
-      {chat.pinnedCharacters.map(name=><button type="button" key={name} disabled={busy}
+      {pins.map(name=><button type="button" key={name} disabled={busy}
         onClick={()=>onToggle(name)}>取消标记 · {name}</button>)}
     </div>}
     <input aria-label="搜索角色记忆" type="search" value={query} onChange={e=>setQuery(e.target.value)}

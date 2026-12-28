@@ -1,8 +1,8 @@
 import type { ChatSession } from './chat'
-import { characterName, characterPanels } from './character-panels'
+import { characterName, characterPanels, uniqueCharacterNames } from './character-panels'
 
 export function activeCompanions(chat: ChatSession) {
-  const roster = chat.variables.companions ?? []
+  const roster = uniqueCharacterNames(chat.variables.companions)
   if (!roster.length) return []
   const panels = characterPanels(chat, undefined, new Set(roster))
   return roster.filter(name => !panels.get(name)?.dead)
@@ -10,7 +10,7 @@ export function activeCompanions(chat: ChatSession) {
 
 export function toggleCompanion(chat: ChatSession, label: string): ChatSession {
   const name = characterName(label)
-  const roster = chat.variables.companions ?? []
+  const roster = uniqueCharacterNames(chat.variables.companions)
   const leaving = roster.includes(name)
   if (!name || (!leaving && (!chat.variables.state.在场人物.some(p => characterName(p.姓名) === name) ||
       characterPanels(chat, undefined, new Set([name])).get(name)?.dead))) return chat

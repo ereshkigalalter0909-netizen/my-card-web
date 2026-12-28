@@ -8,7 +8,7 @@ const load = path => server.ssrLoadModule('/src/' + path + '.ts')
 const { cardBookId } = await load('card/state')
 const { createCardChat, branchChat, truncateChatAt, appendAssistantReply } = await load('sillytavern/chat')
 const { prepareChatPrompt } = await load('sillytavern/library')
-const { toggleCompanion } = await load('sillytavern/companions')
+const { activeCompanions, toggleCompanion } = await load('sillytavern/companions')
 
 const entries = [
   {uid:62,comment:'动态内容控制权',constant:true,content:'x'},
@@ -18,6 +18,7 @@ const entries = [
   {uid:131,comment:'南疆-万蛊噬龙窟-月姬',disable:true,content:'moon-profile'},
   {uid:132,comment:'北原',disable:true,content:'forbidden-place'},
   {uid:133,comment:'换日教',disable:true,content:'forbidden-sect'},
+  {uid:134,comment:'灵界-饕餮一脉-四部众与血膳司',disable:true,content:'馋影与饕雪的群像设定'},
 ]
 const library = {books:[{id:cardBookId,entries}],activeLorebookIds:[cardBookId],presets:[{id:'test',settings:{}}],activePresetId:'test',worldBook:true}
 const fresh = () => createCardChat(0,'困难','流云')
@@ -35,6 +36,20 @@ async function prompt(chat) {
   assert.deepEqual(result.scriptErrors,[])
   return result.messages.map(m => m.content).join('\n')
 }
+
+test('饕雪的旧随行与标记按别名合并，群像设定只加载一次，未命中时不追加提示', async () => {
+  const before = ascend(fresh())
+  assert.doesNotMatch(await prompt(before),/馋影即饕雪|馋影与饕雪的群像设定/)
+  const chat = turn(before,{在场人物:{馋影:{},姜雪柔:{}}})
+  chat.variables.companions = ['馋影','饕雪']
+  chat.pinnedCharacters = ['馋影','饕雪']
+  assert.deepEqual(activeCompanions(chat),['饕雪'])
+  const text = await prompt(chat)
+  for (const key of ['馋影即饕雪','馋影与饕雪的群像设定','【随行角色】饕雪。']) {
+    assert.equal(text.split(key).length-1,1,key)
+  }
+  assert.deepEqual(toggleCompanion(chat,'姜雪柔').variables.companions,[])
+})
 
 test('随行由玩家设置，按存档和楼层隔离，前后分支可独立取消', () => {
   const before = fresh()

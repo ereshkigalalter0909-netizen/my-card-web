@@ -16,6 +16,10 @@ export function characterName(value: string, names: Names = aliases) {
   return profiles.has(key) ? key : canonical(key)
 }
 
+export function uniqueCharacterNames(names: string[] = []) {
+  return [...new Set(names.map(name => characterName(name)))]
+}
+
 function clean(...values:unknown[]) {
   for (const value of values) {
     if (typeof value !== 'string' && typeof value !== 'number') continue

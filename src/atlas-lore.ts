@@ -98,7 +98,9 @@ export function listedRoster(landmarks:Map<string,Place>, people:Record<string,S
       for (const name of group[source] ?? []) links.push([site,name,source])
     }
   }
-  return {landmarks,links,visible:mainAtlasNames,known:Object.keys(sharedAliases).filter(n=>n.startsWith('新'))}
+  const listed=new Set(links.map(([,name])=>name))
+  const aliases=new Map(Object.entries(sharedAliases).filter(([key,name])=>!key.startsWith('新') && listed.has(name)))
+  return {landmarks,links,aliases,visible:mainAtlasNames,known:Object.keys(sharedAliases).filter(n=>n.startsWith('新'))}
 }
 
 export function atlasIndex(roster:Roster, state:ZhutianGameState, flags:Record<string,unknown>): AtlasIndex {

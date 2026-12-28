@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Camera, ChevronRight, Footprints, MapPin, RotateCcw, UserRound } from 'lucide-react'
 import { characterName } from './sillytavern/character-panels'
 import type { ZhutianGameState } from './gameState'
@@ -62,16 +62,26 @@ function CastFace({ name, storageKey, selectedImage, published, first }: {
 }
 
 export function SceneCast(props: Props) {
-  const { people, opening } = props
+  const { opening } = props
+  const people = useMemo(() => {
+    // Keep original rows for inspection. Prefer the canonical name when both appear.
+    const roster = new Map<string, Props['people'][number]>()
+    for (const person of props.people) {
+      const key = scenePortraitName(person.姓名)
+      if (!roster.has(key) || person.姓名 === key) roster.set(key, person)
+    }
+    return [...roster.values()]
+  }, [props.people])
   const portraits = usePublishedPortraits()
   useEffect(() => preloadPortraits(people.flatMap(({ 姓名 }) =>
     portraits.has(姓名.trim()) || readPortrait(portraitKey(opening, 姓名)) ? [] : portraitOptions(scenePortraitName(姓名))
   )), [people, opening, portraits])
   const [name, select] = useState('')
-  const index = Math.max(0, props.people.findIndex(person => person.姓名 === name))
-  const person = props.people[index]
+  const index = Math.max(0, people.findIndex(person => person.姓名 === name))
+  const person = people[index]
   return <aside id="mobile-cast" className="scene-cast" aria-label="在场人物">
-    {person ? <CastSheet key={person.姓名} {...props} portraits={portraits} index={index} select={select} /> :
+    {person ? <CastSheet key={person.姓名} {...props} people={people} portraits={portraits} index={index} select={select}
+      onInspect={i => props.onInspect(props.people.indexOf(people[i]))} /> :
       <div className="cast-sheet">
         <div className="cast-roster"><CastHeading count={0} /></div>
         <div className="cast-profile">

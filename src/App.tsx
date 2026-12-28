@@ -24,7 +24,7 @@ import { bondedTreasureRow } from './catalog'
 import { PanelSort } from './PanelSort'
 import { HongchenLedger } from './HongchenLedger'
 import { toggleCompanion } from './sillytavern/companions'
-import { characterName } from './sillytavern/character-panels'
+import { characterName, uniqueCharacterNames } from './sillytavern/character-panels'
 import { sortedRows, type Sort } from './ledgerSort'
 import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
@@ -442,9 +442,10 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     })
   }
 
-  function toggleCharacter(name: string) {
-    if (busy || !name.trim()) return
-    const pins = chat.pinnedCharacters ?? []
+  function toggleCharacter(label: string) {
+    const name = characterName(label)
+    if (busy || !name) return
+    const pins = uniqueCharacterNames(chat.pinnedCharacters)
     const pinnedCharacters = pins.includes(name) ? pins.filter(pin => pin !== name) : [...pins, name]
     const next = {...chat, pinnedCharacters, updatedAt: Date.now()}
     return store(async () => {
@@ -660,7 +661,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             </div>
             {mobilePanel && <button type="button" className="mobile-shade" aria-label="收起面板" onClick={() => setMobilePanel(null)} />}
             <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])}
-              busy={busy || generating} companions={chat.variables.companions ?? []} onCompanion={markCompanion} />
+              busy={busy || generating} companions={uniqueCharacterNames(chat.variables.companions)} onCompanion={markCompanion} />
             <section className="decision" aria-label="行动决策">
               {variables.cardData && clock && <ChroniclePanel key={chat.id} id={chat.id} clock={clock} raw={variables.cardData} onDispatch={music.setDispatch} />}
               <div className="decision-title"><h3>此刻，你如何应对？</h3>

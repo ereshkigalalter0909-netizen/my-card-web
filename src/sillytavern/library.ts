@@ -17,6 +17,7 @@ import { publishedWorld } from './published'
 import { memoryPrompt, summaryForNext } from './memory'
 import { characterPrompt } from './character-memory'
 import { activeCompanions } from './companions'
+import { characterName, uniqueCharacterNames } from './character-panels'
 import { scheduleBook, stageFor, type Selection } from './scheduler'
 import { selectSceneContext } from './context-policy'
 import { contextCost } from './context-report'
@@ -139,11 +140,11 @@ export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: R
 
 function pinnedContext(chat: ChatSession) {
   if (!chat.pinnedCharacters?.length) return
-  const records = chat.pinnedCharacters.map(name => {
+  const records = uniqueCharacterNames(chat.pinnedCharacters).map(name => {
     function find(state: ChatSession['variables']['state']) {
-      const bond = state.角色面板.find(p => p.姓名 === name)
-      const present = state.在场人物.find(p => p.姓名 === name)
-      const trace = state.世界定位.区域人物.find(p => p.姓名 === name)
+      const bond = state.角色面板.find(p => characterName(p.姓名) === name)
+      const present = state.在场人物.find(p => characterName(p.姓名) === name)
+      const trace = state.世界定位.区域人物.find(p => characterName(p.姓名) === name)
       if (bond || present || trace) return {姓名:name, 羁绊:bond, 人物资料:present, 踪迹:trace}
     }
     const current = find(chat.variables.state)
@@ -243,7 +244,7 @@ async function prepareOnce(chat: ChatSession, input: string, library: PromptLibr
     else return
     matches[index] = {...matches[index],entry:{...entry,content:''}}
   })
-  const pins = enabled && library.activeLorebookIds.includes(cardBookId) ? chat.pinnedCharacters ?? [] : []
+  const pins = enabled && library.activeLorebookIds.includes(cardBookId) ? uniqueCharacterNames(chat.pinnedCharacters) : []
   for (const name of pins) job.items.push({source:'', name:'红尘标记 · ' + name, pinnedName:name})
   if (job.items.length || events.length) {
     for (const e of options.lorebooks.find(b=>b.id === cardBookId)?.entries ?? []) {
@@ -281,6 +282,10 @@ async function prepareOnce(chat: ChatSession, input: string, library: PromptLibr
   // Matching still uses the original scan window. Only expand the history budget for narration.
   if (smart) options.countTokens = contextCost
   const breakdown: Selection[] = [...(pre.breakdown ?? [])]
+  if (dispatch && matches.some(({bookId,entry}) => bookId === cardBookId && stageFor(entry) && entry.content?.includes('馋影'))) {
+    const identity = '【人物同一性】馋影即饕雪，姜雪柔为其化名。三名共用同一人物面板、好感和记忆，不可重复登场。设定冲突以饕雪为准，当前状态以存档为准。'
+    options.pinnedContext = [options.pinnedContext, identity].filter(Boolean).join('\n')
+  }
   const companions = breakdown.filter(row => row.reason === '随行角色').map(row => row.name)
   if (companions.length) {
     const context = '【随行角色】' + companions.join('、') + '。随主角同行，可跨界。具体在场、见闻及行动以本轮剧情为准，不据此引入原属地区或其他人物。'

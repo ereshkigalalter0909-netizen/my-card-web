@@ -131,6 +131,26 @@ test('灵界地图关联名字可从实际在场记录归档，异界、族名�
   for(const p of spiritRoster) assert.ok(recorded.has(p.name),p.name)
 })
 
+test('馋影和姜雪柔共用饕雪的图鉴、地点与相遇记录，旧档回退后仍能认出别名',()=>{
+  const names=['饕雪','馋影','姜雪柔']
+  for(const name of names) assert.equal(canonical(name),'饕雪')
+  assert.deepEqual(spiritRoster.filter(p=>names.includes(p.name)).map(p=>p.name),['饕雪'])
+  for(const site of ['万壑饕渊','归寂饕冢']) {
+    assert.deepEqual(Object.values(spiritPeople[site]).flat().filter(n=>names.includes(n)),['饕雪'])
+  }
+  const first=spiritScene({在场人物:[{姓名:'馋影'}],角色面板:[{姓名:'馋影',好感度:88}]})
+  const next=spiritScene({在场人物:[{姓名:'饕雪'}],角色面板:[{姓名:'姜雪柔',好感度:41}]})
+  const old={...save(first,next),codexRevision:10,discoveries:[],codex:[
+    {name:'馋影',first:'潮汐皇城',peak:88,floor:0},{name:'饕雪',first:'归寂饕冢',peak:41,floor:1},
+  ]}
+  const chat=ensureCodex(old)
+  assert.deepEqual(chat.codex,[{name:'饕雪',first:'潮汐皇城',peak:88,floor:1}])
+  assert.equal(encounters(chat).get('饕雪').record.姓名,'姜雪柔')
+  assert.deepEqual(ensureCodex({...old,...save(scene()),codex:[{name:'馋影',first:'万壑饕渊'}]}).codex,
+    [{name:'饕雪',first:'万壑饕渊'}])
+  assert.equal(encounters(rewindCodex(chat,save(scene()))).get('饕雪').peak,undefined)
+})
+
 test('青鸾大长老陆飞鸿归入灵界男性，保留青鸾百花城的相遇记录',()=>{
   const name='陆飞鸿'
   const elder=spiritRoster.find(p=>p.name===name)

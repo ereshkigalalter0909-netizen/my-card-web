@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { BookOpen, ChevronDown, ChevronRight, Bookmark, X } from 'lucide-react'
 import type { ZhutianGameState } from './gameState'
-import { hongchenPanels, characterName } from './sillytavern/character-panels'
+import { hongchenPanels, uniqueCharacterNames } from './sillytavern/character-panels'
 import type { ChatSession } from './sillytavern/chat'
 import { sortedRows, type Sort } from './ledgerSort'
 import './hongchen.css'
@@ -57,7 +57,7 @@ function Bond({ person, id }: { person: ZhutianGameState['角色面板'][number]
 export function HongchenLedger({ chat, sort, surface, busy, onToggle, sortControls, onInspect }: Props) {
   const people = useMemo(() => hongchenPanels(chat), [chat])
   const indexByName = new Map(people.map((p, i) => [p.name, i]))
-  const pins = (chat.pinnedCharacters ?? []).filter(name => indexByName.has(characterName(name)))
+  const pins = uniqueCharacterNames(chat.pinnedCharacters).filter(name => indexByName.has(name))
   const rows = sortedRows(people.map(p => [p.present ? '在场 · ' + (p.threat ?? '相识') : '曾遇', p.name, p.status ?? '', p.realm ?? '']), sort)
   return <>
     <header className="people-heading">
@@ -79,7 +79,7 @@ export function HongchenLedger({ chat, sort, surface, busy, onToggle, sortContro
         const p = people[index]
         const here = p.present
         const person = p.bond
-        const pinned = pins.find(n => characterName(n) === name)
+        const pinned = pins.includes(name)
         return <article className="person-entry" key={item[0] + name} data-present={!!here}>
           <button className="person-overview" id={`btn-${surface}-hongchen-item-${index}`} onClick={() => onInspect(item)}>
             <PersonSeal present={!!here} />
@@ -90,8 +90,8 @@ export function HongchenLedger({ chat, sort, surface, busy, onToggle, sortContro
             <span className="person-open">详情<ChevronRight size={16} /></span>
             <span className="person-state">{!here && <span>第 {p.floor} 层相见</span>}{[p.status, p.attitude].filter(Boolean).join("，") || "查看角色面板"}</span>
           </button>
-          <button className="hongchen-pin" type="button" disabled={busy} aria-pressed={!!pinned}
-            aria-label={'标记角色 ' + name} onClick={() => onToggle(pinned ?? name)}>
+          <button className="hongchen-pin" type="button" disabled={busy} aria-pressed={pinned}
+            aria-label={'标记角色 ' + name} onClick={() => onToggle(name)}>
             <Bookmark size={15} fill={pinned ? 'currentColor' : 'none'}/>
             {pinned ? '已标记' : '标记角色'}
           </button>

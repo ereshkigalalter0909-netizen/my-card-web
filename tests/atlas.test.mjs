@@ -280,6 +280,16 @@ test('a hidden contact still links a saved quest to its unique location',()=>{
   assert.ok(card.tasks.some(([title])=>title===quest.标题))
 })
 
+test('灵界寻人按馋影或姜雪柔都能找到饕雪，两个地点各保留一条',()=>{
+  const index=indexAtlas({...state,在场人物:[]},{},true)
+  for(const alias of ['馋影','姜雪柔']) {
+    assert.equal(index.aliases.get(alias),'饕雪')
+    assert.equal(index.byPerson.has(alias),false)
+  }
+  const sites=index.byPerson.get('饕雪').map(link=>link.place.name)
+  for(const site of ['万壑饕渊','归寂饕冢']) assert.equal(sites.filter(name=>name===site).length,1)
+})
+
 test('every curated association is unique and only main characters are searchable',()=>{
   const blank={...state,在场人物:[]}
   for(const [spirit,sites,people] of [[false,places,mortalPeople],[true,spiritPlaces,spiritPeople]]){

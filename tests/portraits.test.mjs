@@ -27,6 +27,14 @@ test('hosted originals cover 88 mortal profiles, 47 spirit profiles and one beas
   assert.doesNotMatch(linkedPortraits.get(canonical('托娅')), /@main/)
 })
 
+test('馋影、姜雪柔和饕雪在图鉴与在场面板共用一张图床立绘', () => {
+  for (const name of ['馋影','姜雪柔','饕雪']) {
+    assert.equal(scenePortraitName(name),'饕雪')
+    assert.deepEqual(portraitOptions(canonical(name)),[linkedPortraits.get('饕雪')])
+  }
+  assert.match(linkedPortraits.get('饕雪'),/6bd2bc3914887c42cfba775e72e1ce20\.png$/)
+})
+
 test('the two new folders resolve to 51 images for 49 existing characters', () => {
   const batch = art.flatMap(([name]) => portraitOptions(name)
     .filter(url => url.includes('/lingjie')).map(url => ({ name, url })))

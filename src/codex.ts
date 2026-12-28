@@ -26,7 +26,7 @@ export const episodes: Record<string,Partial<Record<Level,Episode>>> = {}
 
 const aliases = new Map(Object.entries({
   ...characterAliases,
-  姜雪柔:'饕雪',李伯阳:'李伯阳',白挽:'白挽月',
+  李伯阳:'李伯阳',白挽:'白挽月',
   浅间晓:'浅间咲','阿芸-艾尼瓦尔':'阿芸·艾尼瓦尔',新月姬:'月姬',新涂山鸾:'涂山鸾',
   新柳飞絮:'柳飞絮',新勿忘:'勿忘',天碟:'天蝶',
   诺敏:'诺敏·阿勒坦',托娅:'托娅·阿勒坦',伽璃:'伽璃·药罗剌',阿芸:'阿芸·艾尼瓦尔',
@@ -69,7 +69,7 @@ export function validCodex(value:unknown, floors:number) {
 
 // Pre-opening caches are unreliable. Later saves also retain encounters from rewound floors.
 const spiritOpeningRevision=9
-const revision=10
+const revision=11
 // Older saves may record these characters only in the beast panel, regardless of their codex category.
 const beastPanelCharacters = new Set([
   '幽蘅','殷姤','降尘','涵妭','逅卿','万蛊之祖',
@@ -110,8 +110,15 @@ export function trackCodex(chat:ChatSession):IndexedChat {
   }
   if(backfill) chat.messages.forEach((m,i)=>visit(m.variablesAfter,i))
   for(const e of chat.codex??[]) {
-    if((chat.codexRevision??0)<spiritOpeningRevision && available.get(canonical(e.name))==='灵界') continue
-    if(!found.has(e.name)) found.set(e.name,e)
+    const name=backfill ? canonical(e.name) : e.name
+    if((chat.codexRevision??0)<spiritOpeningRevision && available.get(name)==='灵界') continue
+    // A rewound save may retain encounters under both names without the original floors.
+    if(backfill && name==='饕雪') {
+      const entry:CodexEntry=found.get(name) ?? {name,first:e.first}
+      if(e.peak!==undefined && (entry.peak===undefined || e.peak>entry.peak)) entry.peak=e.peak
+      if(e.floor!==undefined && (entry.floor===undefined || e.floor>entry.floor)) entry.floor=e.floor
+      found.set(name,entry)
+    } else if(!found.has(e.name)) found.set(e.name,e)
   }
   for(const e of chat.discoveries??[]) {
     if(backfill && e.kind==='灵兽' && known.has(canonical(e.name))) continue
