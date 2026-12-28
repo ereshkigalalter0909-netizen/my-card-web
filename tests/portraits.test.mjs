@@ -1,27 +1,84 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
-import { canonical, ensureCodex, mortalRoster } from '../src/codex.ts'
-import { createPortraitSelection, linkedPortraits, portraitOptions, portraitOrigin } from '../src/linkedPortraits.ts'
+import { canonical, ensureCodex, mortalRoster, spiritRoster } from '../src/codex.ts'
+import { createPortraitSelection, linkedPortraits, portraitOptions, portraitOrigin, scenePortraitName } from '../src/linkedPortraits.ts'
 import { loadPortrait, preloadPortraits } from '../src/portraitCache.ts'
 
 const art = [...linkedPortraits].filter(([name]) => name !== '月姬')
 const urls = art.map(([, url]) => url)
 const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type': 'image/png' } })
 
-test('hosted originals cover 86 mortal profiles, one beast and the non-catalogued 勿忘', () => {
-  assert.equal(art.length, 88)
+test('hosted originals cover 88 mortal profiles, 47 spirit profiles and one beast', () => {
+  assert.equal(art.length, 136)
   const all = art.flatMap(([name]) => portraitOptions(name))
-  assert.equal(all.length, 89)
+  assert.equal(all.length, 142)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
     assert.equal(new URL(portraitOrigin(url)).origin, 'https://raw.githubusercontent.com')
   }
-  assert.deepEqual(art.filter(([name]) => !mortalRoster.some(p => p.name === name)).map(([n]) => n).sort(), ['勿忘', '殷凫'])
+  const coverage = roster => roster.filter(p => art.some(([name]) => name === p.name))
+  assert.equal(coverage(mortalRoster).length, 88)
+  assert.equal(coverage(spiritRoster).length, 47)
+  assert.deepEqual(art.filter(([name]) => ![...mortalRoster, ...spiritRoster].some(p => p.name === name)).map(([n]) => n), ['殷凫'])
   assert.equal(canonical('新月姬'), '月姬')
   assert.equal(canonical('阿芸-艾尼瓦尔'), '阿芸·艾尼瓦尔')
   assert.doesNotMatch(linkedPortraits.get(canonical('托娅')), /@main/)
+})
+
+test('the two new folders resolve to 53 images for 49 existing characters', () => {
+  const batch = art.flatMap(([name]) => portraitOptions(name)
+    .filter(url => url.includes('/lingjie')).map(url => ({ name, url })))
+  assert.equal(batch.length, 53)
+  assert.equal(new Set(batch.map(row => row.name)).size, 49)
+  for (const {name, url} of batch) {
+    assert.equal(canonical(name), name)
+    assert.match(url, /@main\/lingjie2?\/(?:[a-f0-9]{32}|赵曦月)\.png$/)
+  }
+  for (const [alias, file] of Object.entries({
+    红绡夫人: '206a258ca74edadd06d600a5ccbf9cf7',
+    洛璃: 'e8def4cdbf8f2200a44f82d3b957e8ba',
+    寒魄女妖: '5e1dd9bb96995c81210eec3329345e85',
+    白挽: '5e1dd9bb96995c81210eec3329345e85',
+    天蝉变: 'deebd81d1d23148afba091d775723549',
+    新苏青檀: '48cbca7675bca8ef45ac1adccbf8bb6c',
+    赵曦月: '赵曦月',
+  })) assert.equal(linkedPortraits.get(scenePortraitName(alias))?.split('/').at(-1), file + '.png')
+})
+
+test('multi-portrait choices wrap across the scene and codex, keeping the original 澹台烬瑶', () => {
+  for (const [name, alias, count] of [['惛飏圣祖', '幻梦圣祖', 3], ['赵琰', '赵琰', 3], ['澹台烬瑶', '澹台烬瑶', 2]]) {
+    const options = portraitOptions(name)
+    assert.equal(options.length, count)
+    const session = createPortraitSelection(() => 0.99)
+    assert.equal(session.current(scenePortraitName(alias)), options.at(-1))
+    for (const url of options) {
+      session.next(scenePortraitName(alias))
+      assert.equal(session.current(name), url)
+    }
+  }
+  assert.match(portraitOptions('澹台烬瑶')[0], /\/png\/澹台烬瑶\.png$/)
+})
+
+test('explicit 赵琰 forms retain their own art but unlock one biography', () => {
+  const names = ['赵琰【温婉生魂】', '赵琰【麻木村魂】', '赵琰【滔天鬼煞】']
+  const session = createPortraitSelection(() => 0)
+  const options = portraitOptions('赵琰')
+  assert.deepEqual(options.map(url => url.split('/').at(-1)), [
+    'de6b7d27fa6d7608816cf516eb8e86ae.png', '0652454ab0a69b7c8b0df5b06d0ad8b7.png', '87f827f1420d9bdd6bc0083894134577.png',
+  ])
+  for (const [i, name] of names.entries()) {
+    const key = scenePortraitName(name)
+    assert.equal(canonical(name), '赵琰')
+    assert.deepEqual(portraitOptions(key), [options[i]])
+    session.next('赵琰')
+    assert.equal(session.current(key), options[i])
+  }
+  const variables = { state: { 世界定位: { 当前界域: '灵界', 当前场景: '栖桃村' },
+    在场人物: names.map(姓名 => ({ 姓名 })), 角色面板: [], 灵兽面板: [] } }
+  const chat = ensureCodex({ variables, messages: [{ variablesAfter: variables }] })
+  assert.deepEqual(chat.codex.map(row => row.name), ['赵琰'])
 })
 
 test('new portraits resolve to the supplied originals and keep the working versions of broken links', () => {

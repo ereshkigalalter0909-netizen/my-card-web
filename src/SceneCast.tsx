@@ -4,8 +4,7 @@ import { characterName } from './sillytavern/character-panels'
 import type { ZhutianGameState } from './gameState'
 import { CloudThunderFrame } from './ImperialMotifs'
 import { readPortrait, useLinkedPortrait, usePortrait } from './usePortrait'
-import { canonical } from './codex'
-import { linkedPortraits, portraitOptions } from './linkedPortraits'
+import { portraitOptions, scenePortraitName } from './linkedPortraits'
 import { PortraitImage, PortraitSwitch } from './PortraitImage'
 import { preloadPortraits } from './portraitCache'
 import { usePublishedPortraits } from './sillytavern/published'
@@ -27,7 +26,7 @@ function CastImage({ name, src, thumbnail = false }: { name: string; src?: strin
   const initial = name.trim()[0]
   const fallback = thumbnail ? initial : <span className="ink-title">{initial}</span>
   if (!src) return fallback
-  const face = src === preview ? 'preview-face' : portraitOptions(canonical(name)).includes(src) ? 'linked-face' : undefined
+  const face = src === preview ? 'preview-face' : portraitOptions(scenePortraitName(name)).includes(src) ? 'linked-face' : undefined
   return <PortraitImage className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
     lazy={thumbnail} fallback={fallback} />
 }
@@ -43,7 +42,8 @@ export function CharacterPortrait(props: PortraitProps) {
 // The atlas renders this directly using save overrides and the bundled image links.
 export function PortraitFace({ name, opening, variant, portraits }: PortraitProps & { portraits?: ReadonlyMap<string, string> }) {
   const [saved] = useState(() => readPortrait(portraitKey(opening, name)) ?? (variant && readPortrait(portraitKey(opening, variant))))
-  const artName = variant && !linkedPortraits.has(canonical(name)) ? canonical(variant) : canonical(name)
+  const primary = scenePortraitName(name)
+  const artName = variant && !portraitOptions(primary).length ? scenePortraitName(variant) : primary
   const linked = useLinkedPortrait(artName)
   const override = saved ?? portraits?.get(name.trim()) ?? (variant && portraits?.get(variant))
   return <>
@@ -56,7 +56,7 @@ function CastFace({ name, storageKey, selectedImage, published, first }: {
   name: string; storageKey: string; selectedImage?: string | null; published?: string; first: boolean
 }) {
   const [saved] = useState(() => selectedImage === undefined ? readPortrait(storageKey) : null)
-  const linked = useLinkedPortrait(canonical(name))
+  const linked = useLinkedPortrait(scenePortraitName(name))
   const src = selectedImage ?? saved ?? published ?? linked ?? (first ? preview : undefined)
   return <CastImage name={name} src={src} thumbnail />
 }
@@ -65,7 +65,7 @@ export function SceneCast(props: Props) {
   const { people, opening } = props
   const portraits = usePublishedPortraits()
   useEffect(() => preloadPortraits(people.flatMap(({ 姓名 }) =>
-    portraits.has(姓名.trim()) || readPortrait(portraitKey(opening, 姓名)) ? [] : portraitOptions(canonical(姓名))
+    portraits.has(姓名.trim()) || readPortrait(portraitKey(opening, 姓名)) ? [] : portraitOptions(scenePortraitName(姓名))
   )), [people, opening, portraits])
   const [name, select] = useState('')
   const index = Math.max(0, props.people.findIndex(person => person.姓名 === name))
@@ -95,7 +95,7 @@ function CastSheet({ people, opening, index, select, onInspect, portraits, compa
   const person = people[index]
   const following = companions.includes(characterName(person.姓名))
   const { portrait, input, choose, reset, feedback } = usePortrait(portraitKey(opening, person.姓名), 'scene')
-  const artName = canonical(person.姓名)
+  const artName = scenePortraitName(person.姓名)
   const linked = useLinkedPortrait(artName)
   const override = portrait ?? portraits.get(person.姓名.trim())
   const image = override ?? linked ?? (index === 0 ? preview : undefined)

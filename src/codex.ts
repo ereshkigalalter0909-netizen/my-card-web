@@ -26,7 +26,7 @@ export const episodes: Record<string,Partial<Record<Level,Episode>>> = {}
 
 const aliases = new Map(Object.entries({
   ...characterAliases,
-  姜雪柔:'饕雪',李伯阳:'李伯阳',
+  姜雪柔:'饕雪',李伯阳:'李伯阳',白挽:'白挽月',
   浅间晓:'浅间咲','阿芸-艾尼瓦尔':'阿芸·艾尼瓦尔',新月姬:'月姬',新涂山鸾:'涂山鸾',
   新柳飞絮:'柳飞絮',新勿忘:'勿忘',天碟:'天蝶',
   诺敏:'诺敏·阿勒坦',托娅:'托娅·阿勒坦',伽璃:'伽璃·药罗剌',阿芸:'阿芸·艾尼瓦尔',
@@ -35,6 +35,7 @@ const aliases = new Map(Object.entries({
   千问大小姐:'千问',小白龙:'ChatGPT',GPT:'ChatGPT',
   陨星圣祖:'斯瑞格斯',玄阳真人:'李伯阳',玄阳真人李伯阳:'李伯阳',
   惛飏:'惛飏圣祖',幻梦圣祖:'惛飏圣祖',幻梦:'惛飏圣祖',新惛飏:'惛飏圣祖',新惛飏圣祖:'惛飏圣祖',
+  '赵琰【温婉生魂】':'赵琰','赵琰【麻木村魂】':'赵琰','赵琰【滔天鬼煞】':'赵琰',
 }))
 export function canonical(name:string) {
   const key=name.trim().replace(/^(?:本命)?仙僵[·・：:]?\s*/u,'')
