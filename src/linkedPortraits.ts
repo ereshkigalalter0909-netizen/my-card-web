@@ -5,7 +5,7 @@ const png = (file: string, revision = 'main') => cdn + revision + '/png/' + file
 const spiritPng = (path: string) => cdn + 'main/' + path + '.png'
 const namedFiles = [
   'ChatGPT', '凰', '勿忘', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
-  '曦瑶', '林清雪', '澹台烬瑶', '神斩', '素手医师', '莲隐师太',
+  '曦瑶', '林清雪', '神斩', '素手医师', '莲隐师太',
   '伽璃·药罗剌', '冷若曦', '凝霜画', '博萨月', '卫阚骁', '夜千泷', '天玑子', '姬媚',
   '宇文瑶', '幽兰', '慕容月', '敖凝霜', '月咏', '楚清寒', '殷凫', '殷姤',
   '沈冰夷', '洛幽', '涂山玉', '涂山鸾', '涵妭', '温白皎', '温雨烟', '烛云',
@@ -60,7 +60,7 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
   ['李素贞', spiritPng('lingjie/17fbf57cedddd2dcf6af6998add32613')],
   ['秦红绡', spiritPng('lingjie/206a258ca74edadd06d600a5ccbf9cf7')],
   ['芸生', spiritPng('lingjie/25a140a022a00095d70eeb8aaea7b76a')],
-  ['惛飏圣祖', spiritPng('lingjie/295b4077a9e616e8196e57e9116aaf9d')],
+  ['惛飏圣祖', spiritPng('lingjie/b4b2f2a84bd1927f51e00ad52e298859')],
   ['云纤纤', spiritPng('lingjie/30905cf3528c762ad40c0cadad2bae91')],
   ['玄汐', spiritPng('lingjie/35ace7564bb72445a4e10cc2447af4a8')],
   ['泠澄心', spiritPng('lingjie/37c9fcc7d86b4fcbf32cc5aa7ab975f1')],
@@ -98,6 +98,7 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
   ['张绾灵', spiritPng('lingjie2/0cf0d09ad9449f47252a86d664b294ed')],
   ['翎商音', spiritPng('lingjie/ef365081883b9f6a2c5351c5cb81a994')],
   ['夜翎', spiritPng('lingjie/f7aae9f8097edcb7552ebe2d7fbcb940')],
+  ['澹台烬瑶', spiritPng('lingjie/fc24a0d8693e9172aab34e478b94560a')],
   ['桑络', spiritPng('lingjie/fcd203ca2ab4fd55ab2a3684a40146b1')],
   ['赵灵泽', spiritPng('lingjie/fd4ef800c85b3904b01ac0a45c27b0dc')],
   ['赵曦月', spiritPng('lingjie/赵曦月')],
@@ -105,11 +106,6 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
 
 const alternatePortraits = new Map([
   ['降尘', [png('7394ee9dd12775032588c8e7fde61760')]],
-  ['澹台烬瑶', [spiritPng('lingjie/fc24a0d8693e9172aab34e478b94560a')]],
-  ['惛飏圣祖', [
-    spiritPng('lingjie/3995387959035edd4322a64b9357b8f4'),
-    spiritPng('lingjie/b4b2f2a84bd1927f51e00ad52e298859'),
-  ]],
   ['赵琰', [zhaoYan.麻木村魂, zhaoYan.滔天鬼煞]],
 ])
 

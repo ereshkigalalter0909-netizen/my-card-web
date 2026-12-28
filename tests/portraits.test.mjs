@@ -12,7 +12,7 @@ const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type
 test('hosted originals cover 88 mortal profiles, 47 spirit profiles and one beast', () => {
   assert.equal(art.length, 136)
   const all = art.flatMap(([name]) => portraitOptions(name))
-  assert.equal(all.length, 142)
+  assert.equal(all.length, 139)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
@@ -27,10 +27,10 @@ test('hosted originals cover 88 mortal profiles, 47 spirit profiles and one beas
   assert.doesNotMatch(linkedPortraits.get(canonical('托娅')), /@main/)
 })
 
-test('the two new folders resolve to 53 images for 49 existing characters', () => {
+test('the two new folders resolve to 51 images for 49 existing characters', () => {
   const batch = art.flatMap(([name]) => portraitOptions(name)
     .filter(url => url.includes('/lingjie')).map(url => ({ name, url })))
-  assert.equal(batch.length, 53)
+  assert.equal(batch.length, 51)
   assert.equal(new Set(batch.map(row => row.name)).size, 49)
   for (const {name, url} of batch) {
     assert.equal(canonical(name), name)
@@ -47,18 +47,28 @@ test('the two new folders resolve to 53 images for 49 existing characters', () =
   })) assert.equal(linkedPortraits.get(scenePortraitName(alias))?.split('/').at(-1), file + '.png')
 })
 
-test('multi-portrait choices wrap across the scene and codex, keeping the original 澹台烬瑶', () => {
-  for (const [name, alias, count] of [['惛飏圣祖', '幻梦圣祖', 3], ['赵琰', '赵琰', 3], ['澹台烬瑶', '澹台烬瑶', 2]]) {
-    const options = portraitOptions(name)
-    assert.equal(options.length, count)
-    const session = createPortraitSelection(() => 0.99)
-    assert.equal(session.current(scenePortraitName(alias)), options.at(-1))
-    for (const url of options) {
-      session.next(scenePortraitName(alias))
-      assert.equal(session.current(name), url)
-    }
+test('澹台烬瑶 and 惛飏圣祖 only load the selected portrait, including through aliases', () => {
+  const session = createPortraitSelection(() => 0.99)
+  for (const [name, alias, file] of [
+    ['澹台烬瑶', '澹台烬瑶', 'fc24a0d8693e9172aab34e478b94560a'],
+    ['惛飏圣祖', '幻梦圣祖', 'b4b2f2a84bd1927f51e00ad52e298859'],
+  ]) {
+    const url = 'https://fastly.jsdelivr.net/gh/weiwei2222661/-2@main/lingjie/' + file + '.png'
+    assert.deepEqual(portraitOptions(name), [url])
+    assert.equal(session.current(scenePortraitName(alias)), url)
+    session.next(name)
+    assert.equal(session.current(name), url)
   }
-  assert.match(portraitOptions('澹台烬瑶')[0], /\/png\/澹台烬瑶\.png$/)
+})
+
+test('赵琰 cycles through all three portraits when no form is specified', () => {
+  const options = portraitOptions('赵琰')
+  const session = createPortraitSelection(() => 0.99)
+  assert.equal(session.current('赵琰'), options.at(-1))
+  for (const url of options) {
+    session.next('赵琰')
+    assert.equal(session.current('赵琰'), url)
+  }
 })
 
 test('explicit 赵琰 forms retain their own art but unlock one biography', () => {
@@ -96,7 +106,7 @@ test('new portraits resolve to the supplied originals and keep the working versi
   assert.equal(file('姬灵均'), '33d010f0ee92c50708d61f35b0a19fce.png')
   assert.equal(file('阿芸-艾尼瓦尔'), '5b7d083ceefae16bdecec4b2fea4a582.png')
   for (const name of ['ChatGPT', '凰', '勿忘', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
-    '曦瑶', '林清雪', '澹台烬瑶', '神斩', '素手医师', '莲隐师太', '烛云', '聆溪', '逅卿']) {
+    '曦瑶', '林清雪', '神斩', '素手医师', '莲隐师太', '烛云', '聆溪', '逅卿']) {
     assert.equal(file(name), name + '.png')
   }
   for (const [alias, name] of Object.entries({ 新柳飞絮: '柳飞絮', 新勿忘: '勿忘', 灵儿: '勿忘',
