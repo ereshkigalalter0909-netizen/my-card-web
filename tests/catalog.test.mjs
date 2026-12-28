@@ -47,7 +47,7 @@ test('凡界宗门、人物和秘境的藏品默认上锁，地名、持有者�
   for(const [kind,names] of Object.entries({
     灵兽:['九婴','沧溟玄蛟','赤霄雷蛟','殷凫','天鹏'],
     法器鉴赏:['问天剑','傲雪','明清灵镜','万蛟剑','蟠龙玉','无垠之水'],
-    功法鉴赏:['天剑道典','伯阳丹鼎术','御兽诀','乱古帝经','天星寻龙术'],
+    功法鉴赏:['天剑道典','天霜凝脂术','御兽诀','乱古帝经','大罗天罡锻体绝'],
   })) {
     const list=collectionList([],'凡界',kind)
     assert.equal(new Set(list.map(e=>e.name)).size,list.length)
@@ -81,9 +81,9 @@ test('旧存档回查秘宝、无分类藏品和有注释的法宝，按真名�
   assert.equal(gear.filter(e=>e.name.startsWith('无字天书')).length,1)
   assert.equal(gear.find(e=>e.name==='无字天书').item.grade,'古宝')
   const arts=collectionList(chat.discoveries,'凡界','功法鉴赏')
-  assert.deepEqual(arts.filter(e=>e.item).map(e=>e.name),['天剑道典','太初弑天剑典','逆乱·十三斩诀'])
+  assert.deepEqual(arts.filter(e=>e.item).map(e=>e.name),['天剑道典','太初弑天剑典'])
   assert.match(introduction(arts[1].item),/神斩.*\n凝剑元/)
-  assert.match(introduction(arts[2].item),/已解封前三斩/)
+  assert.ok(!arts.some(e=>e.name==='逆乱·十三斩诀'))
   assert.equal(ensureCodex(chat),chat)
   assert.deepEqual(ensureCodex(save(scene())).discoveries,[])
 })
@@ -279,9 +279,49 @@ test('旧档在灵界入侵期间实际遇见古魔才开卷，回退保留收�
   assert.equal(encounters(save(demonScene())).size,0)
 })
 
+test('各界功法鉴赏仅预置修行传承，剑意、阵法、秘技和法器招式均不占图鉴格',()=>{
+  const names=realm=>collectionList([],realm,'功法鉴赏').map(e=>e.name)
+  assert.deepEqual(names('魔界'),['归寂血律'])
+  assert.deepEqual(names('仙界'),[])
+  assert.equal(names('凡界').length,21)
+  assert.equal(names('灵界').length,20)
+  assert.ok(names('灵界').includes('太和天罡符箓'))
+  for(const realm of ['凡界','灵界','魔界']) {
+    for(const name of names(realm)) {
+      assert.doesNotMatch(name,/剑意|伯阳丹鼎术|天星寻龙术|大阵|九转步|血月刈魂|幻梦造相/)
+      assert.doesNotMatch(introduction({name,realm,kind:'功法鉴赏',detail:''}),/尚无详细记载/)
+    }
+  }
+})
+
+test('新功法按主辅修和明确物品类型收录，技能分类优先于面板投影和笼统的功法标签',()=>{
+  const raw={用户面板:{持有物品:{
+    玄灵诀:{类型:'功法'},冰魄篇:{分类:'心法'},火舞:{类型:'剑诀'},残页:{类型:'秘籍'},
+    叠浪:{类型:'功法',子类:'战技'},流云步:{类型:'技能'},天剑道典:{分类:'神通'},逆乱斩诀:{类型:'功法'},
+  },功法:{辅修功法:{焚天:{类型:'神通'},月华经:{境界:'初成'}}},神通:{天罡诀:{}},技艺:{练丹:{}}}}
+  const player={主修功法:['《大罗天罡锻体诀》'],辅修功法:['焚天','月华经','破军剑意','太虚裂空刃'],
+    神通:['天罡诀'],百艺技艺:['炼器'],背包:{红尘杂物:[{名称:'叠浪',类型:'功法'},{名称:'天剑道典'}]}}
+  const chat=trackCodex(save(scene({用户面板:player},raw)))
+  assert.deepEqual(chat.discoveries.map(e=>e.name),['玄灵诀','冰魄篇','大罗天罡锻体绝','月华经'])
+  assert.deepEqual(chat.variables.state.用户面板.神通,['天罡诀'])
+  assert.deepEqual(chat.variables.state.用户面板.百艺技艺,['炼器'])
+})
+
+test('旧档按楼层重判储物栏，撤回与再次载入均不恢复误收的技能',()=>{
+  const entry=(name,source)=>({name,source,realm:'凡界',kind:'功法鉴赏',first:'旧地',grade:'',detail:''})
+  const discoveries=[entry('拨云','神通'),entry('御火','百艺技艺'),entry('白虹','储物栏'),entry('残影','储物栏'),
+    entry('明心见性诀','辅修功法'),entry('烬夜天罚 · 终焉落日','主修功法'),entry('天剑道典','储物栏'),entry('青元录','主修功法')]
+  const got=scene({},{用户面板:{持有物品:{白虹:{类型:'功法'},残影:{类型:'术法'}}}})
+  const chat=ensureCodex({...save(got,scene()),codexRevision:12,codex:[],discoveries})
+  for(const result of [chat,trackCodex(chat),ensureCodex(rewindCodex(chat,save(scene())))]) {
+    assert.deepEqual(result.discoveries.map(e=>e.name),['白虹','天剑道典','青元录'])
+    assert.equal(result.discoveries[1].first,'旧地')
+  }
+})
+
 test('魔界四类藏品默认锁定，魔兽可相遇，魔药、魔器和功法以实得为准',()=>{
   const 持有物品={},在场人物=[]
-  for(const [kind,total] of Object.entries({灵兽:5,灵药鉴赏:4,法器鉴赏:8,功法鉴赏:20})) {
+  for(const [kind,total] of Object.entries({灵兽:5,灵药鉴赏:4,法器鉴赏:8,功法鉴赏:1})) {
     const list=collectionList([],'魔界',kind)
     assert.equal(list.length,total)
     for(const {name,item} of list) {
@@ -292,7 +332,7 @@ test('魔界四类藏品默认锁定，魔兽可相遇，魔药、魔器和功�
   }
   const chat=ensureCodex(save(demonScene({在场人物,灵兽面板:[{名称:'背生骨刺的百足魔蜈'}]},{用户面板:{持有物品}})))
   assert.ok(validDiscoveries(chat.discoveries))
-  assert.equal(chat.discoveries.length,37)
+  assert.equal(chat.discoveries.length,18)
   for(const entry of chat.discoveries) {
     assert.equal(entry.realm,'魔界')
     assert.ok(introduction(entry).length>=40,entry.name)
@@ -310,8 +350,9 @@ test('魔界藏品跨界携带或旧档补录不重复，新增魔器和魔功�
   const chat=ensureCodex({...save(got,later),codexRevision:11,codex:[],discoveries:[old]})
   const items=chat.discoveries
   assert.ok(items.every(e=>e.realm==='魔界'))
-  assert.equal(items.length,7)
-  for(const name of ['太古独角驼兽','血月刈魂','血棘圣矛']) assert.equal(items.find(e=>e.name===name).first,'潮汐皇城')
+  assert.equal(items.length,6)
+  assert.ok(!items.some(e=>e.name.includes('血月刈魂')))
+  for(const name of ['太古独角驼兽','血棘圣矛']) assert.equal(items.find(e=>e.name===name).first,'潮汐皇城')
   assert.equal(items.find(e=>e.name===old.name).first,'边关')
   assert.equal(items.find(e=>e.name==='新铠').kind,'法器鉴赏')
   assert.equal(items.find(e=>e.name==='新法').kind,'功法鉴赏')

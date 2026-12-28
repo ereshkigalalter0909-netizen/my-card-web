@@ -84,7 +84,32 @@ export function rows(v:unknown) {
 }
 
 const gearType=/法器|法宝|灵宝|古宝|秘宝|神器|凡器|圣器|仙器|真宝|符宝|武器|防具|装备|兵器|宝器|灵器|玄天之宝|魔器|魔宝|魔甲/
-const artType=/功法|神通|术法|秘笈|秘籍|心法|技法|剑诀|法诀|魔功|魔诀/
+const artType=/功法|心法|魔功|神功|根本大法/
+const skillType=/神通|技能|技艺|百艺|招式|剑招|绝招|必杀|战技|技法|术法|法术|秘术|禁术|阵法|遁法|身法|剑意|领域|诅咒/
+// 旧档可能把同一招式同时放在神通、功法和持有物品中。保留退档名称以识别这些副本。
+const retiredArts=new Set([
+  '心剑无痕','星光剑意','皓月剑意','烈阳剑意','无情剑意','不易之剑','天心一剑','逆乱·十三斩诀','伯阳丹鼎术','因果视界',
+  '圣言·定弦','圣言·安息','神域·静谧星夜','最终乐章','皇家剑法·惊鸿','虚空造物','净心经','万法之瞳','永夜冥土',
+  '乱古秘术','前字秘','帝血禁术','阴魂御','血魂禁灭术','千木草纲','万毒归元','本命丹心','夺天造化','神农领域',
+  '明心见性决','天星寻龙术','灵虫术','灵息共鸣','万灵战身','帝凤和鸣古法','镇魂锁·心奴印','安魂曲','痴情咒',
+  '万澜归海大阵','老君丹鼎术','天书洛图','天风缩地诀','千风听息术','逆风斩界','都天神霄引雷诀','紫雷淬丹经',
+  '移星换劫术','万木归灵调和术','洛书玄甲衍天术','画皮温膳诀','玄武镇海剑诀','九霄紫电剑','紫微三十六天阵图',
+  '海妖九重天音','织绡泣珠秘录','青萍九转步','太虚裂空刃','九霄黑风煞','青鸾九霄凤鸣曲',
+  '死之眼','蚀星黑炎','重力崩塌领域','无声血幕','绯宴一梦','血髓化形','万籁血棘','七重绯舞','血冕镇狱',
+  '黑沙遁影','血月刈魂','魇夜囚笼','烬夜天罚','枕兰梦引','欲壑沉渊','冰心断念','幻梦造相','幻毒侵染','幻身匿迹',
+])
+function itemType(data:Fields) {
+  return [data.类型,data.分类,data.子类].map(text).join(' ')
+}
+export function isCodexItem(entry:Pick<Discovery,'kind'|'source'|'name'>, legacyBag=false) {
+  if(entry.kind!=='功法鉴赏') return true
+  const name=catalogName(entry.kind,entry.name).replace(/\s*·\s*/gu,'·')
+  if(!name || ignored.test(name) || retiredArts.has(name) || skillType.test(name)
+    || /(?:大阵|阵图|炼丹术|炼器术|制符术|步法|第[一二三四五六七八九十\d]+式)$/u.test(name)) return false
+  if(entry.source==='主修功法' || entry.source==='辅修功法') return true
+  // 旧储物栏缓存没有物品类型。历史楼层会重新核验类型，孤立缓存只保留有明确依据的功法。
+  return entry.source==='储物栏' && (!legacyBag || knownArts.has(name) || /(?:功法|心法|魔功|神功|真经)$/.test(name))
+}
 const herbType=/药草|草药|药材|灵草|灵药|灵植|丹药|灵丹|仙草|仙药|灵果|魔草|魔药|魔果|魔丹/
 export const isUndead = (beast:{类型:string;介绍:string}) =>
   /仙僵|僵尸|尸傀|炼尸|傀儡/.test(beast.类型) || /仙僵|僵尸仙|神魂尸傀/.test(beast.介绍)
@@ -98,6 +123,7 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
   function add(kind:Section, source:string, label:string, data:Fields={}, medicine?:MedicineType) {
     const name=catalogName(kind,label)
     if(!name || ignored.test(name) || Number(data.数量??1)<=0 || (kind==='灵兽' && people.has(name))) return
+    if(kind==='功法鉴赏' && (!isCodexItem({kind,source,name}) || skillType.test(itemType(data)))) return
     const key=itemKey({kind,name})
     const previous=found.get(key)
     const grade=text(data.品阶)||text(data.品级)||text(data.境界)
@@ -119,30 +145,35 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
     if(listed(origin,'灵兽',label)) add('灵兽','在场人物',label)
   }
   if(!player) return
+  const raw=obj(cardData?.用户面板)
+  const held=rows(raw.持有物品)
+  // 背包投影可能丢失子类，按原物品核对，避免把同一技能又当功法收录。
+  const heldSkills=new Set(held.filter(row=>skillType.test(itemType(row.data))).map(row=>catalogName('功法鉴赏',row.name)))
   function inventory(name:string,data:Fields, fallback='') {
-    const type=[data.类型,data.分类,data.子类,fallback].map(text).join(' ')
+    const type=itemType(data)+' '+fallback
+    const skill=heldSkills.has(catalogName('功法鉴赏',name))
     if(herbType.test(type)||listed(origin,'灵药鉴赏',name)) {
       const medicine=/丹药|灵丹|魔丹/.test(type) ? '丹药' : /药草|草药|药材|灵草|灵植|仙草|灵果|魔草|魔果/.test(type) ? '药草' : undefined
       add('灵药鉴赏','储物栏',name,data,medicine)
     }
-    else if(artType.test(type)) add('功法鉴赏','储物栏',name,data)
+    else if(!skill && artType.test(type)) add('功法鉴赏','储物栏',name,data)
     else if(gearType.test(type)||listed(origin,'法器鉴赏',name)) add('法器鉴赏','储物栏',name,data)
-    else if(listed(origin,'功法鉴赏',name)) add('功法鉴赏','储物栏',name,data)
+    else if(!skill && listed(origin,'功法鉴赏',name)) add('功法鉴赏','储物栏',name,data)
   }
-  const raw=obj(cardData?.用户面板)
-  for(const {name,data} of rows(raw.持有物品)) inventory(name,data)
+  for(const {name,data} of held) inventory(name,data)
   const bag=player.背包
   for(const p of bag?.丹药??[]) inventory(p.名称,p,'丹药')
   for(const p of [...bag?.材料??[],...bag?.红尘杂物??[]]) inventory(p.名称,p)
   for(const p of bag?.未装备法宝??[]) add('法器鉴赏','未装备法宝',p.名称,p)
   const gear=obj(raw.法宝), arts=obj(raw.功法)
   function register(kind:Section, source:string, projected:string[], native:unknown) {
+    const originals='名称' in obj(native) ? [{name:text(obj(native).名称),data:obj(native)}] : rows(native)
     for(const name of projected) {
       if(source==='装备栏' && typeof obj(native)[name]==='string') continue
+      if(kind==='功法鉴赏' && originals.some(row=>row.name===name)) continue
       add(kind,source,name)
     }
-    if('名称' in obj(native)) add(kind,source,text(obj(native).名称),obj(native))
-    else for(const {name,data} of rows(native)) {
+    for(const {name,data} of originals) {
       if(source==='装备栏' && typeof obj(native)[name]==='string') add(kind,source,text(obj(native)[name]))
       else add(kind,source,name,data)
     }
@@ -153,8 +184,6 @@ export function observeItems(found:Map<string,Discovery>, variables:Variables, p
   register('法器鉴赏','未装备法宝',[],gear.未装备法宝)
   register('功法鉴赏','主修功法',player.主修功法??[],arts.主修功法)
   register('功法鉴赏','辅修功法',player.辅修功法??[],arts.辅修功法)
-  register('功法鉴赏','神通',player.神通??[],raw.神通)
-  register('功法鉴赏','百艺技艺',player.百艺技艺??[],raw.技艺)
 }
 
 const seeds:Partial<Record<Realm,Partial<Record<Section,string[]>>>> = {
@@ -178,6 +207,7 @@ const seeds:Partial<Record<Realm,Partial<Record<Section,string[]>>>> = {
     功法鉴赏:Object.keys(demonCollections.功法鉴赏),
   },
 }
+const knownArts=new Set(realms.flatMap(realm=>seeds[realm]?.功法鉴赏??[]))
 
 function listed(realm:Realm,kind:Section,name:string) {
   const key=catalogName(kind,name)
@@ -202,6 +232,7 @@ const treasureNotes:Record<string,string>={
 const notes:Record<string,string>={
   天命蚕丝:'玲珑绣阁以蚕丝编织命线的秘法，残留的丝线亦可隔空传音。',
   九幽玄天神功:'一门与仙僵渊源极深的功法。修至第八层，可截取本源炼化仙僵。',
+  归息篇:'一门吐纳功法，讲求以一息对百息，在呼吸之间调匀气机，积累修为。',
   太清大黄庭:'太和山镇派大法。修习者在气海中温养黄庭内景，以天地清气与北冥真水凝炼真气。',
   太和天罡符箓:'太和山秘传符法。以先天道炁为墨，挥尘凌空成符。',
   九转仙丹:'仙界罕见的神丹，炼制之法掌握在玄阳真人李伯阳手中。',
@@ -281,7 +312,7 @@ export function introduction(item:Discovery) {
 }
 
 export function collectionList(all:Discovery[], realm:Realm, kind:Section) {
-  const items=all.filter(e=>e.kind===kind)
+  const items=all.filter(e=>e.kind===kind && isCodexItem(e))
   const owned=items.filter(e=>e.realm===realm).map(item=>({name:item.name,item}))
   const locked=(seeds[realm]?.[kind]??[]).filter(name=>!items.some(e=>e.name===name)).map(name=>({name,item:undefined}))
   return [...owned,...locked]

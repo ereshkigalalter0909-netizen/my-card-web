@@ -3,7 +3,7 @@ import additional from './card/realm-codex.json' with {type:'json'}
 import { demonTitles } from './atlas-demon.ts'
 import spirit from './card/spirit-codex.json' with {type:'json'}
 import { aliases as characterAliases } from './sillytavern/character-aliases.ts'
-import { catalogName, collectionRealm, isOpenRealm, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
+import { catalogName, collectionRealm, isCodexItem, isOpenRealm, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
 import type { ChatSession, Variables } from './sillytavern/chat'
 import type { ZhutianGameState } from './gameState'
 
@@ -86,7 +86,8 @@ export function validCodex(value:unknown, floors:number) {
 // Pre-opening caches are unreliable. Later saves also retain encounters from rewound floors.
 const spiritOpeningRevision=9
 const demonOpeningRevision=12
-const revision=demonOpeningRevision
+const cultivationRevision=13
+const revision=cultivationRevision
 // Older saves may record these characters only in the beast panel, regardless of their codex category.
 const beastPanelCharacters = new Set([
   '幽蘅','殷姤','降尘','涵妭','逅卿','万蛊之祖',
@@ -142,6 +143,7 @@ export function trackCodex(chat:ChatSession):IndexedChat {
   }
   for(const e of chat.discoveries??[]) {
     if((chat.codexRevision??0)<demonOpeningRevision && e.realm==='魔界') continue
+    if(!isCodexItem(e,(chat.codexRevision??0)<cultivationRevision)) continue
     if(backfill && e.kind==='灵兽' && known.has(canonical(e.name))) continue
     const key=itemKey(e)
     if(!backfill) items.set(key,e)
