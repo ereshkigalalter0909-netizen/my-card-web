@@ -9,17 +9,17 @@ const art = [...linkedPortraits].filter(([name]) => name !== '月姬')
 const urls = art.map(([, url]) => url)
 const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type': 'image/png' } })
 
-test('hosted originals cover 88 mortal profiles, 47 spirit profiles and one beast', () => {
-  assert.equal(art.length, 136)
+test('hosted originals cover 85 mortal profiles, 47 spirit profiles and one beast', () => {
+  assert.equal(art.length, 133)
   const all = art.flatMap(([name]) => portraitOptions(name))
-  assert.equal(all.length, 139)
+  assert.equal(all.length, 136)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
     assert.equal(new URL(portraitOrigin(url)).origin, 'https://raw.githubusercontent.com')
   }
   const coverage = roster => roster.filter(p => art.some(([name]) => name === p.name))
-  assert.equal(coverage(mortalRoster).length, 88)
+  assert.equal(coverage(mortalRoster).length, 85)
   assert.equal(coverage(spiritRoster).length, 47)
   assert.deepEqual(art.filter(([name]) => ![...mortalRoster, ...spiritRoster].some(p => p.name === name)).map(([n]) => n), ['殷凫'])
   assert.equal(canonical('新月姬'), '月姬')
@@ -109,7 +109,7 @@ test('new portraits resolve to the supplied originals and keep the working versi
   }
   assert.equal(file('张百辟'), '970674580838bdac925e26978c040f8b.png')
   assert.equal(file('梵天'), '82b8683f8e16f743434a774b3aaa5149.png')
-  assert.equal(file('婵儿'), '杨婵.png')
+  assert.equal(canonical('婵儿'), '杨婵')
   assert.equal(file('新司命玄'), '司命玄.png')
   assert.equal(file('姬灵均'), '33d010f0ee92c50708d61f35b0a19fce.png')
   assert.equal(file('阿芸-艾尼瓦尔'), '5b7d083ceefae16bdecec4b2fea4a582.png')
@@ -121,6 +121,22 @@ test('new portraits resolve to the supplied originals and keep the working versi
     小白龙: 'ChatGPT', 千问大小姐: '千问', 昙鸾: '昙鸾菩萨', 莲隐: '莲隐师太' })) {
     assert.equal(file(alias), file(name))
   }
+})
+
+test('撤下的三张旧图不会从角色别名、切换或本地缓存重新加载', async t => {
+  const { stored, calls } = mockBrowser(t)
+  const session = createPortraitSelection()
+  for (const label of ['古月阴荒', '杨婵', '婵儿', '罗刹雪']) {
+    const name = scenePortraitName(label)
+    assert.ok(mortalRoster.some(p => p.name === name))
+    const old = 'https://fastly.jsdelivr.net/gh/weiwei2222661/-2@main/png/' + name + '.png'
+    stored.set(old, new Response('old', { headers: { 'x-saved-at': String(Date.now()) } }))
+    assert.deepEqual(portraitOptions(name), [])
+    session.next(name)
+    assert.equal(session.current(name), undefined)
+    assert.equal(await loadPortrait(old), undefined)
+  }
+  assert.equal(calls.length, 0)
 })
 
 test('降尘 rolls once per page, shares the selected art across aliases, and cycles by hand', () => {

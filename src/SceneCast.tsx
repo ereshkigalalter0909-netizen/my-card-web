@@ -21,11 +21,12 @@ type Props = {
 
 const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
 const preview = '/portraits/scene-preview.jpg'
+const awaitingPortrait = new Set(['古月阴荒', '杨婵', '罗刹雪'])
 
 function CastImage({ name, src, thumbnail = false }: { name: string; src?: string | null; thumbnail?: boolean }) {
   const initial = name.trim()[0]
   const fallback = thumbnail ? initial : <span className="ink-title">{initial}</span>
-  if (!src) return fallback
+  if (!src || (src === preview && awaitingPortrait.has(scenePortraitName(name)))) return fallback
   const face = src === preview ? 'preview-face' : portraitOptions(scenePortraitName(name)).includes(src) ? 'linked-face' : undefined
   return <PortraitImage className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
     lazy={thumbnail} fallback={fallback} />
