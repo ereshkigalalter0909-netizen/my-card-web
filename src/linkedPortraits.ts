@@ -1,10 +1,13 @@
 import { canonical } from './codex.ts'
+import { rows } from './catalog.ts'
+import itemArt from './card/item-art.json' with { type: 'json' }
+import type { ChatSession } from './sillytavern/chat'
 
 const cdn = 'https://fastly.jsdelivr.net/gh/weiwei2222661/-2@'
 const png = (file: string, revision = 'main') => cdn + revision + '/png/' + file + '.png'
-const spiritPng = (path: string) => cdn + 'main/' + path + '.png'
+const spiritPng = (path: string, revision = 'main') => cdn + revision + '/' + path + '.png'
 const namedFiles = [
-  'ChatGPT', '凰', '勿忘', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
+  'ChatGPT', '凰', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
   '曦瑶', '林清雪', '神斩', '素手医师', '莲隐师太',
   '伽璃·药罗剌', '冷若曦', '凝霜画', '博萨月', '卫阚骁', '夜千泷', '天玑子', '姬媚',
   '宇文瑶', '幽兰', '慕容月', '敖凝霜', '月咏', '楚清寒', '殷凫', '殷姤',
@@ -12,7 +15,7 @@ const namedFiles = [
   '熵梦', '玲涟', '璃月', '白令仪', '绯烟', '聆溪', '苍钺',
   '苏清晏', '莱丽塔妮·阿跌', '莲心', '薇薇', '裴清婉', '诺敏·阿勒坦', '赵桃嫣', '赵玄砚',
   '逅卿', '邱雨霞', '郑淼安', '银华', '阮心柔', '阮清秋', '阿芙佳朵',
-  '赫烈勒图', '萧衍', '司命玄', '幽蘅', '梵楚',
+  '赫烈勒图', '幽蘅',
 ]
 
 // These forms can coexist in a scene, but share one codex entry.
@@ -23,8 +26,12 @@ const zhaoYan = {
 }
 const fixedPortraits = new Map(Object.entries(zhaoYan).map(([form, url]) => ['赵琰【' + form + '】', url]))
 
+const portraitAliases = new Map([
+  ['阴罗宗太上长老', '阴罗宗长老'], ['阴罗宗主', '阴罗宗宗主'], ['嬴勾', '赢勾'],
+])
 export function scenePortraitName(name: string) {
-  return fixedPortraits.has(name.trim()) ? name.trim() : canonical(name)
+  const key = name.trim()
+  return fixedPortraits.has(key) ? key : portraitAliases.get(key) ?? canonical(key)
 }
 
 // Only explicitly supplied art is shared with the codex. Scene overrides stay local.
@@ -35,16 +42,17 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
   ['天蝶', png('天碟')],
   ['张心慈', png('0ad0655943fba37de259ff2a486b3d9a')],
   ['降尘', png('27279ed5cda804518c67e0d1e662e348')],
-  ['渊煞魔王', png('7b94e8a538611551c478bf464a7b704b')],
-  ['张百辟', png('970674580838bdac925e26978c040f8b')],
-  ['张夜麟', png('9ed1f764f1afe9173d570e1abd166f61')],
-  ['张仇', png('bedad126c2a6d46586b16c2dfed2a263')],
-  ['离恨', png('d4fb86a2f41324240abc440e39583319')],
-  ['万骸老祖', png('2667a4b3834610116e73963c88eebf0a')],
-  ['夜烬', png('cf4e08644313941fd153ddbe98e3699d')],
-  ['王腾', png('fb40d249d40045b2ab5905ee9791440f')],
-  ['梵天', png('82b8683f8e16f743434a774b3aaa5149')],
-  ['叱骨', png('d3458fd7c88a17fe3e69ed878372da58')],
+  ['万骸老祖', spiritPng('fnajiejiaose2/47415eabbc47f7f6240f24a0fce6caa0')],
+  ['梵天', spiritPng('fnajiejiaose2/5027ef8cf5cf9e681494e5ff1dcc28fd')],
+  ['夜烬', spiritPng('fnajiejiaose2/55dfd3354a7e9a9a1cfcf134bee5c5ad')],
+  ['王腾', spiritPng('fnajiejiaose2/62eb98ac78a00cd44c62c6dccb77ef1f')],
+  ['司命玄', spiritPng('fnajiejiaose2/8312d5252824dc48d1b4d8e5ea2fb976')],
+  ['渊煞魔王', spiritPng('fnajiejiaose2/88044b93d2146c8ffb96ead77e3087e5')],
+  ['张百辟', spiritPng('fnajiejiaose2/b518c74678a99d88a7a8e167d48439c6')],
+  ['叱骨', spiritPng('fnajiejiaose2/ba71e15e964aab09efdfa0bfdbd1faf5')],
+  ['梵楚', spiritPng('fnajiejiaose2/bed60a33d9ead23911e01fa63b620f37')],
+  ['离恨', spiritPng('fnajiejiaose2/c875476207493c227826f9e6eaabe60b')],
+  ['萧衍', spiritPng('fnajiejiaose2/f9cdf60dbcf428f1377246d354ac111c')],
   ['姬灵均', png('33d010f0ee92c50708d61f35b0a19fce')],
   // 阿芸-艾尼瓦尔.png contains only a line break. Use the original for both spellings.
   ['阿芸·艾尼瓦尔', png('5b7d083ceefae16bdecec4b2fea4a582')],
@@ -102,35 +110,180 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
   ['桑络', spiritPng('lingjie/fcd203ca2ab4fd55ab2a3684a40146b1')],
   ['赵灵泽', spiritPng('lingjie/fd4ef800c85b3904b01ac0a45c27b0dc')],
   ['赵曦月', spiritPng('lingjie/赵曦月')],
+  ['阿莱克托', spiritPng('lingjie3/9ebfcb0944ea9076a4ea6dd7c264fc24')],
+  ['阿斯莫迪', spiritPng('lingjie3/e833ba825e9f68fcd8ab5d80a03a7239')],
+  ['拜蒙', spiritPng('lingjie3/84a5e1fbda7d5da71cd0f51a99dec841')],
+  ['贝千机', spiritPng('lingjie3/193415c27b7a9882dfcbe1a6f4a6395b')],
+  ['赤溟', spiritPng('lingjie3/ff2318fb62174c6e7436ce4755020e11')],
+  ['楚岑', spiritPng('lingjie3/40982853e01db3839c4212ce6bf2f9d8')],
+  ['崔寒玉', spiritPng('fnajiejiaose2/552d861979e7982af2160525a10e6b83')],
+  ['绯晏圣祖', spiritPng('lingjie3/407f86a4aa85b6f791efa2aeff1e1b89')],
+  ['风万里', spiritPng('lingjie3/868a21c8df3c6ad92f129ee127ee05f3')],
+  ['葛玄', spiritPng('lingjie3/21e40ae5db0b421da6fcbfdaf2227965')],
+  ['古月阴荒', spiritPng('lingjie3/a5710efba51d374c7cbd0ae0150e2e83')],
+  ['海无涯', spiritPng('lingjie3/4157f76e42fc062cb4b18129347d4de3')],
+  ['旱魃', spiritPng('lingjie3/7e7ffa069c2dc601ffbd2aa1ca0a9300')],
+  ['后卿', spiritPng('lingjie3/0b32dcee4006c296a443b2a72c73fc1e')],
+  ['后土老祖', spiritPng('lingjie3/84b4c68076b4ec7be59bf86e2c4356ce')],
+  ['霍惊雷', spiritPng('lingjie3/4d99720157bac5036dab76af187a263f')],
+  ['姜无咎', spiritPng('lingjie3/c2d4e6034cde2afa3e0d328c0af2fc12')],
+  ['将臣', spiritPng('lingjie3/e7e913eb3d055b06d0014253954ba3e9')],
+  ['烬夜圣祖', spiritPng('lingjie3/345115640b83ae4f313263ed245ab868')],
+  ['亢惊澜', spiritPng('lingjie3/42bc0f070f9d8d83c2a1d14a278fd425')],
+  ['亢玄戈', spiritPng('lingjie3/f61a9e780d544a7693cf41618a2f60be')],
+  ['鲲无极', spiritPng('lingjie3/0b1748c2ac7af17db2f768db5448f5a1')],
+  ['澜戟', spiritPng('ljjsbc/2221e85b18eee5aa602644def9486a62')],
+  ['雷荒', spiritPng('lingjie3/3b823f2e5a6b311e71d3f735216ca37d')],
+  ['雷万鹤', spiritPng('lingjie3/ed2aa45c72e4d00f3d640d90b7b18b9c')],
+  ['雷狱', spiritPng('lingjie3/cd7c7c2f7bb187fd0d1355ee1f95ff02')],
+  ['李化玉', spiritPng('lingjie3/5e821f8aa27c52ecef219460b9b4241f')],
+  ['李穆魁', spiritPng('lingjie3/e31857f5d496f07e665be467ef3e2ded')],
+  ['厉桀', spiritPng('lingjie3/30d1daae123f822757225259044ba028')],
+  ['林微月', spiritPng('lingjie3/91eacb00-77d6-40cd-91f8-921e3d7ae865')],
+  ['凌风', spiritPng('ljjsbc/63bc1f8870c7c88d33c5979104a01600')],
+  ['柳白衣', spiritPng('lingjie3/f1b370e84a26c055588d955d89f0876e')],
+  ['柳如龙', spiritPng('lingjie3/af357d9fffe63573228700465a286f30')],
+  ['陆沉霜', spiritPng('lingjie3/d5295da6f580992fc973fb05c2feec9b')],
+  ['陆飞鸿', spiritPng('lingjie3/5e712044a0deee527d27deb4494e765c')],
+  ['陆云飞', spiritPng('lingjie3/7965a1e3404e40d0fcad7f6cf41d254f')],
+  ['罗刹雪', spiritPng('fnajiejiaose2/21ab530d8c9de1d3690c0fd3ed18a2d3')],
+  ['梦涵', spiritPng('ljjsbc/Q%40SOZX]SK5(M_RR~VH8%609GY')],
+  ['梦逍遥', spiritPng('lingjie3/65faa595ce3e9e71c84136c2ac8827ac')],
+  ['魔渊分身黑伤', spiritPng('lingjie3/0b420eab132728046d2cb07822333103')],
+  ['魔渊分身人屠', spiritPng('lingjie3/98c95de37217987c1d73d7c202c8b5b4')],
+  ['魔渊分身血涡', spiritPng('lingjie3/a76da74aa14cc05cc3b30cd9b2817dbd')],
+  ['墨盖拉', spiritPng('lingjie3/c8d1ad30b628446dac4a774c38879373')],
+  ['墨徒驷', spiritPng('lingjie3/33fff00c49998ae132ca4b3d1d9eec57')],
+  ['墨枭', spiritPng('lingjie3/67239692011b5314ea677656eb045efa')],
+  ['墨幽乾', spiritPng('lingjie3/6397c53c5afdd127f99f1956c0d5e177')],
+  ['墨余晖', spiritPng('lingjie3/ab0c92b5cadb724f966b23074e100b87')],
+  ['木长青', spiritPng('lingjie3/e5e531f2e7a635960282f084abd3c8e8')],
+  ['啮骨', spiritPng('lingjie3/b16405e91ea9363873e5abff713cbdaa')],
+  ['齐道衡', spiritPng('ljjsbc/162e44b0f7fb3ea4a13fa2de8fdb9a71')],
+  ['秦逐风', spiritPng('lingjie3/7f13bf3be70e3a219a669938f2dcd4c2')],
+  ['擎怒', spiritPng('lingjie3/e6f96c800ccfe3cff431b73b97e2caf8')],
+  ['擎天', spiritPng('lingjie3/7f0a44d8993b5d68a84ecb5051d95c6d')],
+  ['申屠狰', spiritPng('lingjie3/21b5d99a4b104c1abf880f145c86821e')],
+  ['噬苍', spiritPng('lingjie3/4c8f09f88c79d7e3680c4b29e1312952')],
+  ['宋念卿', spiritPng('lingjie3/579c18de9e32f393885b428a37298308')],
+  ['饕横', spiritPng('lingjie3/01ec240394610c5f87498cf6f62171fa')],
+  ['饕煞', spiritPng('lingjie3/1f9c5a3f8f441a93ba5ad0c1f85d97e4')],
+  ['提西福涅', spiritPng('ljjsbc/94a17f05b7316c9cf637fb1cc9e41b66')],
+  ['铁鳞', spiritPng('lingjie3/11bc532740aa0277ef471f38f920b605')],
+  ['屠沧', spiritPng('lingjie3/3c3a68137128455e445048640db2fcfa')],
+  ['吴算子', spiritPng('fnajiejiaose2/[Q)R4IZ1S%60H1V%601S3XY~0H2')],
+  ['勿忘', spiritPng('fnajiejiaose2/277ef1a5175cedc52354af5fb261dc5b')],
+  ['谢折风', spiritPng('lingjie3/3e78bfc553dbe4ca20325115e75f76ba')],
+  ['刑骨', spiritPng('lingjie3/fba6fc0963fe9667220278f83a0f1977')],
+  ['轩辕珩天', spiritPng('lingjie3/81ac61c707d491012cab3f8ac82583d2')],
+  ['轩辕苦竹', spiritPng('lingjie3/f8a886193f855578bd3fcaa4d499fc09')],
+  ['轩辕文渊', spiritPng('lingjie3/25defe878056642d11ad2bd7a826a1e4')],
+  ['玄沧老祖', spiritPng('lingjie3/280eb3c1777f30865cfe7a1134f6fa9d')],
+  ['玄晦', spiritPng('lingjie3/4b1e351467f93e3a318f57d370dbb94e')],
+  ['玄甲', spiritPng('lingjie3/7dd331c71af1f160cb2c37fe89bb6e06')],
+  ['玄溟', spiritPng('lingjie3/69496a764eba8acff2671d5631ce1614')],
+  ['玄荼老祖', spiritPng('lingjie3/65eb24f871bc4e78567272130fb65b51')],
+  ['燕北冥', spiritPng('lingjie3/ce991531d253578bbe74252d94568d0b')],
+  ['杨婵', spiritPng('lingjie3/4d7487d6cc1793d8ea1015c1deca0ce5')],
+  ['杨清源', spiritPng('lingjie3/80674f8ca215ac6e5b0e9fd9c36f0a46')],
+  ['姚清', spiritPng('lingjie3/ef562ca370b49bd9ada4410e522f8a2a')],
+  ['叶非凡', spiritPng('lingjie3/4d907da7078ac12f5943ce3bd5e09f71')],
+  ['叶擎天', spiritPng('lingjie3/62df34d70c6408f198a359859168e1b6')],
+  ['阴罗宗长老', spiritPng('lingjie3/83ccdbafbc72562c91ce782a180ffc0e')],
+  ['阴罗宗宗主', spiritPng('lingjie3/ce4a9f7430d0011948b24c0985368e54')],
+  ['殷长风', spiritPng('ljjsbc/70a0713e22678dd5d48532a4a5f50059')],
+  ['赢勾', spiritPng('lingjie3/6b5163a49b2e4f5c8e3ff94a9519dc17')],
+  ['幽怜', spiritPng('lingjie3/fc90e11f6c30dcb8b63b23722d87df4a')],
+  ['俞玄霜', spiritPng('lingjie3/51a465c83dea285c7c97105c03edc7ed')],
+  ['羽洛', spiritPng('fnajiejiaose2/4118dc4df49ea3173913e00637010db7')],
+  ['郁阊老祖', spiritPng('lingjie3/2cc8fdfa1b8ea5b1910f2f0a1fab65cd')],
+  ['袁天罡', spiritPng('lingjie3/41fb2256dbc6336c438dcbcfe14abab3', '07b018cd06b34e8ea9fc399aacc541549c179130')],
+  ['张赤阳', spiritPng('lingjie3/c39e16a0bddb71fa2605ba050674d5c5')],
+  ['张仇', spiritPng('lingjie3/d357a9d5d21bd114bf1ca7157b8b4c24')],
+  ['张鬼敕', spiritPng('lingjie3/ce3e5888196c2f8de54f5a8715bed5c3')],
+  ['张九真', spiritPng('lingjie3/72538d126e1f766de5daefb74974e302')],
+  ['张鸣霆', spiritPng('lingjie3/ca1f11673ff8b07f324730f3e66579d2')],
+  ['张天衢', spiritPng('lingjie3/1c0ffb6f533294665c60ca1f76f63589')],
+  ['张霄云', spiritPng('lingjie3/3d9b29c6e88c6e74dd980c08a0460b5a')],
+  ['张玄宸', spiritPng('lingjie3/d12a6710c69cb810fa52a54f8beb51c9')],
+  ['张夜麟', spiritPng('lingjie3/dcb9681f4c64026051f81d706abe2a8b')],
+  ['张昭钺', spiritPng('lingjie3/56e48ba110707dbcba3287ebdf40b654')],
+  ['张镇岳', spiritPng('lingjie3/6988d7d227ddc57180e74ad2e5cc5db0')],
+  ['赵焚天', spiritPng('lingjie3/beb42bd97ba2779e9367ae69b15ba050')],
+  ['赵冥', spiritPng('lingjie3/b54de7f25b629198f16ef0828575c5ae')],
+  ['赵炎陵', spiritPng('ljjsbc/e84a5c413cb3e2cef6e0d103d1cb98b9')],
+  ['烛寂渊', spiritPng('fnajiejiaose2/J7Y72N5]1A8AH3[2PA[]6ZY')],
+  ['烛玄夜', spiritPng('lingjie3/07b9e5885365947e57af9a572d1cbfcf')],
+  ['庄疏狂', spiritPng('lingjie3/275b82abce24d5187750b11062633af4')],
+  ['卓青崖', spiritPng('lingjie3/62c0dc24990ebe59d131d7773f0e7111')],
 ])
 
 const alternatePortraits = new Map([
+  ['墨徒驷', [spiritPng('lingjie3/d4b9871403bf40498d1ae637374c3e68')]],
+  ['墨幽乾', [spiritPng('lingjie3/ddf0cc1599cd88cb9c8612c15370fe3e')]],
+  ['墨余晖', [spiritPng('lingjie3/e58d29c4d599d63c7b3ab44ef6b4e0d4')]],
+  ['烬夜圣祖', [spiritPng('lingjie3/909ff4c3ffee9bc189c88784357e70ea')]],
+  ['梦涵', [spiritPng('lingjie3/43476e86ce9501ac37953e2ee966373c')]],
   ['降尘', [png('7394ee9dd12775032588c8e7fde61760')]],
   ['赵琰', [zhaoYan.麻木村魂, zhaoYan.滔天鬼煞]],
 ])
 
-export function portraitOptions(name: string) {
-  const first = fixedPortraits.get(name) ?? linkedPortraits.get(name)
-  return first ? [first, ...(alternatePortraits.get(name) ?? [])] : []
+const affinityPortraits = new Set(['烬夜圣祖', '梦涵'])
+
+// Use the current branch's latest panel, never the lifetime peak for story unlocks.
+export function portraitAffinities(chat: ChatSession) {
+  const values = new Map<string, number>()
+  const { cardData, state } = chat.variables
+  for (const source of [cardData?.在场人物 ?? state.在场人物, cardData?.角色面板 ?? state.角色面板]) {
+    for (const {name, data} of rows(source)) {
+      const key = canonical(name)
+      if (!affinityPortraits.has(key)) continue
+      const score = data.好感度
+      if (typeof score !== 'number' && !(typeof score === 'string' && score.trim())) continue
+      if (Number.isFinite(Number(score))) values.set(key, Number(score))
+    }
+  }
+  for (const {name, floor} of chat.codex ?? []) {
+    if (!affinityPortraits.has(name) || values.has(name) || floor === undefined) continue
+    const panel = chat.messages[floor]?.variablesAfter.state.角色面板.find(p => canonical(p.姓名) === name)
+    if (panel) values.set(name, panel.好感度)
+  }
+  return values
 }
 
-// One roll per character on page load. All views follow the same choice until reload.
+export function portraitOptions(name: string, affinity = 0) {
+  const first = fixedPortraits.get(name) ?? linkedPortraits.get(name)
+  if (!first) return []
+  const extras = alternatePortraits.get(name) ?? []
+  if (affinityPortraits.has(name)) {
+    if (!(affinity >= 80)) return [first]
+    return name === '梦涵' ? [...extras] : [...extras, first]
+  }
+  return [first, ...extras]
+}
+
+// Only the original random sets roll. The three 40k sets always start on the primary art.
 export function createPortraitSelection(random = Math.random) {
   const indices = new Map<string, number>()
-  for (const name of alternatePortraits.keys()) {
+  for (const name of ['降尘', '赵琰']) {
     indices.set(name, Math.floor(random() * portraitOptions(name).length))
   }
   const listeners = new Set<() => void>()
   return {
-    current(name: string) {
-      const index = indices.get(name)
-      return index === undefined ? fixedPortraits.get(name) ?? linkedPortraits.get(name) : portraitOptions(name)[index]
+    current(name: string, affinity = 0) {
+      const options = portraitOptions(name, affinity)
+      return options[indices.get(name) ?? 0] ?? options[0]
     },
-    next(name: string) {
-      const index = indices.get(name)
-      if (index === undefined) return
-      indices.set(name, (index + 1) % portraitOptions(name).length)
+    next(name: string, affinity = 0) {
+      const count = portraitOptions(name, affinity).length
+      if (count < 2) return
+      indices.set(name, ((indices.get(name) ?? 0) + 1) % count)
       listeners.forEach(notify => notify())
+    },
+    clearLocked(affinities: ReadonlyMap<string, number>) {
+      for (const name of affinityPortraits) {
+        if (portraitOptions(name, affinities.get(name)).length < 2) indices.delete(name)
+      }
     },
     subscribe(notify: () => void) {
       listeners.add(notify)
@@ -139,9 +292,13 @@ export function createPortraitSelection(random = Math.random) {
   }
 }
 
-const publicUrls = new Set([...linkedPortraits.keys()].flatMap(portraitOptions))
+const publicUrls = new Set([...linkedPortraits.values(), ...[...alternatePortraits.values()].flat()])
+const itemUrls = new Set(Object.values(itemArt).filter(Boolean))
+export function isLinkedPortrait(url: string) {
+  return publicUrls.has(url)
+}
 export function portraitOrigin(url: string) {
-  if (publicUrls.has(url) && url.startsWith(cdn)) {
+  if ((publicUrls.has(url) || itemUrls.has(url)) && url.startsWith(cdn)) {
     return 'https://raw.githubusercontent.com/weiwei2222661/-2/' + url.slice(cdn.length)
   }
 }

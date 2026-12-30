@@ -1,27 +1,32 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
-import { canonical, ensureCodex, mortalRoster, spiritRoster } from '../src/codex.ts'
-import { createPortraitSelection, linkedPortraits, portraitOptions, portraitOrigin, scenePortraitName } from '../src/linkedPortraits.ts'
+import { canonical, ensureCodex, mortalRoster, spiritRoster, demonRoster } from '../src/codex.ts'
+import { createPortraitSelection, linkedPortraits, portraitAffinities, portraitOptions, portraitOrigin, scenePortraitName } from '../src/linkedPortraits.ts'
 import { loadPortrait, preloadPortraits } from '../src/portraitCache.ts'
+import { collectionList, itemKey, medicineType } from '../src/catalog.ts'
+import itemArt from '../src/card/item-art.json' with { type: 'json' }
 
 const art = [...linkedPortraits].filter(([name]) => name !== '月姬')
 const urls = art.map(([, url]) => url)
 const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type': 'image/png' } })
 
-test('hosted originals cover 85 mortal profiles, 47 spirit profiles and one beast', () => {
-  assert.equal(art.length, 133)
-  const all = art.flatMap(([name]) => portraitOptions(name))
-  assert.equal(all.length, 136)
+test('hosted originals cover all three realms, scene-only roles and one beast', () => {
+  assert.equal(art.length, 236)
+  const all = art.flatMap(([name]) => [...new Set([...portraitOptions(name), ...portraitOptions(name, 80)])])
+  assert.equal(all.length, 244)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
     assert.equal(new URL(portraitOrigin(url)).origin, 'https://raw.githubusercontent.com')
   }
   const coverage = roster => roster.filter(p => art.some(([name]) => name === p.name))
-  assert.equal(coverage(mortalRoster).length, 85)
-  assert.equal(coverage(spiritRoster).length, 47)
-  assert.deepEqual(art.filter(([name]) => ![...mortalRoster, ...spiritRoster].some(p => p.name === name)).map(([n]) => n), ['殷凫'])
+  assert.equal(coverage(mortalRoster).length, 88)
+  assert.equal(coverage(spiritRoster).length, 133)
+  assert.equal(coverage(demonRoster).length, 9)
+  const roster = [...mortalRoster, ...spiritRoster, ...demonRoster]
+  assert.deepEqual(new Set(art.filter(([name]) => !roster.some(p => p.name === name)).map(([n]) => n)),
+    new Set(['殷凫', '旱魃', '后卿', '将臣', '阴罗宗长老', '阴罗宗宗主', '赢勾']))
   assert.equal(canonical('新月姬'), '月姬')
   assert.equal(canonical('阿芸-艾尼瓦尔'), '阿芸·艾尼瓦尔')
   assert.doesNotMatch(linkedPortraits.get(canonical('托娅')), /@main/)
@@ -37,7 +42,7 @@ test('馋影、姜雪柔和饕雪在图鉴与在场面板共用一张图床立�
 
 test('the two new folders resolve to 51 images for 49 existing characters', () => {
   const batch = art.flatMap(([name]) => portraitOptions(name)
-    .filter(url => url.includes('/lingjie')).map(url => ({ name, url })))
+    .filter(url => /\/lingjie2?\//.test(url)).map(url => ({ name, url })))
   assert.equal(batch.length, 51)
   assert.equal(new Set(batch.map(row => row.name)).size, 49)
   for (const {name, url} of batch) {
@@ -107,13 +112,19 @@ test('new portraits resolve to the supplied originals and keep the working versi
   for (const name of ['天蝶', '柳飞絮', '新柳飞絮']) {
     assert.deepEqual(portraitOptions(canonical(name)), [linkedPortraits.get(canonical(name))])
   }
-  assert.equal(file('张百辟'), '970674580838bdac925e26978c040f8b.png')
-  assert.equal(file('梵天'), '82b8683f8e16f743434a774b3aaa5149.png')
+  assert.equal(file('张百辟'), 'b518c74678a99d88a7a8e167d48439c6.png')
+  assert.equal(file('梵天'), '5027ef8cf5cf9e681494e5ff1dcc28fd.png')
   assert.equal(canonical('婵儿'), '杨婵')
-  assert.equal(file('新司命玄'), '司命玄.png')
+  assert.equal(file('新司命玄'), '8312d5252824dc48d1b4d8e5ea2fb976.png')
+  for (const name of ['万骸老祖','梵天','夜烬','王腾','司命玄','渊煞魔王','张百辟','叱骨','梵楚','离恨','萧衍','罗刹雪']) {
+    assert.equal(portraitOptions(name).length, 1)
+    assert.match(linkedPortraits.get(name), /\/fnajiejiaose2\//)
+  }
+  assert.doesNotMatch(linkedPortraits.get('袁天罡'), /@main/)
+  for (const alias of ['阴罗宗主','阴罗宗太上长老','嬴勾']) assert.ok(linkedPortraits.has(scenePortraitName(alias)))
   assert.equal(file('姬灵均'), '33d010f0ee92c50708d61f35b0a19fce.png')
   assert.equal(file('阿芸-艾尼瓦尔'), '5b7d083ceefae16bdecec4b2fea4a582.png')
-  for (const name of ['ChatGPT', '凰', '勿忘', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
+  for (const name of ['ChatGPT', '凰', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
     '曦瑶', '林清雪', '神斩', '素手医师', '莲隐师太', '烛云', '聆溪', '逅卿']) {
     assert.equal(file(name), name + '.png')
   }
@@ -131,12 +142,70 @@ test('撤下的三张旧图不会从角色别名、切换或本地缓存重新�
     assert.ok(mortalRoster.some(p => p.name === name))
     const old = 'https://fastly.jsdelivr.net/gh/weiwei2222661/-2@main/png/' + name + '.png'
     stored.set(old, new Response('old', { headers: { 'x-saved-at': String(Date.now()) } }))
-    assert.deepEqual(portraitOptions(name), [])
+    const file = { 古月阴荒: 'a5710efba51d374c7cbd0ae0150e2e83', 杨婵: '4d7487d6cc1793d8ea1015c1deca0ce5', 罗刹雪: '21ab530d8c9de1d3690c0fd3ed18a2d3' }[name]
+    assert.deepEqual(portraitOptions(name).map(url => url.split('/').at(-1)), [file + '.png'])
     session.next(name)
-    assert.equal(session.current(name), undefined)
+    assert.equal(session.current(name), linkedPortraits.get(name))
     assert.equal(await loadPortrait(old), undefined)
   }
   assert.equal(calls.length, 0)
+})
+
+test('三套 40K 立绘默认显示机甲，可以手动往返切换', () => {
+  const session = createPortraitSelection(() => 0.99)
+  for (const [name, file] of Object.entries({
+    墨徒驷: '33fff00c49998ae132ca4b3d1d9eec57', 墨幽乾: '6397c53c5afdd127f99f1956c0d5e177', 墨余晖: 'ab0c92b5cadb724f966b23074e100b87',
+  })) {
+    const [first, other] = portraitOptions(name)
+    assert.equal(first.split('/').at(-1), file + '.png')
+    assert.equal(session.current(name), first)
+    session.next(name)
+    assert.ok(other && session.current(name) === other)
+    session.next(name)
+    assert.equal(session.current(name), first)
+  }
+})
+
+test('巴尔到 80 自动显示指定红发立绘，可换回机甲，回档后重新判断', () => {
+  const name = scenePortraitName('烬夜圣祖·巴尔')
+  assert.equal(name, scenePortraitName('巴尔'))
+  const session = createPortraitSelection(() => 0.99)
+  const mech = session.current(name)
+  assert.match(mech, /345115640b83ae4f313263ed245ab868\.png$/)
+  for (const score of [undefined, NaN, 0, 79]) {
+    assert.deepEqual(portraitOptions(name, score), [mech])
+    session.next(name, score)
+  }
+  const red = session.current(name, 80)
+  assert.match(red, /909ff4c3ffee9bc189c88784357e70ea\.png$/)
+  assert.deepEqual(portraitOptions(name, 80), [red, mech])
+  session.next(name, 80)
+  assert.equal(session.current(name, 90), mech)
+  assert.equal(createPortraitSelection().current(name, 90), red)
+  session.clearLocked(new Map([[name, 79]]))
+  assert.equal(session.current(name, 79), mech)
+  assert.equal(session.current(name, 80), red)
+})
+
+test('梦涵按当前好感度自动换装，预加载仅取当前颜色', () => {
+  const name = scenePortraitName('新梦涵')
+  const session = createPortraitSelection()
+  for (const score of [0, 79, 80, 100, 50]) {
+    const src = session.current(name, score)
+    assert.match(src, score >= 80 ? /43476e86ce9501ac37953e2ee966373c\.png$/ : /Q%40SOZX\]SK5\(M_RR~VH8%609GY\.png$/)
+    session.next(name, score)
+    assert.deepEqual(portraitOptions(name, score), [src])
+  }
+})
+
+test('好感度按当前档的面板与在场别名读取，离场取最近面板，不取历史峰值', () => {
+  const variables = {state: {在场人物: [], 角色面板: []}}
+  const chat = {variables, codex: [{name:'烬夜圣祖', floor:0, peak:100}, {name:'梦涵', peak:100}],
+    messages: [{variablesAfter: {state: {角色面板: [{姓名:'巴尔', 好感度:79}]}}}]}
+  assert.deepEqual([...portraitAffinities(chat)], [['烬夜圣祖',79]])
+  variables.cardData = {在场人物: {'新梦涵':{好感度:'80'}, 巴尔:{好感度:90}}, 角色面板: {'烬夜圣祖·巴尔':{好感度:0}}}
+  assert.deepEqual([...portraitAffinities(chat)], [['梦涵',80],['烬夜圣祖',0]])
+  assert.equal(portraitAffinities({variables:{state:{角色面板:[{姓名:'巴尔',好感度:80}]}}}).get('烬夜圣祖'), 80)
 })
 
 test('降尘 rolls once per page, shares the selected art across aliases, and cycles by hand', () => {
@@ -192,6 +261,23 @@ function mockBrowser(t) {
   }
   return { stored, calls }
 }
+
+test('灵药鉴赏的药材和丹药使用同名图床原图，年份别名共用缓存', async t => {
+  const meds = collectionList([], '灵界', '灵药鉴赏')
+  assert.equal(meds.filter(m => medicineType(m) === '丹药').length, 37)
+  assert.equal(meds.filter(m => medicineType(m) === '药草').length, 51)
+  const urlFor = name => itemArt[itemKey({kind:'灵药鉴赏', name})]
+  for (const {name} of meds) {
+    const url = urlFor(name)
+    assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
+    assert.ok(portraitOrigin(url).endsWith('/lingjiedanyao/' + name + '.png'))
+    if (name === '天躯果' || name === '化灵露') assert.doesNotMatch(url, /@main/)
+  }
+  const { calls } = mockBrowser(t)
+  await loadPortrait(urlFor('养魂木（千年）'))
+  await loadPortrait(urlFor('养魂木'))
+  assert.deepEqual(calls.map(c => c.url), [urlFor('养魂木')])
+})
 
 test('shared requests use the hosted URL as the key and refresh after 90 days', async t => {
   const { stored, calls } = mockBrowser(t)

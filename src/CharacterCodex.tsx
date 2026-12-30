@@ -4,7 +4,7 @@ import type { ChatSession } from './sillytavern/chat'
 import { canonical, chapters, encounters, matchesProfile, rosterForRealm, ensureCodex, type Encounter, type Episode, type Profile } from './codex'
 import { linkedPortraits, portraitOptions } from './linkedPortraits'
 import { PortraitImage, PortraitSwitch } from './PortraitImage'
-import { useLinkedPortrait } from './usePortrait'
+import { useLinkedPortrait, usePortraitAffinities } from './usePortrait'
 import { preloadPortraits } from './portraitCache'
 import { collectionList, isOpenRealm, realms, sections, medicineType, medicineTypes, type MedicineType, type Category, type Discovery, type Realm, type Section, introduction } from './catalog'
 import { ItemIllustration } from './ItemIllustration'
@@ -120,6 +120,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   const [region,setRegion] = useState('')
   const [leaf,select] = useState<Leaf>()
   const [episode,play] = useState<Episode>()
+  const affinities = usePortraitAffinities()
   const book = useMemo(() => {
     const current=ensureCodex(chat)
     const seen=encounters(current)
@@ -131,9 +132,9 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
       return [...people,...goods].sort((a:Leaf,b:Leaf)=>Number(!!(b.met||b.item))-Number(!!(a.met||a.item)))
     }
     const beasts=items.filter(e=>isOpenRealm(e.realm) && e.kind==='灵兽').map(e=>e.name)
-    const art=[...seen.keys(),...beasts].flatMap(name=>portraitOptions(canonical(name)))
+    const art=[...seen.keys(),...beasts].map(canonical).flatMap(name=>portraitOptions(name,affinities.get(name)))
     return {entries,art,count:(r:Realm)=>rosterForRealm(r).filter(p=>seen.has(p.name)).length+items.filter(e=>e.realm===r).length}
-  },[chat])
+  },[chat,affinities])
   useEffect(() => preloadPortraits(book.art), [book])
   const entries=realm && category ? book.entries(realm,category) : []
   const groups=category==='灵药鉴赏' ? medicineTypes.map(type=>({

@@ -3,8 +3,8 @@ import { Camera, ChevronRight, Footprints, MapPin, RotateCcw, UserRound } from '
 import { characterName } from './sillytavern/character-panels'
 import type { ZhutianGameState } from './gameState'
 import { CloudThunderFrame } from './ImperialMotifs'
-import { readPortrait, useLinkedPortrait, usePortrait } from './usePortrait'
-import { portraitOptions, scenePortraitName } from './linkedPortraits'
+import { readPortrait, useLinkedPortrait, usePortrait, usePortraitAffinities } from './usePortrait'
+import { isLinkedPortrait, portraitOptions, scenePortraitName } from './linkedPortraits'
 import { PortraitImage, PortraitSwitch } from './PortraitImage'
 import { preloadPortraits } from './portraitCache'
 import { usePublishedPortraits } from './sillytavern/published'
@@ -21,13 +21,12 @@ type Props = {
 
 const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
 const preview = '/portraits/scene-preview.jpg'
-const awaitingPortrait = new Set(['古月阴荒', '杨婵', '罗刹雪'])
 
 function CastImage({ name, src, thumbnail = false }: { name: string; src?: string | null; thumbnail?: boolean }) {
   const initial = name.trim()[0]
   const fallback = thumbnail ? initial : <span className="ink-title">{initial}</span>
-  if (!src || (src === preview && awaitingPortrait.has(scenePortraitName(name)))) return fallback
-  const face = src === preview ? 'preview-face' : portraitOptions(scenePortraitName(name)).includes(src) ? 'linked-face' : undefined
+  if (!src) return fallback
+  const face = src === preview ? 'preview-face' : isLinkedPortrait(src) ? 'linked-face' : undefined
   return <PortraitImage className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
     lazy={thumbnail} fallback={fallback} />
 }
@@ -74,9 +73,12 @@ export function SceneCast(props: Props) {
     return [...roster.values()]
   }, [props.people])
   const portraits = usePublishedPortraits()
-  useEffect(() => preloadPortraits(people.flatMap(({ 姓名 }) =>
-    portraits.has(姓名.trim()) || readPortrait(portraitKey(opening, 姓名)) ? [] : portraitOptions(scenePortraitName(姓名))
-  )), [people, opening, portraits])
+  const affinities = usePortraitAffinities()
+  useEffect(() => preloadPortraits(people.flatMap(({ 姓名 }) => {
+    if (portraits.has(姓名.trim()) || readPortrait(portraitKey(opening, 姓名))) return []
+    const key = scenePortraitName(姓名)
+    return portraitOptions(key, affinities.get(key))
+  })), [people, opening, portraits, affinities])
   const [name, select] = useState('')
   const index = Math.max(0, people.findIndex(person => person.姓名 === name))
   const person = people[index]

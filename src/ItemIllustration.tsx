@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { itemKey, type Section } from './catalog'
+import { PortraitImage } from './PortraitImage'
 import illustrations from './card/item-art.json'
 
 const urls: Record<string, string> = illustrations
@@ -11,18 +12,14 @@ const sheets = {
 type Props = { kind: Section; name: string; fallback: (failed: boolean) => ReactNode }
 
 export function ItemIllustration({ kind, name, fallback }: Props) {
-  const [failedUrl, setFailedUrl] = useState('')
   const url = urls[itemKey({kind, name})]?.trim()
-  if (url && url !== failedUrl) {
-    return <img src={url} alt={name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailedUrl(url)} />
-  }
   const sheet = kind === '灵药鉴赏' || kind === '功法鉴赏' ? sheets[kind] : undefined
   const index = sheet?.names.indexOf(name) ?? -1
-  if (sheet && index >= 0) {
-    return <span role="img" aria-label={name} style={{
+  const backup = sheet && index >= 0
+    ? <span role="img" aria-label={name} style={{
       backgroundImage: 'url(/ornaments/codex-' + sheet.file + '.webp)',
       backgroundPosition: (index % 3) * 50 + '% ' + Math.floor(index / 3) * 100 + '%',
     }} />
-  }
-  return fallback(!!url)
+    : fallback(!!url)
+  return url ? <PortraitImage src={url} alt={name} lazy fallback={backup} /> : backup
 }

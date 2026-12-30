@@ -1,11 +1,29 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { createPortraitSelection } from './linkedPortraits'
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortraitSelection, portraitAffinities, portraitOptions } from './linkedPortraits'
+import type { ChatSession } from './sillytavern/chat'
 
-const selection = createPortraitSelection()
-export const switchPortrait = selection.next
+export const PortraitContext = createContext({selection: createPortraitSelection(), affinities: new Map<string, number>()})
+
+export function usePortraitState(chat: ChatSession) {
+  const scope = useMemo(() => ({saveId: chat.id, selection: createPortraitSelection()}), [chat.id])
+  const value = useMemo(() => ({...scope, affinities: portraitAffinities(chat)}), [chat, scope])
+  useEffect(() => value.selection.clearLocked(value.affinities), [value])
+  return value
+}
+
+export function usePortraitAffinities() {
+  return useContext(PortraitContext).affinities
+}
+
+export function usePortraitChoice(name: string) {
+  const {selection, affinities} = useContext(PortraitContext)
+  const score = affinities.get(name)
+  const src = useSyncExternalStore(selection.subscribe, () => selection.current(name, score))
+  return {src, options: portraitOptions(name, score), next: () => selection.next(name, score)}
+}
 
 export function useLinkedPortrait(name: string) {
-  return useSyncExternalStore(selection.subscribe, () => selection.current(name))
+  return usePortraitChoice(name).src
 }
 
 const maxFileBytes = 15 * 1024 * 1024

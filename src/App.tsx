@@ -28,6 +28,7 @@ import { characterName, uniqueCharacterNames } from './sillytavern/character-pan
 import { sortedRows, type Sort } from './ledgerSort'
 import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
+import { PortraitContext, usePortraitState } from './usePortrait'
 import { SceneBackdrop } from './SceneBackdrop'
 import { ChroniclePanel } from './ChroniclePanel'
 import { vitality } from './calendar'
@@ -116,6 +117,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   onReturnMenu: () => void
 }) {
   const [chat, setChat] = useState(() => resume ? restoreScenes(resume) : createCardChat(start, mode, name, identity))
+  const portraits = usePortraitState(chat)
   const reading = useReading()
   // Keep the previous score until the next floor is saved, even during a reroll.
   const music = useStoryMusic(chat)
@@ -524,7 +526,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   const systemButtons = panels.map(({ key, name }, index) => <button key={key} id={`btn-hanging-${key}`} className="ink-tab" {...panelIntent(key)} aria-current={systemPage === 'ledger' && panel === index ? 'true' : undefined} onClick={() => openSystems(index)}><InkWashTab /><small>0{index + 1}</small><span className="ink-title">{name}</span></button>)
   const overlayNames: Record<Overlay, string> = { memory: '记忆库', archive: '存档与楼层分支', presets: '天机预设', shop: 'MudShooter的小卖部', detail: details[1] ?? '详情', confirm: '请确认' }
 
-  return <div className="game" data-mobile-panel={mobilePanel} style={reading.style} data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
+  return <PortraitContext.Provider value={portraits}><div className="game" data-mobile-panel={mobilePanel} style={reading.style} data-dao={dao} data-view={systemsOpen ? 'systems' : 'narrative'}>
     <header className="topbar">
       <div className="brand"><CangxuanBrandSeal /><div><h1>诸天<span> · </span>苍玄界</h1><p><MapPin size={12} aria-hidden="true" /><span className="location-path">{location.当前界域}／{location.当前大域}／{location.当前区域}／</span>{location.当前场景}</p></div></div>
       <button type="button" className="jump-latest" ref={latestButton} hidden aria-label="回到最新" title="回到最新" onClick={() => {
@@ -760,7 +762,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
       {overlay && toast && <div className="toast dialog-toast" role="status"><ImperialSealBadge text="天机" />{toast}{showFlash && <SwordFlash key={toast} />}</div>}
     </dialog>
     {!overlay && <div className="toast-container" aria-live="polite">{toast && <div className="toast"><ImperialSealBadge text="天机" />{toast}</div>}</div>}
-  </div>
+  </div></PortraitContext.Provider>
 }
 
 export default App
