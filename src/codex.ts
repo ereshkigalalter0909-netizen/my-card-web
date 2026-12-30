@@ -9,17 +9,19 @@ import type { ChatSession, Variables } from './sillytavern/chat'
 import type { ZhutianGameState } from './gameState'
 
 export type Profile = typeof roster[number] & {realm:Realm; office?:string; titles?:string[]}
+// 宸昭元皇飞升前后各有小传，两卷沿用同一份初遇记录。
+const immortalRoster:Profile[]=immortal.map(p=>({...p,realm:'仙界' as const}))
 export const profiles:Profile[] = [
   ...roster.map(p=>({...p,realm:'凡界' as const})),
   ...spirit.map(p=>({...p,realm:'灵界' as const})),
-  ...immortal.map(p=>({...p,realm:'仙界' as const})),
+  ...immortalRoster.filter(p=>p.name!=='宸昭元皇'),
   ...additional.filter((p):p is Profile=>isRealm(p.realm)),
 ]
 export const mortalRoster = profiles.filter(p=>p.realm==='凡界')
 export const spiritRoster = profiles.filter(p=>p.realm==='灵界')
 // 惛飏来自魔界，封印地在灵界。两卷共用同一份小传与初遇记录。
 export const demonRoster = profiles.filter(p=>p.realm==='魔界' || p.name==='惛飏圣祖')
-const rosters = {凡界:mortalRoster,灵界:spiritRoster,魔界:demonRoster,仙界:profiles.filter(p=>p.realm==='仙界')}
+const rosters = {凡界:mortalRoster,灵界:spiritRoster,魔界:demonRoster,仙界:immortalRoster}
 export const rosterForRealm = (realm:Realm)=>rosters[realm]
 export const levels = [60,80,100] as const
 type Level = typeof levels[number]
@@ -63,7 +65,7 @@ export function canonical(name:string) {
 }
 export function matchesProfile(name:string,query:string) {
   if(name.includes(query) || name===canonical(query)) return true
-  if(immortal.some(p=>p.name===name && p.office.includes(query))) return true
+  if(immortal.some(p=>p.name===name && (p.office.includes(query) || p.place.includes(query)))) return true
   for(const [alias,target] of aliases) if(target===name && alias.includes(query)) return true
   return false
 }
@@ -98,7 +100,7 @@ const spiritOpeningRevision=9
 const demonOpeningRevision=12
 const cultivationRevision=13
 const immortalOpeningRevision=14
-const revision=immortalOpeningRevision
+const revision=15
 // Older saves may record these characters only in the beast panel, regardless of their codex category.
 const beastPanelCharacters = new Set([
   '幽蘅','殷姤','降尘','涵妭','逅卿','万蛊之祖',
@@ -119,6 +121,7 @@ function observe(found:Map<string,CodexEntry>, variables:Variables, floor:number
     const home=available.get(name)
     const visiting=(realm==='灵界' && (travelers.has(name) || home==='魔界'))
       || (realm==='魔界' && name==='惛飏圣祖')
+      || (realm==='仙界' && name==='宸昭元皇')
     if((home===(realm||'凡界') || visiting) && !found.has(name)) found.set(name,{name,first})
   }
   for(const p of state.角色面板) {

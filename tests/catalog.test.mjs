@@ -429,7 +429,7 @@ test('只有人物索引的旧存档补录历史，回退仍保留，新存档�
 const immortalScene=(state={},data={})=>scene({世界定位:{当前界域:'仙界',当前场景:'老君山'},...state},data)
 test('仙界名录分清玄枢与天枢，七子皆男，合称可检索但不批量解锁',()=>{
   const people=rosterForRealm('仙界')
-  assert.equal(people.length,27)
+  assert.equal(people.length,33)
   const seven=people.filter(p=>matchesProfile(p.name,'玉清七子'))
   assert.deepEqual(seven.map(p=>p.name),['玄枢真人','瑶光真人','开阳真人','玉衡真人','天权真人','天玑真人','天枢真人'])
   assert.ok(seven.every(p=>p.sex==='男' && p.bio.includes('北斗伏魔剑阵')))
@@ -464,4 +464,36 @@ test('仙界丹方保留药龄与数量，药材合并，仙兽、仙器和修�
   const list=collectionList(chat.discoveries,'仙界','灵药鉴赏')
   assert.equal(list.filter(e=>medicineType(e)==='丹药').length,24)
   assert.equal(list.filter(e=>e.name.startsWith('混沌青莲子')).length,1)
+})
+
+test('仙界增补可按名号和地点查人，元皇两卷小传各自独立，初遇沿用最早记录',()=>{
+  const people=rosterForRealm('仙界')
+  const emperor='宸昭元皇'
+  assert.equal(spiritRoster.find(p=>p.name===emperor).place,'玄黄镇渊陵')
+  assert.equal(people.find(p=>p.name===emperor).place,'人皇阁')
+  assert.equal(profiles.filter(p=>p.name===emperor).length,1)
+  for(const [alias,name,place] of [
+    ['轩辕皇',emperor,'人皇阁'],['人皇后','月后','人皇阁'],['凛儿','轩辕凛','夏禾城'],
+    ['千臂魔尊','幽魂魔尊','生死门'],['羿尊','大羿','落日山'],['披甲散发玄天影','真武残念','真武秘境'],
+  ]) {
+    assert.equal(canonical(alias),name)
+    assert.ok(matchesProfile(name,place))
+  }
+  const ascended=immortalScene({世界定位:{当前界域:'仙界',当前场景:'人皇阁'},在场人物:[{姓名:'元皇'},{姓名:'月后娘娘'}]})
+  const past=scene({世界定位:{当前界域:'灵界',当前场景:'玄黄镇渊陵'},在场人物:[{姓名:emperor}]})
+  assert.equal(encounters(ensureCodex(save(past,ascended))).get(emperor).first,'玄黄镇渊陵')
+  const indexed=ensureCodex({...save(ascended,immortalScene()),codexRevision:14,codex:[{name:'大羿',first:'落日山'}],discoveries:[]})
+  assert.equal(encounters(indexed).get(emperor).first,'人皇阁')
+  assert.equal(encounters(indexed).get('大羿').first,'落日山')
+  assert.equal(encounters(indexed).get('月后').first,'人皇阁')
+})
+
+test('应龙以仙兽收录，两种名号与四件仙器不会重复解锁',()=>{
+  const chat=ensureCodex(save(immortalScene({在场人物:[{姓名:'龙尊'},{姓名:'应龙神兽'}]},{
+    用户面板:{持有物品:{射日神弓:{},盘龙雕纹射日神弓:{},龙吞口重刃:{},天珠:{},北宸玄甲:{}}}
+  })))
+  assert.deepEqual(chat.discoveries.filter(e=>e.kind==='灵兽').map(e=>e.name),['应龙'])
+  assert.equal(encounters(chat).has('应龙'),false)
+  assert.deepEqual(chat.discoveries.filter(e=>e.kind==='法器鉴赏').map(e=>e.name).sort(),['盘龙雕纹射日神弓','玄黑龙吞口重刃','天珠','北宸玄甲'].sort())
+  assert.ok(chat.discoveries.every(e=>e.realm==='仙界' && introduction(e).length>20))
 })
