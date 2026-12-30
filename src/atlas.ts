@@ -1,4 +1,6 @@
 import { spiritLeads } from './atlas-spirit-leads.ts'
+import immortalData from './atlas-immortal.json' with { type: 'json' }
+import { immortalCity, immortalLeads, immortalPeople, immortalTitles } from './atlas-immortal.ts'
 import demonData from './atlas-demon.json' with { type: 'json' }
 import { demonCity, demonLeads, demonPeople, demonTitles } from './atlas-demon.ts'
 import { atlasIndex, atlasRealm, listedRoster, landmarksFor, resolvePosition, type Association } from './atlas-lore.ts'
@@ -7,7 +9,7 @@ import spiritData from './atlas-spirit.json' with { type: 'json' }
 import type { ZhutianGameState } from './gameState'
 import { mortalPeople, spiritPeople } from './atlas-people.ts'
 
-export type AtlasRealm = '凡界' | '灵界' | '魔界'
+export type AtlasRealm = '凡界' | '灵界' | '魔界' | '仙界'
 export type AtlasLayer = AtlasRealm | '水下'
 // Older callers pass a boolean for the spirit chart.
 export function mapRealm(selector:AtlasLayer | boolean):AtlasRealm {
@@ -22,16 +24,24 @@ const readPlaces = (rows: (string|number)[][], realm: AtlasRealm) =>
 export const places = readPlaces(data,'凡界')
 export const spiritPlaces = readPlaces(spiritData,'灵界')
 export const demonPlaces = readPlaces(demonData,'魔界')
-export const realmPlaces={凡界:places,灵界:spiritPlaces,魔界:demonPlaces}
+export const immortalPlaces = readPlaces(immortalData,'仙界')
+export const realmPlaces={凡界:places,灵界:spiritPlaces,魔界:demonPlaces,仙界:immortalPlaces}
 export type Place = typeof places[number]
 
 const standardLandmarks=landmarksFor(places)
 export const spiritLandmarks=landmarksFor(spiritPlaces)
 export const demonLandmarks=landmarksFor(demonPlaces)
+export const immortalLandmarks=landmarksFor(immortalPlaces)
 const mortalRoster=listedRoster(standardLandmarks,mortalPeople)
 const spiritRoster=listedRoster(spiritLandmarks,spiritPeople)
 const demonRoster={...listedRoster(demonLandmarks,demonPeople),aliases:new Map(Object.entries(demonTitles))}
-const rosters={凡界:mortalRoster,灵界:spiritRoster,魔界:demonRoster}
+const immortalListed=listedRoster(immortalLandmarks,immortalPeople)
+const immortalRoster={
+  ...immortalListed,
+  visible:new Set(immortalListed.links.map(([,name])=>name)),
+  aliases:immortalTitles,
+}
+const rosters={凡界:mortalRoster,灵界:spiritRoster,魔界:demonRoster,仙界:immortalRoster}
 export function locate(state: ZhutianGameState, landmarks=standardLandmarks) {
   const w = state.世界定位
   if (w.当前界域 !== atlasRealm(landmarks)) return
@@ -55,6 +65,7 @@ const leads: Lead[] = [
 export function atlasLeads(state:ZhutianGameState, selector:AtlasLayer | boolean):Lead[] {
   const realm=mapRealm(selector)
   if (realm==='魔界') return demonLeads
+  if (realm==='仙界') return immortalLeads
   if (realm==='灵界') return spiritLeads
   const sect=state.用户面板.所属势力
   const rules=[...leads]
@@ -74,6 +85,7 @@ export function atlasDetails(place: Place, state: ZhutianGameState, flags: Recor
   const realm=mapRealm(place.layer)
   const here = locate(state,landmarks)
   const nearby = (p: Place) => p === place || (place.kind === 'R' && place.name === p.region)
+    || (realm==='仙界' && immortalCity[p.name]===place.name)
     || (realm==='魔界' && demonCity[p.name]===place.name)
     || (place.name==='钧天溟海域' && p.layer==='水下')
     || (place.kind==='S' && p.region==='四海' && p.name.startsWith(place.name))
@@ -100,7 +112,9 @@ export function atlasDetails(place: Place, state: ZhutianGameState, flags: Recor
         const fallback=named.length===1 ? named[0] : state.世界定位.当前界域
         const stops=text.split(key).slice(0,-1)
         if (!stops.some(stop=>{
-          const prefix=stop.match(/(凡界|灵界|魔界)(?:[·\s/：:—-]+[\u4e00-\u9fa5]+大陆)?[·\s/：:—-]*$/)?.[1]
+          const prefix=stop.match(/(凡界|灵界|魔界|仙界)(?:[·\s/：:—-]+[\u4e00-\u9fa5]+(?:大陆|仙域))?[·\s/：:—-]*$/)?.[1]
+          const region=stop.match(/([\u4e00-\u9fa5]{2}仙域)[·\s/：:—-]*$/)?.[1]
+          if (!prefix && region && immortalLandmarks.get(region)?.major) return realm==='仙界'
           return (prefix ?? fallback)===realm
         })) continue
       }

@@ -1,3 +1,4 @@
+import { immortalAliases } from './atlas-immortal.ts'
 import { demonAliases } from './atlas-demon.ts'
 import type { ZhutianGameState } from './gameState'
 import type { Place } from './atlas'
@@ -46,7 +47,7 @@ export function atlasRealm(landmarks:Map<string,Place>) {
 
 export function landmarksFor(places:Place[]) {
   const sites=new Map(places.map(p=>[p.name,p]))
-  const names={凡界:alternatives,灵界:spiritAliases,魔界:demonAliases}
+  const names={凡界:alternatives,灵界:spiritAliases,魔界:demonAliases,仙界:immortalAliases}
   for (const [alias,name] of Object.entries(names[atlasRealm(sites)])) {
     const p=sites.get(name)
     if(p) sites.set(alias,p)
@@ -64,6 +65,13 @@ function outside(location:string,realm:ReturnType<typeof atlasRealm>) {
 }
 
 function findSite(text:string, landmarks:Map<string,Place>, major:boolean) {
+  // A short inner hall can follow a longer parent name, e.g. 天庭洞天·监天塔.
+  if (!major && atlasRealm(landmarks)==='仙界') {
+    for (const part of text.split(/[·/－—>＞→|｜,，：:、\s]+/).reverse()) {
+      const site=landmarks.get(part)
+      if (site && !site.major) return site
+    }
+  }
   let found:Place|undefined, length=0
   for (const [key,p] of landmarks) {
     if (major===p.major && key.length>length && text.includes(key)) {

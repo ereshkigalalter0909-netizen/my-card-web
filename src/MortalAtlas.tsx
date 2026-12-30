@@ -5,12 +5,12 @@ import { PortraitFace } from './SceneCast'
 import type { ZhutianGameState } from './gameState'
 import { atlasDetails, indexAtlas, locate, realmPlaces, mapRealm, spiritPlaces, spiritLandmarks, type AtlasLayer, type Place } from './atlas'
 import { atlasPixels, sheetPixels, atlasTiles } from './atlas-tiles'
-import { domainPaths, spiritPaths, demonPaths, scrolls } from './atlas-zones'
+import { domainPaths, spiritPaths, demonPaths, immortalPaths, scrolls } from './atlas-zones'
 import './atlas.css'
 
 const W=1672, H=941
-const layerNames:Record<AtlasLayer,string> = {凡界:'凡界舆图',灵界:'灵界舆图',水下:'钧天溟海底',魔界:'魔界舆图'}
-const layers:AtlasLayer[] = ['凡界','灵界','水下','魔界']
+const layerNames:Record<AtlasLayer,string> = {凡界:'凡界舆图',灵界:'灵界舆图',水下:'钧天溟海底',魔界:'魔界舆图',仙界:'仙界舆图'}
+const layers:AtlasLayer[] = ['凡界','灵界','水下','魔界','仙界']
 type Point = {x:number;y:number}
 // Clearance below a gate for the market stalls, docks or terrace in the painting.
 const frontage:Record<string,number> = {百毒城:26, 洛水城:23, 鎏沙梵天城:18, 天澜城:15, 清和仙都:13}
@@ -34,13 +34,13 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const [layer,setLayer]=useState<AtlasLayer>(()=>{
     const realm=state.世界定位.当前界域
     if(realm==='灵界') return locate(state,spiritLandmarks)?.layer ?? '灵界'
-    return realm==='魔界' ? '魔界' : '凡界'
+    return realm==='魔界' || realm==='仙界' ? realm : '凡界'
   })
   const realm=mapRealm(layer)
   const underwater=layer==='水下'
   const allPlaces=realmPlaces[realm]
   const places=allPlaces.filter(p=>p.layer===layer)
-  const paths={凡界:domainPaths,灵界:spiritPaths,魔界:demonPaths}[realm]
+  const paths={凡界:domainPaths,灵界:spiritPaths,魔界:demonPaths,仙界:immortalPaths}[realm]
   const domains=places.filter(p=>p.major).map(p=>({p,d:paths[p.name]}))
   const index=useMemo(()=>indexAtlas(state,flags,realm),[state,flags,realm])
   const here = locate(state,index.landmarks)
@@ -354,6 +354,13 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   </dialog>
 }
 
+const hdPlates={
+  凡界:['/ornaments/atlas-realms-hd.webp','/ornaments/atlas-detail-hd.webp?v=4'],
+  灵界:['/ornaments/atlas-spirit/realms-hd.webp?v=2','/ornaments/atlas-spirit/detail-hd.webp?v=2'],
+  魔界:['/ornaments/atlas-demon/realms-hd.webp','/ornaments/atlas-demon/detail-hd.webp'],
+  仙界:['/ornaments/atlas-immortal/realms-hd.webp','/ornaments/atlas-immortal/detail-hd.webp'],
+}
+
 function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;width:number;height:number}) {
   // Only load high-resolution plates inside the atlas. The lighter CSS copies
   // stay visible on slow connections or if the large file can't be decoded.
@@ -365,11 +372,11 @@ function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;w
     src="/ornaments/atlas-spirit/sea-hd.webp" onLoad={()=>setNearReady(true)} data-show={nearReady}/> : null
   return <>
     {wide && !saveData && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src={layer==='魔界'?'/ornaments/atlas-demon/realms-hd.webp':layer==='灵界'?'/ornaments/atlas-spirit/realms-hd.webp?v=2':'/ornaments/atlas-realms-hd.webp'} fetchPriority={detail?'low':'high'}
+      src={hdPlates[layer][0]} fetchPriority={detail?'low':'high'}
       onLoad={()=>setFarReady(true)} data-show={farReady}/>}
     <div className="atlas-plate atlas-preview" data-show={detail} />
     {(detail || nearReady) && <img className="atlas-plate" alt="" decoding="async" draggable={false}
-      src={layer==='魔界'?'/ornaments/atlas-demon/detail-hd.webp':layer==='灵界'?'/ornaments/atlas-spirit/detail-hd.webp?v=2':'/ornaments/atlas-detail-hd.webp?v=4'} fetchPriority={detail?'high':'low'}
+      src={hdPlates[layer][1]} fetchPriority={detail?'high':'low'}
       onLoad={()=>setNearReady(true)} data-show={detail && nearReady}/>}
   </>
 }
