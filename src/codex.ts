@@ -1,16 +1,18 @@
 import roster from './card/mortal-codex.json' with {type:'json'}
 import additional from './card/realm-codex.json' with {type:'json'}
 import { demonTitles } from './atlas-demon.ts'
+import immortal from './card/immortal-codex.json' with {type:'json'}
 import spirit from './card/spirit-codex.json' with {type:'json'}
 import { aliases as characterAliases } from './sillytavern/character-aliases.ts'
 import { catalogName, collectionRealm, isCodexItem, isOpenRealm, isRealm, itemKey, observeItems, rows, type Realm, type Discovery } from './catalog.ts'
 import type { ChatSession, Variables } from './sillytavern/chat'
 import type { ZhutianGameState } from './gameState'
 
-export type Profile = typeof roster[number] & {realm:Realm}
+export type Profile = typeof roster[number] & {realm:Realm; office?:string; titles?:string[]}
 export const profiles:Profile[] = [
   ...roster.map(p=>({...p,realm:'凡界' as const})),
   ...spirit.map(p=>({...p,realm:'灵界' as const})),
+  ...immortal.map(p=>({...p,realm:'仙界' as const})),
   ...additional.filter((p):p is Profile=>isRealm(p.realm)),
 ]
 export const mortalRoster = profiles.filter(p=>p.realm==='凡界')
@@ -29,6 +31,12 @@ export type Episode = { title:string; lines:[{speaker?:string; text:string; back
 
 export const episodes: Record<string,Partial<Record<Level,Episode>>> = {}
 
+// Collective offices (e.g. 玉清七子) are searchable but cannot identify an encounter.
+const immortalTitles=immortal.flatMap(p=>[...p.titles,p.office,
+  ...(p.office==='玉清七子' ? [p.name.replace(/真人$/,'道长'),'玉清'+p.name.replace(/真人$/,'')] : []),
+]
+  .filter(title=>title.length>1 && !immortal.some(other=>other!==p && other.office===title))
+  .map(title=>[title,p.name] as const))
 const aliases = new Map(Object.entries({
   ...characterAliases,
   李伯阳:'李伯阳',白挽:'白挽月',
@@ -39,6 +47,7 @@ const aliases = new Map(Object.entries({
   昙鸾:'昙鸾菩萨',莲隐:'莲隐师太',
   千问大小姐:'千问',小白龙:'ChatGPT',GPT:'ChatGPT',
   玄阳真人:'李伯阳',玄阳真人李伯阳:'李伯阳',
+  ...Object.fromEntries(immortalTitles),
   ...demonTitles,
   陨星:'斯瑞格斯',绯晏:'绯晏圣祖',烬夜:'烬夜圣祖',派蒙:'拜蒙',
   幽骸大总管:'墨菲斯托',血棘卫统领:'阿斯莫迪',
@@ -54,6 +63,7 @@ export function canonical(name:string) {
 }
 export function matchesProfile(name:string,query:string) {
   if(name.includes(query) || name===canonical(query)) return true
+  if(immortal.some(p=>p.name===name && p.office.includes(query))) return true
   for(const [alias,target] of aliases) if(target===name && alias.includes(query)) return true
   return false
 }
@@ -87,7 +97,8 @@ export function validCodex(value:unknown, floors:number) {
 const spiritOpeningRevision=9
 const demonOpeningRevision=12
 const cultivationRevision=13
-const revision=cultivationRevision
+const immortalOpeningRevision=14
+const revision=immortalOpeningRevision
 // Older saves may record these characters only in the beast panel, regardless of their codex category.
 const beastPanelCharacters = new Set([
   '幽蘅','殷姤','降尘','涵妭','逅卿','万蛊之祖',
@@ -133,6 +144,7 @@ export function trackCodex(chat:ChatSession):IndexedChat {
     const name=backfill ? canonical(e.name) : e.name
     if((chat.codexRevision??0)<spiritOpeningRevision && available.get(name)==='灵界') continue
     if((chat.codexRevision??0)<demonOpeningRevision && available.get(name)==='魔界') continue
+    if((chat.codexRevision??0)<immortalOpeningRevision && available.get(name)==='仙界') continue
     // A rewound save may retain encounters under both names without the original floors.
     if(backfill && name==='饕雪') {
       const entry:CodexEntry=found.get(name) ?? {name,first:e.first}
@@ -143,6 +155,7 @@ export function trackCodex(chat:ChatSession):IndexedChat {
   }
   for(const e of chat.discoveries??[]) {
     if((chat.codexRevision??0)<demonOpeningRevision && e.realm==='魔界') continue
+    if((chat.codexRevision??0)<immortalOpeningRevision && e.realm==='仙界') continue
     if(!isCodexItem(e,(chat.codexRevision??0)<cultivationRevision)) continue
     if(backfill && e.kind==='灵兽' && known.has(canonical(e.name))) continue
     const key=itemKey(e)

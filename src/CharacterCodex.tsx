@@ -36,6 +36,8 @@ function Biography({person, met, play}: {person:Profile; met:Encounter; play:(ep
     <article>
       <small>{person.region}　／　{person.place}</small>
       <h3>{person.name}</h3>
+      {person.office && <small>{person.office}</small>}
+      {!!person.titles?.length && <p className="folio-relation">名号　{person.titles.join('、')}</p>}
       <p>{person.bio}</p>
       {met.first && met.first!=='无' && <p className="folio-relation">初遇于{met.first}</p>}
       {stories.length > 0 && <>
@@ -74,11 +76,15 @@ function Story({episode, finish}: {episode:Episode; finish:()=>void}) {
 
 const views = {凡界:'mortal',灵界:'sect',仙界:'immortal',魔界:'demon'}
 const categories: Category[] = ['男性','女性',...sections]
-const spiritCategories: Category[] = [...categories,'人物待考']
+const categoriesWithPending: Category[] = [...categories,'人物待考']
 const demonLabels:Partial<Record<Category|MedicineType,string>> = {
   灵兽:'魔兽', 灵药鉴赏:'魔药鉴赏', 法器鉴赏:'魔器鉴赏', 药草:'药材', 丹药:'丹药与药饮',
 }
+const immortalLabels:Partial<Record<Category|MedicineType,string>> = {
+  灵兽:'仙兽', 灵药鉴赏:'仙药鉴赏', 法器鉴赏:'仙器鉴赏', 药草:'药材', 丹药:'仙丹与药露',
+}
 function caption(realm:Realm|undefined,kind:Category|MedicineType) {
+  if(realm==='仙界') return immortalLabels[kind]??kind
   return realm==='魔界' ? demonLabels[kind]??kind : kind
 }
 const isPeople = (k?:Category) => k==='男性'||k==='女性'||k==='人物待考'
@@ -144,7 +150,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
   const query=search.trim()
   const list=rows.filter(p=>(!metOnly||p.met||p.item) && (p.person ? matchesProfile(p.name,query) : p.name.includes(query)))
   const people=isPeople(category)
-  const regions=people && (realm==='灵界'||realm==='魔界')
+  const regions=people && realm && realm!=='凡界'
     ? [...new Set(rosterForRealm(realm).filter(p=>personCategory(p)===category).map(p=>p.region))] : []
 
   useLayoutEffect(() => {
@@ -181,7 +187,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
       </button>)}
     </div>}
     {realm && !category && <div className="folio-sections">
-      {(realm==='灵界'?spiritCategories:categories).map(kind=>{
+      {(realm==='灵界'||realm==='仙界'?categoriesWithPending:categories).map(kind=>{
         const all=book.entries(realm,kind)
         const count=all.filter(e=>e.met||e.item).length
         return <button key={kind} className={kind==='人物待考'?'folio-pending':undefined} onClick={()=>chooseCategory(kind)}>
@@ -192,7 +198,7 @@ export function CharacterCodex({chat,onClose}: {chat:ChatSession; onClose:()=>vo
     </div>}
     {category && <div hidden={!!leaf} className="folio-index">
       <div className="folio-tools">
-        {groups ? <div className="folio-medicines" role="group" aria-label={realm==='魔界'?'魔药分类':'灵药分类'}>
+        {groups ? <div className="folio-medicines" role="group" aria-label={realm==='仙界'?'仙药分类':realm==='魔界'?'魔药分类':'灵药分类'}>
           {groups.map(({type,rows})=><button key={type} aria-pressed={medicine===type}
             onClick={()=>{if(type!==medicine){setMedicine(type);setSearch('')}}}>
             {caption(realm,type)}<small>{rows.filter(e=>e.item).length} / {rows.length}</small>
