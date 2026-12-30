@@ -4,6 +4,9 @@
 .game .mobile-toggle, .narrative .hanging-systems .mobile-toggle,
 .jump-latest, .mobile-shade, .narrative .chapter-copy .mobile-region { display: none; }
 
+.cast-heading { display: contents; }
+.cast-window, .cast-window-toggle { display: none; }
+
 @media (width < 1100px), (height < 650px) {
   .game[data-view="narrative"] {
     height: 100vh;
@@ -201,6 +204,121 @@
   .narrative .status-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; }
   .narrative .status-bar :is(.identity, .live-variables) { grid-column: 1 / -1; }
   .narrative .cast-sheet { width: min(100%, 320px, max(210px, 42dvh)); margin: 12px auto; }
+  .cast-heading { display: flex; align-items: center; gap: 10px; }
+  .cast-heading h3 { flex: 1; }
+  .cast-window-toggle {
+    display: block;
+    background: #20181a;
+    color: #ebcf96;
+    border: var(--mobile-line);
+    padding: 6px 9px;
+    font: 500 12px var(--serif);
+  }
+  .cast-window {
+    display: block;
+    grid-area: 1 / 1;
+    position: relative;
+    z-index: 2;
+    container-type: size;
+    margin: 8px 9px;
+    pointer-events: none;
+    user-select: none;
+    color: #f5deaf;
+  }
+  [data-mobile-panel] .cast-window { visibility: hidden; }
+  .cast-window button {
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    color: inherit;
+    background: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    font: 600 13px var(--serif);
+  }
+  .cast-float, .cast-window .cast-tab {
+    pointer-events: auto;
+    position: absolute;
+    background: var(--mobile-paper);
+    border: 1px solid #ceab71b8;
+    box-shadow: 0 3px 12px #06040577, inset 0 0 0 2px #130e10;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .cast-window .cast-tab {
+    right: -9px;
+    width: clamp(15px, 4vw, 24px);
+    height: 68px;
+    overflow: visible;
+    writing-mode: vertical-rl;
+    grid-auto-flow: column;
+    border-radius: 5px 0 0 5px;
+    border-right: 0;
+    font-size: 11px;
+    letter-spacing: .15em;
+  }
+  .cast-tab::before { content: ''; position: absolute; inset: 0 0 0 -16px; }
+  .cast-float {
+    width: min(100%, clamp(122px, 35vw, 178px));
+    aspect-ratio: 4 / 5;
+    max-height: 100%;
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+  }
+  .cast-drag {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font: 32px var(--serif);
+    cursor: grab;
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+  .cast-drag:active { cursor: grabbing; }
+  .cast-float:has(.cast-drag:active) { opacity: .28; }
+  .cast-drag img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center top;
+    pointer-events: none;
+  }
+  .cast-float button { width: 32px; height: 36px; }
+  .cast-float > button { position: relative; width: 36px; }
+  .cast-float > button svg {
+    box-sizing: content-box;
+    padding: 4px;
+    background: #100d13bc;
+    border-radius: 50%;
+  }
+  .cast-float-caption {
+    display: flex;
+    align-items: end;
+    position: absolute;
+    inset: auto 0 0;
+    padding-top: 12px;
+    background: linear-gradient(transparent, #130f15ce 47%, #110d12f5);
+    pointer-events: none;
+  }
+  .cast-float-caption button { pointer-events: auto; }
+  .cast-float .cast-float-name {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-shadow: 0 1px 3px #000;
+  }
+  .cast-float button:active { color: white; background: #bd996639; }
+  @container (height < 110px) {
+    .cast-float, .cast-window .cast-tab { display: none; }
+  }
 }
 @media (width < 560px) {
   .game[data-view="narrative"] .brand p .location-path { display: none; }

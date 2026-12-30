@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Camera, ChevronRight, Footprints, MapPin, RotateCcw, UserRound } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Camera, ChevronLeft, ChevronRight, Footprints, MapPin, Minus, RotateCcw, UserRound, X } from 'lucide-react'
 import { characterName } from './sillytavern/character-panels'
 import type { ZhutianGameState } from './gameState'
 import { CloudThunderFrame } from './ImperialMotifs'
@@ -17,6 +17,7 @@ type Props = {
   people: ZhutianGameState['在场人物']
   opening: number
   onInspect: (index: number) => void
+  onDismissPanel: () => void
 }
 
 const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
@@ -80,21 +81,26 @@ export function SceneCast(props: Props) {
     return portraitOptions(key, affinities.get(key))
   })), [people, opening, portraits, affinities])
   const [name, select] = useState('')
+  const dock = useCastWindow()
   const index = Math.max(0, people.findIndex(person => person.姓名 === name))
   const person = people[index]
+  if (person) return <CastSheet key={person.姓名} {...props} people={people} portraits={portraits} index={index}
+    select={select} dock={dock} onInspect={i => props.onInspect(props.people.indexOf(people[i]))} />
+  return <CastPanel>
+    <div className="cast-roster"><CastHeading count={0} /></div>
+    <div className="cast-profile">
+      <CloudThunderFrame />
+      <div className="cast-art cast-empty">
+        <UserRound aria-hidden="true" strokeWidth={1} />
+        <span>暂无在场人物</span>
+      </div>
+    </div>
+  </CastPanel>
+}
+
+function CastPanel({ children }: { children: ReactNode }) {
   return <aside id="mobile-cast" className="scene-cast" aria-label="在场人物">
-    {person ? <CastSheet key={person.姓名} {...props} people={people} portraits={portraits} index={index} select={select}
-      onInspect={i => props.onInspect(props.people.indexOf(people[i]))} /> :
-      <div className="cast-sheet">
-        <div className="cast-roster"><CastHeading count={0} /></div>
-        <div className="cast-profile">
-          <CloudThunderFrame />
-          <div className="cast-art cast-empty">
-            <UserRound aria-hidden="true" strokeWidth={1} />
-            <span>暂无在场人物</span>
-          </div>
-        </div>
-      </div>}
+    <div className="cast-sheet">{children}</div>
   </aside>
 }
 
@@ -102,7 +108,8 @@ function CastHeading({ count }: { count: number }) {
   return <h3><MapPin size={15} />在场人物<span>{String(count).padStart(2, '0')}</span></h3>
 }
 
-function CastSheet({ people, opening, index, select, onInspect, portraits, companions, busy, onCompanion }: Props & {
+function CastSheet({ people, opening, index, select, onInspect, portraits, companions, busy, onCompanion, dock, onDismissPanel }: Props & {
+  dock: ReturnType<typeof useCastWindow>
   index: number; select: (name: string) => void; portraits: ReadonlyMap<string, string>
 }) {
   const person = people[index]
@@ -112,9 +119,27 @@ function CastSheet({ people, opening, index, select, onInspect, portraits, compa
   const linked = useLinkedPortrait(artName)
   const override = portrait ?? portraits.get(person.姓名.trim())
   const image = override ?? linked ?? (index === 0 ? preview : undefined)
-  return <div className="cast-sheet">
+  const affinities = usePortraitAffinities()
+  const illustrated = useMemo(() => people.filter(({ 姓名 }) => {
+    if (姓名 === person.姓名) return override || linked
+    const key = scenePortraitName(姓名)
+    return portraits.has(姓名.trim()) || portraitOptions(key, affinities.get(key)).length || readPortrait(portraitKey(opening, 姓名))
+  }), [people, person, override, linked, portraits, affinities, opening])
+  const current = Math.max(0, illustrated.indexOf(person))
+  const shown = illustrated[current]
+  const count = illustrated.length
+  function cycle(direction: number) {
+    select(illustrated[(current + direction + count) % count].姓名)
+  }
+  const panel = <CastPanel>
     <div className="cast-roster">
-      <CastHeading count={people.length} />
+      <div className="cast-heading">
+        <CastHeading count={people.length} />
+        {shown && <button className="cast-window-toggle" type="button" onClick={() => {
+          dock.change(dock.mode === 'open' ? 'closed' : 'open')
+          onDismissPanel()
+        }}>{dock.mode === 'open' ? '关闭立绘窗' : '打开立绘窗'}</button>}
+      </div>
       <div className="cast-faces">
         {people.map(({ 姓名 }, i) => <button key={姓名} type="button" title={姓名} aria-label={姓名}
           aria-pressed={i === index} onClick={() => i === index ? onInspect(index) : select(姓名)}>
@@ -146,5 +171,82 @@ function CastSheet({ people, opening, index, select, onInspect, portraits, compa
         <ChevronRight size={18} />
       </button>
     </div>
-  </div>
+  </CastPanel>
+  return <>
+    {panel}
+    {shown && dock.mode !== 'closed' && <div className="cast-window">
+      {dock.mode === 'collapsed' ?
+        <button className="cast-tab" type="button" aria-label="展开在场立绘" onClick={() => dock.change('open')}>
+          <ChevronLeft size={15} />立绘
+        </button> :
+        <section className="cast-float" aria-label="在场立绘">
+          <div className="cast-drag" title="按住透视，拖动移位" ref={dock.attach} {...dock.drag}>
+            <CastFace key={shown.姓名} name={shown.姓名} storageKey={portraitKey(opening, shown.姓名)}
+              selectedImage={shown === person ? image : undefined} published={portraits.get(shown.姓名.trim())} first={false} />
+          </div>
+          <button type="button" aria-label="收起在场立绘" onClick={() => dock.change('collapsed')}><Minus size={17} /></button>
+          <button type="button" aria-label="关闭在场立绘" onClick={() => dock.change('closed')}><X size={16} /></button>
+          <div className="cast-float-caption">
+            {count > 1 && <button type="button" aria-label="上一位在场角色" onClick={() => cycle(-1)}><ChevronLeft size={16} /></button>}
+            <button type="button" className="cast-float-name" aria-label={'查看' + shown.姓名 + '的详情'}
+              onClick={() => onInspect(people.indexOf(shown))}>{shown.姓名}</button>
+            {count > 1 && <button type="button" aria-label="下一位在场角色" onClick={() => cycle(1)}><ChevronRight size={16} /></button>}
+          </div>
+        </section>}
+    </div>}
+  </>
+}
+
+const windowKey = 'zhutian.mobile-cast.v1'
+type WindowMode = 'open' | 'collapsed' | 'closed'
+
+function placeWindow(card: HTMLElement, { x, y }: { x: number; y: number }) {
+  card.style.left = x + '%'
+  card.style.top = y + '%'
+  card.style.transform = `translate(-${x}%, -${y}%)`
+}
+
+function useCastWindow() {
+  const [mode, setMode] = useState<WindowMode>(() => {
+    try {
+      const saved = localStorage.getItem(windowKey)
+      if (saved === 'collapsed' || saved === 'closed') return saved
+    } catch { /* Storage may be disabled. */ }
+    return 'open'
+  })
+  function change(next: WindowMode) {
+    setMode(next)
+    try { localStorage.setItem(windowKey, next) } catch { /* Keep the session preference. */ }
+  }
+  // Percentages of the available travel keep the window inside the story on rotation or keyboard resize.
+  const position = useRef({ x: 100, y: 0 })
+  const start = useRef({ left: 0, top: 0, width: 1, height: 1 })
+  const attach = useCallback((surface: HTMLDivElement | null) => {
+    if (!surface) return
+    placeWindow(surface.parentElement!, position.current)
+    // Stop a fast drag from suppressing the next tap as a scroll interruption.
+    const cancelScroll = (event: TouchEvent) => event.preventDefault()
+    surface.addEventListener('touchstart', cancelScroll, { passive: false })
+    return () => surface.removeEventListener('touchstart', cancelScroll)
+  }, [])
+  const drag: React.HTMLAttributes<HTMLDivElement> = {
+    onPointerDown(e) {
+      if (!e.isPrimary || e.button !== 0) return
+      const { x, y } = position.current
+      const card = e.currentTarget.parentElement!
+      const area = card.parentElement!
+      const width = Math.max(1, area.clientWidth - card.offsetWidth)
+      const height = Math.max(1, area.clientHeight - card.offsetHeight)
+      start.current = { left: e.clientX - width * x / 100, top: e.clientY - height * y / 100, width, height }
+      e.currentTarget.setPointerCapture(e.pointerId)
+    },
+    onPointerMove(e) {
+      if (!e.isPrimary || !e.currentTarget.hasPointerCapture(e.pointerId)) return
+      const { left, top, width, height } = start.current
+      const clamp = (v: number) => Math.max(0, Math.min(100, v * 100))
+      position.current = { x: clamp((e.clientX - left) / width), y: clamp((e.clientY - top) / height) }
+      placeWindow(e.currentTarget.parentElement!, position.current)
+    },
+  }
+  return { mode, change, attach, drag }
 }

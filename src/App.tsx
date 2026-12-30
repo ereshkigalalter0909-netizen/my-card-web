@@ -663,7 +663,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
             </div>
             {mobilePanel && <button type="button" className="mobile-shade" aria-label="收起面板" onClick={() => setMobilePanel(null)} />}
             <SceneCast key={opening} people={state.在场人物} opening={opening} onInspect={index => showDetail(panelRows(state)[6][index])}
-              busy={busy || generating} companions={uniqueCharacterNames(chat.variables.companions)} onCompanion={markCompanion} />
+              onDismissPanel={() => setMobilePanel(null)} busy={busy || generating}
+              companions={uniqueCharacterNames(chat.variables.companions)} onCompanion={markCompanion} />
             <section className="decision" aria-label="行动决策">
               {variables.cardData && clock && <ChroniclePanel key={chat.id} id={chat.id} clock={clock} raw={variables.cardData} onDispatch={music.setDispatch} />}
               <div className="decision-title"><h3>此刻，你如何应对？</h3>
