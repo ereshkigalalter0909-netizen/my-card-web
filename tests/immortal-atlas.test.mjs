@@ -15,7 +15,7 @@ test('四大仙域和天渊海的地点、别名、图鉴人物和见闻都有�
   const regions=immortalPlaces.filter(p=>p.major).map(p=>p.name)
   assert.equal(regions.length,5)
   assert.deepEqual(new Set(regions),new Set(Object.keys(immortalPaths)))
-  assert.equal(new Set(immortalPlaces.map(p=>p.name)).size,29)
+  assert.equal(new Set(immortalPlaces.map(p=>p.name)).size,58)
   for (const p of immortalPlaces) {
     assert.equal(p.layer,'仙界')
     assert.ok(regions.includes(p.region))
@@ -71,4 +71,30 @@ test('仙界见闻采用存档进度，灵界与仙界同名道宫按任务地�
   const spirit=new Map(atlasDetails(spiritLandmarks.get('玉清道宫'),state,{}).tasks)
   assert.ok(immortal.has('访七子') && !spirit.has('访七子'))
   for (const name of ['送信','旧地']) assert.ok(spirit.has(name) && !immortal.has(name))
+})
+
+test('仙界细分地点各有独立坐标和说明，别名不会覆盖地标',()=>{
+  assert.equal(new Set(immortalPlaces.map(p=>[p.x,p.y].join(','))).size,immortalPlaces.length)
+  for (const p of immortalPlaces) {
+    assert.equal(immortalLandmarks.get(p.name),p)
+    assert.ok(!Object.hasOwn(immortalAliases,p.name),p.name)
+  }
+  for (const [name,parent] of Object.entries(immortalCity)) {
+    const p=immortalLandmarks.get(name)
+    const area=immortalLandmarks.get(parent)
+    assert.equal(p.kind,'C')
+    assert.equal(area.kind,'A')
+    assert.notEqual(p.description,area.description,name)
+    assert.ok(Math.hypot(p.x-area.x,p.y-area.y)>15,name)
+  }
+  const state=save()
+  state.世界定位.当前场景='灵威仙域 · 天庭洞天 · 宿命星轮殿'
+  assert.equal(locate(state,immortalLandmarks).name,'宿命星轮殿')
+  for(const [name,home] of [['大羿','玄石草庐'],['真武残念','云海朴观'],['宸昭元皇','玄龙殿'],['羿灼华','曜阳正殿']]){
+    assert.ok(site(home).people.includes(name),home)
+    assert.ok(site(immortalCity[home]).people.includes(name),home)
+  }
+  state.剧情标记.天命主线=[{标题:'问残阳',提示:'到仙界·朱明仙域·残阳坛查看金链',状态:'进行中'}]
+  for(const name of ['朱明仙域','衔日神殿','残阳坛'])assert.ok(new Map(site(name,state).tasks).has('问残阳'), name)
+  assert.ok(!new Map(site('停舟天台',state).tasks).has('问残阳'))
 })

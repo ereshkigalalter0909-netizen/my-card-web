@@ -12,7 +12,7 @@ function slices(pixels:typeof atlasPixels,cols:number,rows:number,stepX:number,s
     // Only the two cloud tiles changed. Keep the other 46 cached for this session.
     const revision=col===4 && (row===1 || row===2) ? '?v=4' : ''
     return {
-      src:realm==='仙界' ? `/ornaments/atlas-immortal/tiles/${row}-${col}.webp` :
+      src:realm==='仙界' ? `/ornaments/atlas-immortal/tiles/${row}-${col}.webp?v=2` :
         realm==='魔界' ? `/ornaments/atlas-demon/tiles/${row}-${col}.webp` :
         realm==='灵界' ? `/ornaments/atlas-spirit/tiles/${row}-${col}.webp?v=2` : `/ornaments/atlas-v3/${row}-${col}.webp${revision}`,
       x,y,w:col===cols-1?pixels.w-x:stepX+2,h:row===rows-1?pixels.h-y:stepY+2,

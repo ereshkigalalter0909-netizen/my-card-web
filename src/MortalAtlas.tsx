@@ -71,6 +71,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
     if(kind!=='touch' && !pointers.current.size) setHover(p)
   }
   const offsetY=(p:Place,zoom=scale)=>p.major?0:Math.max(18,(frontage[p.name]??0)*zoom)
+  const tagHeight=(p:Place)=>24+p.name.length*19
   const compact = w<=650 && h>480
   // The card and the camera share the same bounds, including on narrow tablets.
   const cardWidth=compact ? Math.min(420,w-52) : Math.min(w*.45,clamp(w*.34,430,570))
@@ -78,10 +79,13 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   const cardLeft=Math.min(w*.62-cardWidth/2,w-cardWidth-gutter)
   const siteY=selected ? selected.y*scale+top : 0
   const above=compact && siteY>h*.47
+  const reserveTag=compact && realm==='仙界' && selected && !selected.major
   // A site near the southern edge cannot be panned to the top of a phone.
   // Cap the card at the free space on its side of the marker.
+  const clearance=reserveTag ? offsetY(selected)+tagHeight(selected)+90
+    : above ? 116 : 146+(selected ? offsetY(selected) : 0)
   const cardHeight=compact && selected
-    ? clamp(above ? siteY-116 : h-siteY-offsetY(selected)-146, 110, h*.56)
+    ? clamp((above ? siteY : h-siteY)-clearance, 110, h*.56)
     : undefined
   const showTiles = !underwater && detail && scale*window.devicePixelRatio > (realm==='凡界' ? 1.8 : 2.5)
   // A region card belongs to the overview, a site card to the detail plate.
@@ -200,18 +204,21 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
   // Keep the diamond anchored even when there is only room for the pin.
   const tags=new Map<Place,{above:boolean;folded:boolean;height:number}>()
   const occupied:{x:number;start:number;end:number}[]=[]
-  const sites=detail ? places.filter(p=>!p.major) : []
+  // Show individual halls and courtyards only once their markers have room.
+  const showSite=(p:Place)=>realm!=='仙界' || p.kind!=='C' || p===selected || p===here || scale>=Math.max(1.85,threshold*1.12)
+  const sites=detail ? places.filter(p=>!p.major && showSite(p)) : []
   const visible: Place[]=[]
   // Reserve label space in screen pixels, including when the map is zoomed out.
   for(const p of new Set([selected,here,...places.filter(p=>p.major),...places.filter(p=>p.kind==='A'),...places])) {
-    if (!p || p.layer!==layer || p.major === detail) continue
+    if (!p || p.layer!==layer || p.major === detail || !showSite(p)) continue
     if (detail) {
       const x=labelX(p), y=labelY(p)
       if (x+left < -18 || x+left > w+18 || y+top < -12 || y+top > h+12) continue
-      const height=24+p.name.length*19
+      const height=tagHeight(p)
       const gap=offsetY(p)
       // Keep the water palace and the eye of the sea readable below the capital on phones.
-      const preferAbove=underwater && compact && p.name==='潮汐皇城'
+      const besideCard=reserveTag && p===selected
+      const preferAbove=besideCard ? above : underwater && compact && p.name==='潮汐皇城'
       const options=[preferAbove,!preferAbove].map(above=>{
         const start=above ? y-gap-height : y+gap
         const end=start+height
@@ -222,7 +229,7 @@ export function MortalAtlas({chronicle,state,opening,flags,onClose}:Props) {
           !occupied.some(q=>Math.abs(x-q.x)<38 && start<q.end+8 && end>q.start-8)
         return {above,start,end,fits,free}
       })
-      const tag=options.find(o=>o.free) ?? options.find(o=>o.fits) ?? options[0]
+      const tag=besideCard ? options[0] : options.find(o=>o.free) ?? options.find(o=>o.fits) ?? options[0]
       const minScale=p.kind==='A' ? threshold : ['C','T'].includes(p.kind) ? threshold*1.12 : threshold*1.43
       const folded=p!==selected && p!==here && (!tag.free || (!underwater && scale<minScale))
       if(!folded) occupied.push({x,start:tag.start,end:tag.end})
@@ -358,7 +365,7 @@ const hdPlates={
   凡界:['/ornaments/atlas-realms-hd.webp','/ornaments/atlas-detail-hd.webp?v=4'],
   灵界:['/ornaments/atlas-spirit/realms-hd.webp?v=2','/ornaments/atlas-spirit/detail-hd.webp?v=2'],
   魔界:['/ornaments/atlas-demon/realms-hd.webp','/ornaments/atlas-demon/detail-hd.webp'],
-  仙界:['/ornaments/atlas-immortal/realms-hd.webp','/ornaments/atlas-immortal/detail-hd.webp'],
+  仙界:['/ornaments/atlas-immortal/realms-hd.webp?v=2','/ornaments/atlas-immortal/detail-hd.webp?v=2'],
 }
 
 function AtlasArt({layer,detail,width,height}:{layer:AtlasLayer;detail:boolean;width:number;height:number}) {
