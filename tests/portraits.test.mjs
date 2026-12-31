@@ -14,7 +14,7 @@ const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type
 test('hosted originals cover all four realms, scene-only roles and beasts', () => {
   assert.equal(art.length, 270)
   const all = art.flatMap(([name]) => [...new Set([...portraitOptions(name), ...portraitOptions(name, 80)])])
-  assert.equal(all.length, 284)
+  assert.equal(all.length, 283)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
@@ -63,13 +63,19 @@ test('GPT 和小白龙只预载与轮换本次两张新图', () => {
   }
 })
 
+test('赵曦月只预载与轮换本次两张新图', () => {
+  assert.deepEqual(portraitOptions(scenePortraitName('赵曦月')).map(url => url.split('/').at(-1)), [
+    '35ea6473a8f20a289a636694bee626c3.png',
+    '36bc0c3eca0bb88a605a3a0a022bfe3f.png',
+  ])
+})
+
 test('同一角色默认从新图随机选一张，可以手动轮换全部立绘', () => {
-  for (const [name, count, old] of [
-    ['顾清霜', 3], ['星宿仙尊', 2], ['ChatGPT', 2], ['赵曦月', 2, '赵曦月.png'],
+  for (const [name, count] of [
+    ['顾清霜', 3], ['星宿仙尊', 2], ['ChatGPT', 2], ['赵曦月', 2],
   ]) {
     const options = portraitOptions(name)
-    assert.equal(options.length, count + Number(!!old))
-    if (old) assert.equal(options.at(-1).split('/').at(-1), old)
+    assert.equal(options.length, count)
     for (let i = 0; i < count; i++) {
       const session = createPortraitSelection(() => (i + 0.99) / count)
       assert.equal(session.current(name), options[i])
@@ -91,14 +97,14 @@ test('馋影、姜雪柔和饕雪在图鉴与在场面板共用一张图床立�
   assert.match(linkedPortraits.get('饕雪'),/6bd2bc3914887c42cfba775e72e1ce20\.png$/)
 })
 
-test('the two new folders resolve to 51 images for 49 existing characters', () => {
+test('lingjie and lingjie2 resolve to 50 images for 48 existing characters', () => {
   const batch = art.flatMap(([name]) => portraitOptions(name)
     .filter(url => /\/lingjie2?\//.test(url)).map(url => ({ name, url })))
-  assert.equal(batch.length, 51)
-  assert.equal(new Set(batch.map(row => row.name)).size, 49)
+  assert.equal(batch.length, 50)
+  assert.equal(new Set(batch.map(row => row.name)).size, 48)
   for (const {name, url} of batch) {
     assert.equal(canonical(name), name)
-    assert.match(url, /@main\/lingjie2?\/(?:[a-f0-9]{32}|赵曦月)\.png$/)
+    assert.match(url, /@main\/lingjie2?\/[a-f0-9]{32}\.png$/)
   }
   for (const [alias, file] of Object.entries({
     红绡夫人: '206a258ca74edadd06d600a5ccbf9cf7',
