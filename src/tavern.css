@@ -54,6 +54,29 @@
 .prompt-library :is(input:not([type=checkbox]),select) { color: #f9e5c1; background: #0e1017bf; border: 1px solid #ae8b574f; padding: 8px; width: 100%; min-width: 0; }
 .prompt-library input:focus { outline: 1px solid #d0a762; }
 .sampling-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.writing-style {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--gold-line);
+  background: linear-gradient(105deg, #9b612425, #17131870);
+}
+.writing-style label { display: flex; align-items: center; gap: 6px; color: #efd099; font: 600 16px var(--serif); }
+.writing-style small, .writing-style textarea { grid-column: 1 / -1; line-height: 1.6; }
+.writing-style textarea {
+  resize: vertical;
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ae8b574f;
+  background: #0e1017bf;
+  color: #f9e5c1;
+  font-size: 16px;
+}
+.writing-style :is(textarea, select):focus-visible { outline: 1px solid #d0a762; }
+.prompt-sequence summary { cursor: pointer; padding-block: 12px; color: #efd099; }
 .wave-settings { display:grid;gap:6px;padding:12px 14px;border:1px solid #ba94534d;background:#17131870 }
 .wave-settings h3 { margin:0;color:#efd099 }
 .wave-settings label { display:flex;align-items:center;gap:6px;cursor:pointer }

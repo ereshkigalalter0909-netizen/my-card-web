@@ -8,6 +8,46 @@ after(()=>server.close())
 const { createApiRouter } = await server.ssrLoadModule('/src/sillytavern/api-router.ts')
 const { assemblePrompt } = await server.ssrLoadModule('/src/sillytavern/prompt-assembler.ts')
 const { waveRequest, waveOptions } = await server.ssrLoadModule('/src/sillytavern/wave-tools.ts')
+const { waveStyles, selectWaveStyle, customStyleId, customStyleText, setCustomStyleText } = await server.ssrLoadModule('/src/sillytavern/wave-style.ts')
+const { importPreset, exportPreset } = await server.ssrLoadModule('/src/sillytavern/importer.ts')
+const enabledStyles = s => waveStyles(s).filter(style => style.enabled).map(style => style.id)
+function stylePrompt(s) {
+  const assembled = assemblePrompt({ preset:{settings:s}, userName:'玩家', characterName:'仙人',
+    lorebooks:[], history:[], userInput:'听雨' })
+  return waveRequest(assembled.messages, waveOptions(s)).messages.map(m => m.content).join('\n')
+}
+test('Wave style selection edits only the active prompt order and sends just the chosen style', () => {
+  assert.equal(waveStyles(settings).length, 18)
+  assert.deepEqual(enabledStyles(settings), ['wave-style-light-novel'])
+  const xianxia = selectWaveStyle(selectWaveStyle(settings, 'wave-style-stream-of-consciousness'), 'wave-style-xianxia')
+  assert.deepEqual(enabledStyles(xianxia), ['wave-style-xianxia'])
+  assert.deepEqual(enabledStyles(settings), ['wave-style-light-novel'])
+  const text = stylePrompt(xianxia)
+  assert.match(text, /当前文风：仙侠网文/)
+  assert.doesNotMatch(text, /当前文风：(日系轻小说|意识流)/)
+  assert.deepEqual(enabledStyles(selectWaveStyle(xianxia, '')), [])
+  assert.equal(selectWaveStyle(xianxia, 'unknown'), xianxia)
+  assert.deepEqual(waveStyles({prompts:[{identifier:'main'}]}), [])
+  const rows = [{identifier:'wave-style-test',enabled:false},{identifier:'main',enabled:true}]
+  const grouped = {prompts:rows,prompt_order:[{character_id:100001,order:structuredClone(rows)},{character_id:2,order:rows}]}
+  const selected = selectWaveStyle(grouped, 'wave-style-test')
+  assert.deepEqual(enabledStyles(selected), ['wave-style-test'])
+  assert.deepEqual(selected.prompt_order[1], grouped.prompt_order[1])
+  assert.deepEqual(selected.prompt_order[0].order[1], rows[1])
+})
+test('Custom prose survives a preset round trip, stays literal and is omitted while inactive', () => {
+  const prose = '少写判断，多写神态。\n以细雨收尾。$& :: {{user}}'
+  const literal = prose.replace('{{user}}','｛｛user｝｝')
+  assert.equal(customStyleText(settings), '')
+  const edited = setCustomStyleText(selectWaveStyle(settings,customStyleId),prose)
+  const saved = importPreset(exportPreset({name:'浪潮',settings:edited})).settings
+  assert.equal(customStyleText(saved),literal)
+  assert.equal(stylePrompt(saved).split(literal).length,2)
+  const other = selectWaveStyle(saved,'wave-style-wuxia')
+  assert.equal(customStyleText(other),literal)
+  assert.doesNotMatch(stylePrompt(other),/以细雨收尾/)
+  assert.equal(customStyleText(settings), '')
+})
 test('built-in Wave preset assembles with the card and migrates personalized settings',async()=>{
   const { testWave } = await server.ssrLoadModule('/tests/wave.browser.ts')
   testWave()

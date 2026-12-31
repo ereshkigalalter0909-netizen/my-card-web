@@ -8,6 +8,8 @@ import type { ChatPreset } from './sillytavern/importer'
 import type { Presets } from './session'
 import { resolveOrder } from './sillytavern/prompt-assembler'
 import { waveOptions, waveRequest } from './sillytavern/wave-tools'
+import { customStyleId, customStyleText, selectWaveStyle, setCustomStyleText, waveStyles } from './sillytavern/wave-style'
+import { Feather } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ChatSession } from './sillytavern/chat'
 import { db } from './sillytavern/database'
@@ -43,6 +45,11 @@ const labels: Record<string, string> = {
 function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset: ChatPreset) => void }) {
   const { settings } = preset
   const order = resolveOrder(settings)
+  const styles = waveStyles(settings, order)
+  const activeStyles = styles.filter(style => style.enabled)
+  const styleId = activeStyles.length > 1 ? 'multiple' : activeStyles[0]?.id ?? ''
+  const customText = styleId === customStyleId ? customStyleText(settings) : undefined
+  const chooseStyle = (id: string) => update({ ...preset, settings: selectWaveStyle(settings, id) })
   const values = sampling(settings)
   const wave = waveOptions(settings)
   const params = [
@@ -55,6 +62,11 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
   ] as const
 
   function changeOrder(index: number, offset: number) {
+    const style = styles.find(s => s.id === order[index].identifier)
+    if (!offset && style) {
+      chooseStyle(style.enabled && activeStyles.length === 1 ? '' : style.id)
+      return
+    }
     const next = structuredClone(settings)
     const rows = resolveOrder(next)
     if (!offset) rows[index].enabled = !isEnabled(rows[index])
@@ -70,6 +82,18 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
   const prompt = (row: Record<string, unknown>) => prompts.find(p => p.identifier === row.identifier)
   const isEnabled = (row: Record<string, unknown>) => (row.enabled ?? prompt(row)?.enabled) !== false
   return <>
+    {styles.length > 0 && <section className="writing-style">
+      <label htmlFor="writing-style"><Feather size={17} aria-hidden="true" />文风</label>
+      <select id="writing-style" value={styleId} onChange={e => chooseStyle(e.target.value)}>
+        {styleId === 'multiple' && <option disabled value="multiple">已启用多种文风，请选择一种</option>}
+        <option value="">不指定文风</option>
+        {styles.map(style => <option key={style.id} value={style.id}>{style.name}</option>)}
+      </select>
+      {customText !== undefined && <textarea id="custom-writing-style" aria-label="自定笔调" rows={4}
+        placeholder="例如，用第三人称写，少用旁白，多用神态和动作表现人物的心思。"
+        value={customText} onChange={e => update({ ...preset, settings: setCustomStyleText(settings, e.target.value) })} />}
+      <small>{customText !== undefined && '请用纯文字描述笔调，双花括号会转为全角。'}保存后从下一轮生效，已生成的正文保持不变。</small>
+    </section>}
     <div className="sampling-fields">
       {params.map(([key, label, value, min, max, step, alias]) =>
         <label key={key}>{label}<input type="number" name={key} required min={min} max={max} step={step}
@@ -93,7 +117,8 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
         onChange={e=>update({...preset,settings:{...settings,wave_output:e.target.checked}})}/> 正文输出工具</label>
       <small>收到完整参数后显示正文，兼容 actual_content 和 response_body 两种返回格式。若渠道忽略工具，请关闭这两项。</small>
     </section>}
-    <h3>提示词顺序 <small>prompt_order</small></h3>
+    <details className="prompt-sequence">
+    <summary>提示词顺序 <small>（{order.length} 项）</small></summary>
     <ol className="prompt-order">{order.map((row, i) => {
       const id = String(row.identifier)
       const title = String(prompt(row)?.name || labels[id] || id)
@@ -103,6 +128,7 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
         <button type="button" aria-label={'下移' + title} disabled={i === order.length - 1} onClick={() => changeOrder(i, 1)}>↓</button>
       </li>
     })}</ol>
+    </details>
   </>
 }
 
@@ -161,8 +187,18 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply, re
     setPreview(undefined)
   }
 
+  function checkStyle(form: HTMLFormElement) {
+    const field = form.querySelector<HTMLTextAreaElement>('#custom-writing-style')
+    if (!field || field.value.trim()) return true
+    setTab('叙事预设')
+    setStatus('请填写自定笔调，或选择其他文风。')
+    requestAnimationFrame(() => field.focus())
+    return false
+  }
+
   async function apply(form: HTMLFormElement) {
     if (!library || busy || loading) return
+    if (!checkStyle(form)) return
     let nextApi: ApiSettings | null
     try { nextApi = readApiSettings(new FormData(form)) }
     catch (error) {
@@ -252,6 +288,7 @@ export function PromptLibraryPanel({ chat, draft, config, api, busy, onApply, re
     <div className="modal-actions" hidden={tab === '阅读设置'}>
       <button type="button" id="btn-preview-prompt" disabled={loading || !library}
         onClick={async e => {
+          if (!checkStyle(e.currentTarget.form!)) return
           const split = new FormData(e.currentTarget.form!).has('split')
           try {
             if (library) setPreview(preview ? undefined : await prepareChatPrompt(chat, draft, library, enabled, split))
