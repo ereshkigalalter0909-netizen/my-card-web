@@ -7,7 +7,7 @@ const cdn = 'https://fastly.jsdelivr.net/gh/weiwei2222661/-2@'
 const png = (file: string, revision = 'main') => cdn + revision + '/png/' + file + '.png'
 const spiritPng = (path: string, revision = 'main') => cdn + revision + '/' + path + '.png'
 const namedFiles = [
-  'ChatGPT', '凰', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
+  '凰', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
   '曦瑶', '林清雪', '神斩', '素手医师', '莲隐师太',
   '伽璃·药罗剌', '冷若曦', '凝霜画', '博萨月', '卫阚骁', '夜千泷', '天玑子', '姬媚',
   '宇文瑶', '幽兰', '慕容月', '敖凝霜', '月咏', '楚清寒', '殷凫', '殷姤',
@@ -28,6 +28,7 @@ const fixedPortraits = new Map(Object.entries(zhaoYan).map(([form, url]) => ['�
 
 const portraitAliases = new Map([
   ['阴罗宗太上长老', '阴罗宗长老'], ['阴罗宗主', '阴罗宗宗主'], ['嬴勾', '赢勾'],
+  ['大裔', '大羿'], ['隋姓老者', '隋姓剑仙'],
 ])
 export function scenePortraitName(name: string) {
   const key = name.trim()
@@ -109,7 +110,6 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
   ['澹台烬瑶', spiritPng('lingjie/fc24a0d8693e9172aab34e478b94560a')],
   ['桑络', spiritPng('lingjie/fcd203ca2ab4fd55ab2a3684a40146b1')],
   ['赵灵泽', spiritPng('lingjie/fd4ef800c85b3904b01ac0a45c27b0dc')],
-  ['赵曦月', spiritPng('lingjie/赵曦月')],
   ['阿莱克托', spiritPng('lingjie3/9ebfcb0944ea9076a4ea6dd7c264fc24')],
   ['阿斯莫迪', spiritPng('lingjie3/e833ba825e9f68fcd8ab5d80a03a7239')],
   ['拜蒙', spiritPng('lingjie3/84a5e1fbda7d5da71cd0f51a99dec841')],
@@ -216,6 +216,42 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
   ['烛玄夜', spiritPng('lingjie3/07b9e5885365947e57af9a572d1cbfcf')],
   ['庄疏狂', spiritPng('lingjie3/275b82abce24d5187750b11062633af4')],
   ['卓青崖', spiritPng('lingjie3/62c0dc24990ebe59d131d7773f0e7111')],
+  ['李伯阳', spiritPng('xianjiejiaose/f105311e07d5528564986a28a53fca70')],
+  ['玄枢真人', spiritPng('xianjiejiaose/dfce1084df9b51db2ad10eac6ff20be6')],
+  ['瑶光真人', spiritPng('xianjiejiaose/bf5eb5c5cc5416ec78698b0dd5fead6a')],
+  ['开阳真人', spiritPng('xianjiejiaose/eb7639f75d217696a5958423d9680794')],
+  ['玉衡真人', spiritPng('xianjiejiaose/e9f13a3bce53f60e18550f60eddc71e0')],
+  ['天权真人', spiritPng('xianjiejiaose/9683330a2e6b3a8c48b3fdcc0d8cfbb4')],
+  ['天玑真人', spiritPng('xianjiejiaose/0d77aef189c2b79bf5c18e277eed51c2')],
+  ['天枢真人', spiritPng('xianjiejiaose/[XV7D]7L[~M6K5G0IRJ)8W6')],
+  ['龙公', spiritPng('xianjiejiaose/895a3136830c083622e96911f2c836a5')],
+  ['星宿仙尊', spiritPng('xianjiejiaose/68a3fcd3e339c9e7f29e24f0568790ff')],
+  ['明皓仙子', spiritPng('xianjiejiaose/dc825be794c59487a787c8ec40e85405')],
+  ['毓秀仙子', spiritPng('xianjiejiaose/17192ed9a42033752d9453b0698625b8')],
+  ['丰雅仙子', spiritPng('xianjiejiaose/7d652b8d21c75e86648185294eaa33ab')],
+  ['胡天语', spiritPng('xianjiejiaose/78d5aeae84148cbff99092ecff7faa94')],
+  ['吴子胥', spiritPng('xianjiejiaose/ef91a92c3c1775c797f4be084e2efbca')],
+  ['顾清霜', spiritPng('xianjiejiaose/0540db27a72eb778e6b788941752f83d')],
+  ['隋姓剑仙', spiritPng('xianjiejiaose/628cb34760cf9ab9a293eb0cfd81fa51')],
+  ['晏素心', spiritPng('xianjiejiaose/44e5846cbc03382f2cd39194a551e2a0')],
+  ['颜天婵', spiritPng('xianjiejiaose/c23b49832f302f388ad1416008ca6c93')],
+  ['幽魂魔尊', spiritPng('xianjiejiaose/74b8c5b00d2ed2a96402e6b79c28569c')],
+  ['羿灼华', spiritPng('xianjiejiaose/f65c697bc8a23618b1b8da6121cc85e2')],
+  ['宸昭元皇', spiritPng('xianjiejiaose/e13e4b0972b7e5a6d13b1997e4cf0622')],
+  ['月后', spiritPng('xianjiejiaose/bcb09279c50a6b714a719196fac6f300')],
+  ['大羿', spiritPng('xianjiejiaose/5be3b7984ff343cb432a8e2344c599cf')],
+  ['羿幽华', spiritPng('xianjiejiaose/fddd3b1db25819d294b5b98e8f13bfba')],
+  ['邵神韵', spiritPng('xianjiejiaose/7acd754aa65b8678f51dacd46badfc33')],
+  ['真武残念', spiritPng('xianjiejiaose/ec1d8f48bdf0c9dec0052853322ece65')],
+  ['轩辕凛', spiritPng('xianjiejiaose/1e2802390353f506c78bd837ac48df87')],
+  ['应龙', spiritPng('xianjiejiaose/6e6828f24fd1a3770b7c91c6517caa13')],
+  ['墨菲斯托', spiritPng('xianjiejiaose/20bdc6e813ee73bf13fa50ba700f3905')],
+  ['埃癸恩', spiritPng('xianjiejiaose/26f2057a05590aaf18d07f0c58707197')],
+  ['欧里恩斯', spiritPng('xianjiejiaose/379ebc0ae4699e902b64916e97d8ce87')],
+  ['斯瑞格斯', spiritPng('xianjiejiaose/6e09670c9030b9eed319cba177ca8ac5')],
+  ['亚迈蒙', spiritPng('xianjiejiaose/a77da997b35f7aca06b895254f7369a6')],
+  ['ChatGPT', spiritPng('xianjiejiaose/3ddfd1ba77faaedaf00b7fc8fada3781')],
+  ['赵曦月', spiritPng('fanjiejiaosebuc1/35ea6473a8f20a289a636694bee626c3')],
 ])
 
 const alternatePortraits = new Map([
@@ -226,6 +262,10 @@ const alternatePortraits = new Map([
   ['梦涵', [spiritPng('lingjie3/43476e86ce9501ac37953e2ee966373c')]],
   ['降尘', [png('7394ee9dd12775032588c8e7fde61760')]],
   ['赵琰', [zhaoYan.麻木村魂, zhaoYan.滔天鬼煞]],
+  ['星宿仙尊', [spiritPng('xianjiejiaose/7b1be8504b0df3d7f1373df35d0c7202')]],
+  ['顾清霜', [spiritPng('xianjiejiaose/0d63458f91cb89f76d6f7ccaca3e8427'), spiritPng('xianjiejiaose/GUY[)BKB%7D[OOC9FR%60SNYFJ5')]],
+  ['ChatGPT', [spiritPng('xianjiejiaose/cf9bea4fee45882a7b8c891b1bf1b979'), png('ChatGPT')]],
+  ['赵曦月', [spiritPng('fanjiejiaosebuc1/36bc0c3eca0bb88a605a3a0a022bfe3f'), spiritPng('lingjie/赵曦月')]],
 ])
 
 const affinityPortraits = new Set(['烬夜圣祖', '梦涵'])
@@ -262,11 +302,13 @@ export function portraitOptions(name: string, affinity = 0) {
   return [first, ...extras]
 }
 
-// Only the original random sets roll. The three 40k sets always start on the primary art.
+// The 40K sets start on the primary art. Affinity sets follow the current save.
 export function createPortraitSelection(random = Math.random) {
   const indices = new Map<string, number>()
-  for (const name of ['降尘', '赵琰']) {
-    indices.set(name, Math.floor(random() * portraitOptions(name).length))
+  for (const name of ['降尘', '赵琰', '顾清霜', '星宿仙尊', 'ChatGPT', '赵曦月']) {
+    // ChatGPT and 赵曦月 retain their original last option for manual selection only.
+    const count = name === 'ChatGPT' || name === '赵曦月' ? 2 : portraitOptions(name).length
+    indices.set(name, Math.floor(random() * count))
   }
   const listeners = new Set<() => void>()
   return {

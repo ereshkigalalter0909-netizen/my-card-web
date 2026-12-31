@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
-import { canonical, ensureCodex, mortalRoster, spiritRoster, demonRoster } from '../src/codex.ts'
+import { canonical, ensureCodex, mortalRoster, spiritRoster, demonRoster, rosterForRealm } from '../src/codex.ts'
 import { createPortraitSelection, linkedPortraits, portraitAffinities, portraitOptions, portraitOrigin, scenePortraitName } from '../src/linkedPortraits.ts'
 import { loadPortrait, preloadPortraits } from '../src/portraitCache.ts'
 import { collectionList, itemKey, medicineType } from '../src/catalog.ts'
@@ -11,10 +11,10 @@ const art = [...linkedPortraits].filter(([name]) => name !== '月姬')
 const urls = art.map(([, url]) => url)
 const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type': 'image/png' } })
 
-test('hosted originals cover all three realms, scene-only roles and one beast', () => {
-  assert.equal(art.length, 236)
+test('hosted originals cover all four realms, scene-only roles and beasts', () => {
+  assert.equal(art.length, 270)
   const all = art.flatMap(([name]) => [...new Set([...portraitOptions(name), ...portraitOptions(name, 80)])])
-  assert.equal(all.length, 244)
+  assert.equal(all.length, 285)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
@@ -22,14 +22,56 @@ test('hosted originals cover all three realms, scene-only roles and one beast', 
   }
   const coverage = roster => roster.filter(p => art.some(([name]) => name === p.name))
   assert.equal(coverage(mortalRoster).length, 88)
-  assert.equal(coverage(spiritRoster).length, 133)
-  assert.equal(coverage(demonRoster).length, 9)
-  const roster = [...mortalRoster, ...spiritRoster, ...demonRoster]
+  assert.equal(coverage(spiritRoster).length, 134)
+  assert.equal(coverage(demonRoster).length, 14)
+  const immortalRoster = rosterForRealm('仙界')
+  assert.equal(coverage(immortalRoster).length, 28)
+  const roster = [...mortalRoster, ...spiritRoster, ...demonRoster, ...immortalRoster]
   assert.deepEqual(new Set(art.filter(([name]) => !roster.some(p => p.name === name)).map(([n]) => n)),
-    new Set(['殷凫', '旱魃', '后卿', '将臣', '阴罗宗长老', '阴罗宗宗主', '赢勾']))
+    new Set(['殷凫', '旱魃', '后卿', '将臣', '阴罗宗长老', '阴罗宗宗主', '赢勾', '应龙']))
   assert.equal(canonical('新月姬'), '月姬')
   assert.equal(canonical('阿芸-艾尼瓦尔'), '阿芸·艾尼瓦尔')
   assert.doesNotMatch(linkedPortraits.get(canonical('托娅')), /@main/)
+})
+
+test('仙界批次的 41 张立绘归入已有图鉴，别称和相近名字各自取图', () => {
+  const names = art.flatMap(([name]) => portraitOptions(name)
+    .filter(url => /\/(xianjiejiaose|fanjiejiaosebuc1)\//.test(url)).map(() => name))
+  assert.equal(names.length, 41)
+  assert.equal(new Set(names).size, 36)
+  for (const [alias, name] of Object.entries({
+    大裔:'大羿', 隋姓老者:'隋姓剑仙', 玄阳真人:'李伯阳', 陨星圣祖:'斯瑞格斯',
+    GPT:'ChatGPT', 小白龙:'ChatGPT', 人皇:'宸昭元皇',
+  })) {
+    assert.equal(scenePortraitName(alias), name)
+    assert.ok(names.includes(name))
+  }
+  assert.ok(collectionList([], '仙界', '灵兽').some(item => item.name === '应龙'))
+  assert.match(linkedPortraits.get('应龙'), /6e6828f24fd1a3770b7c91c6517caa13\.png$/)
+  assert.notEqual(linkedPortraits.get('玄枢真人'), linkedPortraits.get('玄枢'))
+  assert.notEqual(linkedPortraits.get('天玑真人'), linkedPortraits.get('天玑子'))
+  assert.ok(linkedPortraits.get('天枢真人').endsWith('/[XV7D]7L[~M6K5G0IRJ)8W6.png'))
+  assert.ok(portraitOrigin(portraitOptions('顾清霜')[2]).endsWith('/GUY[)BKB%7D[OOC9FR%60SNYFJ5.png'))
+})
+
+test('同一角色默认从新图随机选一张，可以手动轮换全部立绘', () => {
+  for (const [name, count, old] of [
+    ['顾清霜', 3], ['星宿仙尊', 2], ['ChatGPT', 2, 'ChatGPT.png'], ['赵曦月', 2, '赵曦月.png'],
+  ]) {
+    const options = portraitOptions(name)
+    assert.equal(options.length, count + Number(!!old))
+    if (old) assert.equal(options.at(-1).split('/').at(-1), old)
+    for (let i = 0; i < count; i++) {
+      const session = createPortraitSelection(() => (i + 0.99) / count)
+      assert.equal(session.current(name), options[i])
+    }
+    const session = createPortraitSelection(() => 0)
+    for (const url of options) {
+      assert.equal(session.current(name), url)
+      session.next(name)
+    }
+    assert.equal(session.current(name), options[0])
+  }
 })
 
 test('馋影、姜雪柔和饕雪在图鉴与在场面板共用一张图床立绘', () => {
@@ -56,7 +98,6 @@ test('the two new folders resolve to 51 images for 49 existing characters', () =
     白挽: '5e1dd9bb96995c81210eec3329345e85',
     天蝉变: 'deebd81d1d23148afba091d775723549',
     新苏青檀: '48cbca7675bca8ef45ac1adccbf8bb6c',
-    赵曦月: '赵曦月',
   })) assert.equal(linkedPortraits.get(scenePortraitName(alias))?.split('/').at(-1), file + '.png')
 })
 
@@ -124,7 +165,7 @@ test('new portraits resolve to the supplied originals and keep the working versi
   for (const alias of ['阴罗宗主','阴罗宗太上长老','嬴勾']) assert.ok(linkedPortraits.has(scenePortraitName(alias)))
   assert.equal(file('姬灵均'), '33d010f0ee92c50708d61f35b0a19fce.png')
   assert.equal(file('阿芸-艾尼瓦尔'), '5b7d083ceefae16bdecec4b2fea4a582.png')
-  for (const name of ['ChatGPT', '凰', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
+  for (const name of ['凰', '千问', '夜幽', '姬清舞', '姬皓月', '昙鸾菩萨',
     '曦瑶', '林清雪', '神斩', '素手医师', '莲隐师太', '烛云', '聆溪', '逅卿']) {
     assert.equal(file(name), name + '.png')
   }
