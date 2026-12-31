@@ -91,7 +91,7 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
       <small>将资料区的世界书和历史随工具说明发送。模型主动索取时会多请求一次。</small>
       <label><input type="checkbox" checked={wave.output}
         onChange={e=>update({...preset,settings:{...settings,wave_output:e.target.checked}})}/> 正文输出工具</label>
-      <small>要求模型以工具参数提交完整正文，收到完整参数后显示。若渠道忽略工具，请关闭这两项。</small>
+      <small>收到完整参数后显示正文，兼容 actual_content 和 response_body 两种返回格式。若渠道忽略工具，请关闭这两项。</small>
     </section>}
     <h3>提示词顺序 <small>prompt_order</small></h3>
     <ol className="prompt-order">{order.map((row, i) => {

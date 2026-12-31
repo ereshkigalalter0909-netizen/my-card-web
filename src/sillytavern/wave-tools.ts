@@ -53,19 +53,31 @@ export class WaveReply {
   id = ''
   name = ''
   args = ''
+
+  get isOutput() {
+    return this.name === output || this.name === 'response_body'
+  }
+
   receive(calls: unknown) {
     if (!Array.isArray(calls) || !calls.length) return
     const call = calls[0]
     if (calls.length !== 1 || (call?.index ?? 0) !== 0 || !call?.function ||
         (call.id && this.id && this.id !== call.id)) throw new Error('浪潮工具调用格式异常。')
     if (call.id) this.id = call.id
-    this.name += call.function.name ?? ''
-    this.args += call.function.arguments ?? ''
+    const { name, arguments: args } = call.function
+    // Some gateways repeat the complete function name on every argument delta.
+    if (name != null && typeof name !== 'string') throw new Error('浪潮工具名称格式异常。')
+    if (name && !(name === this.name && (this.isOutput || this.name === reference))) this.name += name
+    if (typeof args === 'string') this.args += args
+    else if (args != null) {
+      if (this.args || typeof args !== 'object' || Array.isArray(args)) throw new Error('浪潮工具参数格式异常。')
+      this.args = JSON.stringify(args)
+    }
   }
 
   finish(options: WaveOptions) {
     const params = JSON.parse(this.args || '{}')
-    if (options.output && this.name === output && typeof params?.content === 'string') return params.content as string
+    if (options.output && this.isOutput && typeof params?.content === 'string') return params.content as string
     if (options.reference && this.name === reference && typeof this.id === 'string' && this.id &&
         params && typeof params === 'object' && !Array.isArray(params) && !Object.keys(params).length) {
       return { id: this.id, type:'function', function:{name:reference,arguments:'{}'} }

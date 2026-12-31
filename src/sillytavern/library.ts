@@ -31,7 +31,7 @@ export interface PromptLibrary {
 }
 
 const bundle = cardBookId + '/' + wavePresetId
-const previousWave = 'wave-1209-resurrection'
+const previousWaves = ['wave-1214-clarte', 'wave-1209-resurrection']
 
 // Keep the previous preset selectable. Carry over player preferences, never old prompt bodies.
 export function upgradeWave(current: ChatPreset, previous: ChatPreset): ChatPreset {
@@ -41,17 +41,23 @@ export function upgradeWave(current: ChatPreset, previous: ChatPreset): ChatPres
     if (Object.hasOwn(previous.settings,key)) settings[key] = previous.settings[key]
   }
   const old = new Map(resolveOrder(previous.settings).map(row => [row.identifier,row.enabled]))
-  // Apply the new restatement default only when the previous group was untouched.
-  const defaultRestate = old.get('wave-restate-on') === true &&
+  // Compare the whole group so the new defaults don't enable a second style.
+  const from1209 = previous.id === 'wave-1209-resurrection'
+  const defaultRestate = from1209 && old.get('wave-restate-on') === true &&
     old.get('wave-restate-off') === false && old.get('wave-restate-expand') === false
+  const defaultStyle = old.get('wave-style-adaptive') === true &&
+    ![...old].some(([key,on]) => on && String(key).startsWith('wave-style-') && key !== 'wave-style-adaptive')
+  const defaultIntimacy = old.get('wave-intimacy-gentle') === false && old.get('wave-intimacy-conquest') === false
   for (const row of resolveOrder(settings)) {
     const key = String(row.identifier)
-    if (key === 'wave-timebar' || key === 'wave-extra-weather') continue
+    if (from1209 && (key === 'wave-timebar' || key === 'wave-extra-weather')) continue
     if (defaultRestate && key.startsWith('wave-restate-')) continue
+    if (defaultStyle && key.startsWith('wave-style-')) continue
+    if (defaultIntimacy && key === 'wave-intimacy-gentle') continue
     const enabled = old.get(key)
     if (typeof enabled === 'boolean') row.enabled = enabled
   }
-  return { ...current, settings }
+  return { ...current, settings, updatedAt: previous.updatedAt || Date.now() }
 }
 
 let original: Lorebook | undefined
@@ -72,19 +78,21 @@ export async function loadPromptLibrary(): Promise<PromptLibrary> {
     const presets: ChatPreset[] = [preset]
     // Adopt this bundle once, without deleting earlier imports or changing saved floors.
     const savedBundle = (await db.settings.get('promptBundle'))?.value
-    const upgrading = savedBundle === cardBookId + '/' + previousWave
-    const configured = upgrading || savedBundle === bundle
+    const upgrading = previousWaves.find(id => savedBundle === cardBookId + '/' + id)
+    const configured = !!upgrading || savedBundle === bundle
     let worldBook = true
     for (const item of await db.presets.toArray()) {
       if (configured && item.id === presetId && item.config) worldBook = item.config.worldBook
       if (!item.settings) continue
-      if (item.id === wavePresetId) presets[0] = { ...preset, settings: item.settings }
+      if (item.id === wavePresetId) presets[0] = { ...preset, settings: item.settings, updatedAt: item.updatedAt }
       else presets.push({ ...item, settings: item.settings })
     }
-    const previous = presets.find(p => p.id === previousWave)
-    if (previous && presets[0] === preset) presets[0] = upgradeWave(preset,previous)
+    if (upgrading && presets[0] === preset) {
+      const previous = presets.find(p => p.id === upgrading) ?? presets.find(p => p.id === 'wave-1209-resurrection')
+      if (previous) presets[0] = upgradeWave(preset,previous)
+    }
     const savedActive = (await db.settings.get('activePresetId'))?.value
-    const active = upgrading && savedActive === previousWave ? wavePresetId : savedActive
+    const active = upgrading && savedActive === upgrading ? wavePresetId : savedActive
     const ids = (await db.settings.get('activeLorebookIds'))?.value
     return {
       books, presets, worldBook,

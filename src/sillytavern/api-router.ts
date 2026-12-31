@@ -144,7 +144,7 @@ async function readReply(response: Response, signal: AbortSignal, streaming: boo
   const result = parser.finish()
   result.thinking = reasoning + result.thinking
   if (!result.maintext.trim()) throw new Error('接口没有返回可用内容。')
-  return { ...result, viaOutput: tool.name === 'actual_content' }
+  return { ...result, viaOutput: tool.isOutput }
 }
 
 export function createApiRouter(settings: ApiSettings, deps: {

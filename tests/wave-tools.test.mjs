@@ -19,7 +19,7 @@ const endpoint={model:'test',apiKey:'',baseUrl:'https://test.invalid/v1'}
 const signal=new AbortController().signal
 const story='<content>风起。</content><option>登山</option><vars>{"灵力":3}</vars>'
 const text=content=>Response.json({choices:[{message:{content},finish_reason:'stop'}]})
-const tool=name=>Response.json({choices:[{message:{tool_calls:[{id:'r1',type:'function',function:{name,arguments:'{}'}}]},finish_reason:'tool_calls'}]})
+const tool=(name,args='{}')=>Response.json({choices:[{message:{tool_calls:[{id:'r1',type:'function',function:{name,arguments:args}}]},finish_reason:'tool_calls'}]})
 function mock(responses,options=wave,split=false) {
   const sent=[]
   const router=createApiRouter({...endpoint,secondary:{...endpoint,enabled:split}},{
@@ -58,10 +58,11 @@ test('a reference call receives one correlated read-only answer',async()=>{
   assert.equal(result.role,'tool')
 })
 
-test('SSE tool fragments decode once before parsing the final story',async()=>{
+for(const names of [['actual_content',''],['response_','body'],['response_body','response_body']]){
+test('SSE tool fragments decode once before parsing the final story '+names.join('/'),async()=>{
   const encoded=JSON.stringify({content:story})
   const rows=[encoded.slice(0,11),encoded.slice(11)].map((args,i)=>({
-    delta:{tool_calls:[{index:0,function:{name:i?'':'actual_content',arguments:args}}]},
+    delta:{tool_calls:[{index:0,function:{name:names[i],arguments:args}}]},
     finish_reason:i?'tool_calls':null,
   }))
   const response=new Response(rows.map(c=>'data: '+JSON.stringify({choices:[c]})+'\n\n').join('')+'data: [DONE]\n\n',
@@ -72,6 +73,30 @@ test('SSE tool fragments decode once before parsing the final story',async()=>{
   assert.deepEqual(result.options,['登山'])
   assert.equal(result.raw,story)
   assert.match(result.waveInfo,/正文工具已返回/)
+})
+}
+
+test('both output tool names accept complete JSON without changing the requested tool',async()=>{
+  for(const name of ['actual_content','response_body']){
+    for(const args of [JSON.stringify({content:story}),{content:story}]){
+      const {sent,run}=mock([tool(name,args)],{reference:false,output:true})
+      const result=await run()
+      assert.equal(sent.length,1)
+      assert.equal(sent[0].tool_choice.function.name,'actual_content')
+      assert.equal(result.maintext,'风起。')
+      assert.deepEqual(result.patch,{灵力:3})
+      assert.match(result.waveInfo,/正文工具已返回/)
+    }
+  }
+})
+
+test('only enabled exact output names and valid content are accepted',async()=>{
+  for(const [name,output,content] of [['response_body_summary',true,story],['response_body',false,story],
+    ['actual_content',false,story],['response_body',true,42]]){
+    const {sent,run}=mock([tool(name,JSON.stringify({content}))],{reference:true,output})
+    await assert.rejects(run(),/未知或无效/)
+    assert.equal(sent.length,1)
+  }
 })
 
 test('explicit tool rejection retries original messages once, never on auth or unrelated failures',async()=>{
