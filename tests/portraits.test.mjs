@@ -14,7 +14,7 @@ const image = () => new Response(new Uint8Array(128), { headers: { 'Content-Type
 test('hosted originals cover all four realms, scene-only roles and beasts', () => {
   assert.equal(art.length, 270)
   const all = art.flatMap(([name]) => [...new Set([...portraitOptions(name), ...portraitOptions(name, 80)])])
-  assert.equal(all.length, 285)
+  assert.equal(all.length, 284)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
@@ -54,9 +54,18 @@ test('仙界批次的 41 张立绘归入已有图鉴，别称和相近名字各�
   assert.ok(portraitOrigin(portraitOptions('顾清霜')[2]).endsWith('/GUY[)BKB%7D[OOC9FR%60SNYFJ5.png'))
 })
 
+test('GPT 和小白龙只预载与轮换本次两张新图', () => {
+  for (const name of ['GPT', 'ChatGPT', '小白龙']) {
+    assert.deepEqual(portraitOptions(scenePortraitName(name)).map(url => url.split('/').at(-1)), [
+      '3ddfd1ba77faaedaf00b7fc8fada3781.png',
+      'cf9bea4fee45882a7b8c891b1bf1b979.png',
+    ])
+  }
+})
+
 test('同一角色默认从新图随机选一张，可以手动轮换全部立绘', () => {
   for (const [name, count, old] of [
-    ['顾清霜', 3], ['星宿仙尊', 2], ['ChatGPT', 2, 'ChatGPT.png'], ['赵曦月', 2, '赵曦月.png'],
+    ['顾清霜', 3], ['星宿仙尊', 2], ['ChatGPT', 2], ['赵曦月', 2, '赵曦月.png'],
   ]) {
     const options = portraitOptions(name)
     assert.equal(options.length, count + Number(!!old))

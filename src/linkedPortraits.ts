@@ -264,7 +264,7 @@ const alternatePortraits = new Map([
   ['赵琰', [zhaoYan.麻木村魂, zhaoYan.滔天鬼煞]],
   ['星宿仙尊', [spiritPng('xianjiejiaose/7b1be8504b0df3d7f1373df35d0c7202')]],
   ['顾清霜', [spiritPng('xianjiejiaose/0d63458f91cb89f76d6f7ccaca3e8427'), spiritPng('xianjiejiaose/GUY[)BKB%7D[OOC9FR%60SNYFJ5')]],
-  ['ChatGPT', [spiritPng('xianjiejiaose/cf9bea4fee45882a7b8c891b1bf1b979'), png('ChatGPT')]],
+  ['ChatGPT', [spiritPng('xianjiejiaose/cf9bea4fee45882a7b8c891b1bf1b979')]],
   ['赵曦月', [spiritPng('fanjiejiaosebuc1/36bc0c3eca0bb88a605a3a0a022bfe3f'), spiritPng('lingjie/赵曦月')]],
 ])
 
@@ -306,8 +306,8 @@ export function portraitOptions(name: string, affinity = 0) {
 export function createPortraitSelection(random = Math.random) {
   const indices = new Map<string, number>()
   for (const name of ['降尘', '赵琰', '顾清霜', '星宿仙尊', 'ChatGPT', '赵曦月']) {
-    // ChatGPT and 赵曦月 retain their original last option for manual selection only.
-    const count = name === 'ChatGPT' || name === '赵曦月' ? 2 : portraitOptions(name).length
+    // 赵曦月 retains her original last option for manual selection only.
+    const count = name === '赵曦月' ? 2 : portraitOptions(name).length
     indices.set(name, Math.floor(random() * count))
   }
   const listeners = new Set<() => void>()
