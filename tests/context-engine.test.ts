@@ -10,7 +10,28 @@ const {assemblePrompt} = await load('sillytavern/prompt-assembler')
 const {contextCost} = await load('sillytavern/context-report')
 const {prepareChatPrompt} = await load('sillytavern/library')
 const {createCardChat} = await load('sillytavern/chat')
-const {cardBookId,wavePresetId} = await load('card/state')
+const {card,cardBookId,wavePresetId} = await load('card/state')
+
+test('失忆村医新档中古月阴荒隐藏大罗金仙后期修为，旧版剧情与开局变量保持一致',async()=>{
+  const index=card.stories.findIndex((s:{title:string})=>s.title==='失忆村医')
+  const chat=createCardChat(index,'简单','听雪')
+  const raw=chat.variables.cardData
+  assert.equal(raw.角色面板.古月阴荒.境界,'筑基境中期(封印中)')
+  assert.match(raw.在场人物.古月阴荒.威胁等级,/被绝对封印的大罗金仙后期九品蛊尊/)
+  const original='实则为被腐朽天道种下封印的人仙境九品蛊尊。她顺势冲破人仙桎梏。'
+  const entry={uid:262,comment:'古月阴荒剧情',constant:true,content:original}
+  const library={books:[{id:cardBookId,entries:[entry]}],worldBook:true,activeLorebookIds:[cardBookId],
+    activePresetId:'test',presets:[{id:'test',settings:{}}]}
+  const prompt=async (c:typeof chat)=>JSON.stringify((await prepareChatPrompt(c,'道谢',library)).messages)
+  const result=await prompt(chat)
+  assert.match(result,/种下封印的大罗金仙后期九品蛊尊/)
+  assert.doesNotMatch(result,/人仙境九品蛊尊|人仙桎梏/)
+  assert.equal(entry.content,original)
+  const prior=chat.messages[0].variablesAfter.state.在场人物.find((p:{姓名:string})=>p.姓名==='古月阴荒')
+  prior.威胁等级=prior.威胁等级.replace('大罗金仙后期','人仙境')
+  assert.ok((await prompt(chat)).includes(original))
+  assert.ok((await prompt(createCardChat(0,'简单','听雪'))).includes(original))
+})
 
 function match(uid:number,comment:string,content:string,depth=0,bookId='b') {
   return {bookId,entry:{uid,comment,content},depth,score:100,matchedKeywords:[]}

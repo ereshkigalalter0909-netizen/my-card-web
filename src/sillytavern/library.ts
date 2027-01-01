@@ -133,9 +133,16 @@ export function sampling(settings: ChatPreset['settings']) {
 }
 
 // The synchronous inspection path can resolve dice bindings without starting a worker.
-export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: Record<string, string> = {}) {
+export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: Record<string, string> = {}, opening?: ChatSession['messages'][number]) {
   if (book.id !== cardBookId) return book
+  // 以开局快照为准，兼容仍写着人仙境的剧情条目，保留老存档原设定。
+  const villageSeal = opening?.parsed.title === '失忆村医' && opening.variablesAfter.state.在场人物.some(
+    p => p.姓名 === '古月阴荒' && p.威胁等级?.includes('被绝对封印的大罗金仙后期'))
   const entries = forDifficulty(book.entries, difficulty).map(entry => {
+    if (villageSeal && entry.comment === '古月阴荒剧情' && entry.content?.includes('被腐朽天道种下封印的人仙境九品蛊尊')) {
+      return { ...entry, content: entry.content.replace('被腐朽天道种下封印的人仙境九品蛊尊', '被腐朽天道种下封印的大罗金仙后期九品蛊尊')
+        .replace('她顺势冲破人仙桎梏', '她顺势冲破大罗金仙桎梏') }
+    }
     if (entry.content?.trimStart().startsWith('境界战力总览') && !entry.content.includes('苍玄历·境界寿元')) {
       return { ...entry, content: entry.content + '\n\n' + lifeLore }
     }
@@ -186,7 +193,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
       '正文后依次输出以下标签。' + (summary ? '\n' + summary : '本轮不要输出总结。') +
       '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>')
   const ids = enabled ? library.activeLorebookIds : []
-  const lorebooks = booksForIdentity(library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields)),
+  const lorebooks = booksForIdentity(library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields, chat.messages[0])),
     cardBookId, chat.identity && clock ? { ...chat.identity, age: vitality(clock, state.用户面板.修为境界).age } : chat.identity, !ids.includes(cardBookId))
   const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
