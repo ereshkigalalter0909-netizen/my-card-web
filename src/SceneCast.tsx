@@ -6,6 +6,7 @@ import { CloudThunderFrame } from './ImperialMotifs'
 import { readPortrait, useLinkedPortrait, usePortrait, usePortraitAffinities } from './usePortrait'
 import { isLinkedPortrait, portraitOptions, scenePortraitName } from './linkedPortraits'
 import { PortraitImage, PortraitSwitch } from './PortraitImage'
+import { npcPortrait } from './npcPortraits'
 import { preloadPortraits } from './portraitCache'
 import { usePublishedPortraits } from './sillytavern/published'
 import './scene-cast.css'
@@ -21,18 +22,17 @@ type Props = {
 }
 
 const portraitKey = (opening: number, name: string) => `zhutian.scene-portrait.v1.${opening}.${name}`
-const preview = '/portraits/scene-preview.jpg'
 
 function CastImage({ name, src, thumbnail = false }: { name: string; src?: string | null; thumbnail?: boolean }) {
   const initial = name.trim()[0]
   const fallback = thumbnail ? initial : <span className="ink-title">{initial}</span>
   if (!src) return fallback
-  const face = src === preview ? 'preview-face' : isLinkedPortrait(src) ? 'linked-face' : undefined
+  const face = isLinkedPortrait(src) ? 'linked-face' : undefined
   return <PortraitImage className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
     lazy={thumbnail} fallback={fallback} />
 }
 
-type PortraitProps = { name: string; opening: number; variant?: string }
+type PortraitProps = { name: string; opening: number; variant?: string; fallback?: string }
 
 export function CharacterPortrait(props: PortraitProps) {
   // The scene already refreshes portraits. Detail views only subscribe.
@@ -41,24 +41,24 @@ export function CharacterPortrait(props: PortraitProps) {
 }
 
 // The atlas renders this directly using save overrides and the bundled image links.
-export function PortraitFace({ name, opening, variant, portraits }: PortraitProps & { portraits?: ReadonlyMap<string, string> }) {
+export function PortraitFace({ name, opening, variant, portraits, fallback }: PortraitProps & { portraits?: ReadonlyMap<string, string> }) {
   const [saved] = useState(() => readPortrait(portraitKey(opening, name)) ?? (variant && readPortrait(portraitKey(opening, variant))))
   const primary = scenePortraitName(name)
   const artName = variant && !portraitOptions(primary).length ? scenePortraitName(variant) : primary
   const linked = useLinkedPortrait(artName)
-  const override = saved ?? portraits?.get(name.trim()) ?? (variant && portraits?.get(variant))
+  const override = saved ?? portraits?.get(name.trim()) ?? portraits?.get(primary) ?? (variant && portraits?.get(variant))
   return <>
-    <CastImage name={name} src={override ?? linked} />
+    <CastImage name={name} src={override ?? linked ?? fallback} />
     {portraits && !override && <PortraitSwitch name={artName} />}
   </>
 }
 
-function CastFace({ name, storageKey, selectedImage, published, first }: {
-  name: string; storageKey: string; selectedImage?: string | null; published?: string; first: boolean
+function CastFace({ name, storageKey, selectedImage, published, npc }: {
+  name: string; storageKey: string; selectedImage?: string | null; published?: string; npc?: string
 }) {
   const [saved] = useState(() => selectedImage === undefined ? readPortrait(storageKey) : null)
   const linked = useLinkedPortrait(scenePortraitName(name))
-  const src = selectedImage ?? saved ?? published ?? linked ?? (first ? preview : undefined)
+  const src = selectedImage ?? saved ?? published ?? linked ?? npc
   return <CastImage name={name} src={src} thumbnail />
 }
 
@@ -75,16 +75,25 @@ export function SceneCast(props: Props) {
   }, [props.people])
   const portraits = usePublishedPortraits()
   const affinities = usePortraitAffinities()
-  useEffect(() => preloadPortraits(people.flatMap(({ 姓名 }) => {
-    if (portraits.has(姓名.trim()) || readPortrait(portraitKey(opening, 姓名))) return []
-    const key = scenePortraitName(姓名)
-    return portraitOptions(key, affinities.get(key))
-  })), [people, opening, portraits, affinities])
+  const art = useMemo(() => people.map(person => {
+    const key = scenePortraitName(person.姓名)
+    const published = portraits.get(person.姓名.trim()) ?? portraits.get(key)
+    const options = portraitOptions(key, affinities.get(key))
+    const npc = published || options.length ? undefined : npcPortrait(person, opening)
+    return { published, options, npc }
+  }), [people, opening, portraits, affinities])
+  useEffect(() => preloadPortraits(art.flatMap(({ published, options, npc }, i) => {
+    if (published || readPortrait(portraitKey(opening, people[i].姓名))) return []
+    return npc ? [npc] : options
+  })), [art, opening, people])
   const [name, select] = useState('')
   const dock = useCastWindow()
-  const index = Math.max(0, people.findIndex(person => person.姓名 === name))
+  const selected = people.findIndex(person => person.姓名 === name)
+  const preferred = useMemo(() => art.findIndex(({ published, options }, i) =>
+    published || options.length || readPortrait(portraitKey(opening, people[i].姓名))), [art, opening, people])
+  const index = selected >= 0 ? selected : Math.max(0, preferred)
   const person = people[index]
-  if (person) return <CastSheet key={person.姓名} {...props} people={people} portraits={portraits} index={index}
+  if (person) return <CastSheet key={person.姓名} {...props} people={people} art={art} index={index}
     select={select} dock={dock} onInspect={i => props.onInspect(props.people.indexOf(people[i]))} />
   return <CastPanel>
     <div className="cast-roster"><CastHeading count={0} /></div>
@@ -108,25 +117,25 @@ function CastHeading({ count }: { count: number }) {
   return <h3><MapPin size={15} />在场人物<span>{String(count).padStart(2, '0')}</span></h3>
 }
 
-function CastSheet({ people, opening, index, select, onInspect, portraits, companions, busy, onCompanion, dock, onDismissPanel }: Props & {
+function CastSheet({ people, opening, index, select, onInspect, art, companions, busy, onCompanion, dock, onDismissPanel }: Props & {
   dock: ReturnType<typeof useCastWindow>
-  index: number; select: (name: string) => void; portraits: ReadonlyMap<string, string>
+  index: number; select: (name: string) => void
+  art: { published?: string; options: string[]; npc?: string }[]
 }) {
   const person = people[index]
   const following = companions.includes(characterName(person.姓名))
   const { portrait, input, choose, reset, feedback } = usePortrait(portraitKey(opening, person.姓名), 'scene')
   const artName = scenePortraitName(person.姓名)
   const linked = useLinkedPortrait(artName)
-  const override = portrait ?? portraits.get(person.姓名.trim())
-  const image = override ?? linked ?? (index === 0 ? preview : undefined)
-  const affinities = usePortraitAffinities()
-  const illustrated = useMemo(() => people.filter(({ 姓名 }) => {
-    if (姓名 === person.姓名) return override || linked
-    const key = scenePortraitName(姓名)
-    return portraits.has(姓名.trim()) || portraitOptions(key, affinities.get(key)).length || readPortrait(portraitKey(opening, 姓名))
-  }), [people, person, override, linked, portraits, affinities, opening])
+  const override = portrait ?? art[index].published
+  const image = override ?? linked ?? art[index].npc
+  const illustrated = useMemo(() => people.filter(({ 姓名 }, i) => {
+    if (i === index) return override || linked || art[i].npc
+    return art[i].published || art[i].options.length || art[i].npc || readPortrait(portraitKey(opening, 姓名))
+  }), [people, index, override, linked, art, opening])
   const current = Math.max(0, illustrated.indexOf(person))
   const shown = illustrated[current]
+  const shownArt = art[people.indexOf(shown)]
   const count = illustrated.length
   function cycle(direction: number) {
     select(illustrated[(current + direction + count) % count].姓名)
@@ -144,7 +153,7 @@ function CastSheet({ people, opening, index, select, onInspect, portraits, compa
         {people.map(({ 姓名 }, i) => <button key={姓名} type="button" title={姓名} aria-label={姓名}
           aria-pressed={i === index} onClick={() => i === index ? onInspect(index) : select(姓名)}>
           <CastFace name={姓名} storageKey={portraitKey(opening, 姓名)} selectedImage={i === index ? image : undefined}
-            published={portraits.get(姓名.trim())} first={i === 0} />
+            published={art[i].published} npc={art[i].npc} />
         </button>)}
       </div>
     </div>
@@ -182,7 +191,8 @@ function CastSheet({ people, opening, index, select, onInspect, portraits, compa
         <section className="cast-float" aria-label="在场立绘">
           <div className="cast-drag" title="按住透视，拖动移位" ref={dock.attach} {...dock.drag}>
             <CastFace key={shown.姓名} name={shown.姓名} storageKey={portraitKey(opening, shown.姓名)}
-              selectedImage={shown === person ? image : undefined} published={portraits.get(shown.姓名.trim())} first={false} />
+              selectedImage={shown === person ? image : undefined} published={shownArt.published}
+              npc={shownArt.npc} />
           </div>
           <button type="button" aria-label="收起在场立绘" onClick={() => dock.change('collapsed')}><Minus size={17} /></button>
           <button type="button" aria-label="关闭在场立绘" onClick={() => dock.change('closed')}><X size={16} /></button>

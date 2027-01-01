@@ -24,7 +24,7 @@ export interface ZhutianGameState {
     红尘支线: (Quest & { 状态: '进行中' | '已完成' })[]
     当前剧情总结: string; 近期纪要: string[]; 大道编年史: { 时间: string; 事件: string }[]
   }
-  在场人物: { 姓名: string; 境界: string; 当前状态: string; 对玩家态度: string; 威胁等级: '无害' | '警惕' | '危险' | '绝命'; 隐藏动机: string }[]
+  在场人物: { 姓名: string; 性别?: string; 身份?: string; 境界: string; 当前状态: string; 对玩家态度: string; 威胁等级: '无害' | '警惕' | '危险' | '绝命'; 隐藏动机: string }[]
   角色面板: { 姓名: string; 所在界域: RealmLayer; 境界: string; 好感度: number; 关系阶段: string; 当前服装: string; 羁绊记忆: string[] }[]
 }
 

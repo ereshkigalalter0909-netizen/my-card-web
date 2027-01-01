@@ -71,7 +71,6 @@ export function startArtworkWarmup() {
     ornament('chapter-brocade.webp'),
     ornament('topbar-nacre-cloudwork.webp'),
     ornament('cangxuan-jian.webp'),
-    '/portraits/scene-preview.jpg',
   ]
   if (matchMedia('(min-width: 1100px) and (min-height: 650px)').matches) {
     queue.push(...['status-rail-nacre-reference.jpg', 'system-rail-nacre-reference.jpg',

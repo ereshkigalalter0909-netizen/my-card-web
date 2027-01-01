@@ -201,7 +201,7 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
     pinnedContext: pinnedContext(chat), inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。\n' +
-      '在场人物以姓名为键。初遇或有变化时，按本轮实际剧情补记境界、年龄（已知实岁整数）、服装、想法、当前状态与对玩家态度。想法仅记录本人当下所想。未知项留空，不把外表年龄当实岁。离场移除，不为推演补写离场人物。年表参考已计入过去岁月，勿重复累加。\n' +
+      '在场人物以姓名为键。普通NPC另在本人条目记录性别（男或女）与身份（具体职业，如商铺伙计、酒楼掌柜），未知留空，不改姓名键。初遇或有变化时，按本轮实际剧情补记境界、年龄（已知实岁整数）、服装、想法、当前状态与对玩家态度。想法仅记录本人当下所想。未知项留空，不把外表年龄当实岁。离场移除，不为推演补写离场人物。年表参考已计入过去岁月，勿重复累加。\n' +
       guide(clock!, chat.variables.cardData, input) : undefined,
     lorebooks, activeLorebookIds: chat.identity ? [...new Set([...ids, identityBookId, cardBookId])] : ids,
     userName: chat.identity?.name ?? state.用户面板.姓名, characterName: chat.variables.cardData ? card.name : '苍玄界', userInput: input, history,

@@ -1,5 +1,6 @@
 import { canonical } from './codex.ts'
 import { rows } from './catalog.ts'
+import npcArt from './card/npc-art.json' with { type: 'json' }
 import itemArt from './card/item-art.json' with { type: 'json' }
 import type { ChatSession } from './sillytavern/chat'
 
@@ -333,12 +334,16 @@ export function createPortraitSelection(random = Math.random) {
   }
 }
 
+const npcCdn = 'https://fastly.jsdelivr.net/gh/weiwei2222661/-1@main/npc/'
+export const npcArtUrl = (file: string) => npcCdn + file + '.png'
+const npcUrls = new Set(Object.values(npcArt).flatMap(group => Object.values(group).flat().map(npcArtUrl)))
 const publicUrls = new Set([...linkedPortraits.values(), ...[...alternatePortraits.values()].flat()])
 const itemUrls = new Set(Object.values(itemArt).filter(Boolean))
 export function isLinkedPortrait(url: string) {
-  return publicUrls.has(url)
+  return publicUrls.has(url) || npcUrls.has(url)
 }
 export function portraitOrigin(url: string) {
+  if (npcUrls.has(url)) return 'https://raw.githubusercontent.com/weiwei2222661/-1/main/npc/' + url.slice(npcCdn.length)
   if ((publicUrls.has(url) || itemUrls.has(url)) && url.startsWith(cdn)) {
     return 'https://raw.githubusercontent.com/weiwei2222661/-2/' + url.slice(cdn.length)
   }

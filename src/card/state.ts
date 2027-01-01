@@ -84,6 +84,8 @@ export function projectCard(raw: Fields, stats: Stats, dao: number): ZhutianGame
       大道编年史: Array.isArray(flags.大道编年史) ? flags.大道编年史.map(v => ({ 时间: str(obj(v).时间, ''), 事件: str(obj(v).事件 ?? v) })) : [],
     },
     在场人物: rows(raw.在场人物).map(({name, data}) => ({
+      性别: str(data.性别 || obj(people[name]).性别, '') || undefined,
+      身份: str(data.身份 || data.职业 || data.职务 || data.称谓 || obj(people[name]).身份 || obj(people[name]).职业, '') || undefined,
       姓名: name, 境界: str(data.境界 ?? obj(people[name]).境界), 当前状态: str(data.当前状态), 对玩家态度: str(data.对玩家态度),
       威胁等级: str(data.威胁等级) as ZhutianGameState['在场人物'][number]['威胁等级'], 隐藏动机: str(data.隐藏动机),
     })),
