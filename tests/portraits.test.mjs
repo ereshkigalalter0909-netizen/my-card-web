@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { setImmediate } from 'node:timers/promises'
 import { canonical, ensureCodex, mortalRoster, spiritRoster, demonRoster, rosterForRealm } from '../src/codex.ts'
@@ -17,6 +18,7 @@ test('hosted originals cover all four realms, scene-only roles and beasts', () =
   assert.equal(all.length, 283)
   assert.equal(new Set(all).size, all.length)
   for (const url of all) {
+    if (url === linkedPortraits.get('赵灵泽')) continue
     assert.equal(new URL(url).origin, 'https://fastly.jsdelivr.net')
     assert.equal(new URL(portraitOrigin(url)).origin, 'https://raw.githubusercontent.com')
   }
@@ -32,6 +34,17 @@ test('hosted originals cover all four realms, scene-only roles and beasts', () =
   assert.equal(canonical('新月姬'), '月姬')
   assert.equal(canonical('阿芸-艾尼瓦尔'), '阿芸·艾尼瓦尔')
   assert.doesNotMatch(linkedPortraits.get(canonical('托娅')), /@main/)
+})
+
+test('赵灵泽图鉴与火凰圣女在场立绘只使用新版原图', () => {
+  const url = '/portraits/zhao-lingze-36ddd8c0.png'
+  assert.equal(portraitOrigin(url), url)
+  assert.equal(linkedPortraits.get('赵灵泽'), url)
+  for (const name of ['赵灵泽','火凰圣女']) {
+    assert.deepEqual(portraitOptions(scenePortraitName(name)), [url])
+  }
+  const png = readFileSync(new URL('../public' + url, import.meta.url))
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [832, 1216])
 })
 
 test('仙界批次的 41 张立绘归入已有图鉴，别称和相近名字各自取图', () => {
@@ -97,11 +110,11 @@ test('馋影、姜雪柔和饕雪在图鉴与在场面板共用一张图床立�
   assert.match(linkedPortraits.get('饕雪'),/6bd2bc3914887c42cfba775e72e1ce20\.png$/)
 })
 
-test('lingjie and lingjie2 resolve to 50 images for 48 existing characters', () => {
+test('lingjie and lingjie2 resolve to 49 images for 47 existing characters', () => {
   const batch = art.flatMap(([name]) => portraitOptions(name)
     .filter(url => /\/lingjie2?\//.test(url)).map(url => ({ name, url })))
-  assert.equal(batch.length, 50)
-  assert.equal(new Set(batch.map(row => row.name)).size, 48)
+  assert.equal(batch.length, 49)
+  assert.equal(new Set(batch.map(row => row.name)).size, 47)
   for (const {name, url} of batch) {
     assert.equal(canonical(name), name)
     assert.match(url, /@main\/lingjie2?\/[a-f0-9]{32}\.png$/)

@@ -35,7 +35,7 @@ async function resolvePortrait(url: string, origin: string, priority: RequestPri
   } catch {
     // Storage can be disabled, full or unavailable in private browsing.
   }
-  for (const source of [url, origin]) {
+  for (const source of new Set([url, origin])) {
     const blob = await download(source, priority).catch(() => undefined)
     if (!blob) continue
     if (cache) {

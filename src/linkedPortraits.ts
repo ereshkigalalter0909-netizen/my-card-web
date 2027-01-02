@@ -29,7 +29,7 @@ const fixedPortraits = new Map(Object.entries(zhaoYan).map(([form, url]) => ['�
 
 const portraitAliases = new Map([
   ['阴罗宗太上长老', '阴罗宗长老'], ['阴罗宗主', '阴罗宗宗主'], ['嬴勾', '赢勾'],
-  ['大裔', '大羿'], ['隋姓老者', '隋姓剑仙'],
+  ['火凰圣女', '赵灵泽'], ['大裔', '大羿'], ['隋姓老者', '隋姓剑仙'],
 ])
 export function scenePortraitName(name: string) {
   const key = name.trim()
@@ -110,7 +110,7 @@ export const linkedPortraits: ReadonlyMap<string, string> = new Map([
   ['夜翎', spiritPng('lingjie/f7aae9f8097edcb7552ebe2d7fbcb940')],
   ['澹台烬瑶', spiritPng('lingjie/fc24a0d8693e9172aab34e478b94560a')],
   ['桑络', spiritPng('lingjie/fcd203ca2ab4fd55ab2a3684a40146b1')],
-  ['赵灵泽', spiritPng('lingjie/fd4ef800c85b3904b01ac0a45c27b0dc')],
+  ['赵灵泽', '/portraits/zhao-lingze-36ddd8c0.png'],
   ['阿莱克托', spiritPng('lingjie3/9ebfcb0944ea9076a4ea6dd7c264fc24')],
   ['阿斯莫迪', spiritPng('lingjie3/e833ba825e9f68fcd8ab5d80a03a7239')],
   ['拜蒙', spiritPng('lingjie3/84a5e1fbda7d5da71cd0f51a99dec841')],
@@ -343,6 +343,7 @@ export function isLinkedPortrait(url: string) {
   return publicUrls.has(url) || npcUrls.has(url)
 }
 export function portraitOrigin(url: string) {
+  if (publicUrls.has(url) && url.startsWith('/portraits/')) return url
   if (npcUrls.has(url)) return 'https://raw.githubusercontent.com/weiwei2222661/-1/main/npc/' + url.slice(npcCdn.length)
   if ((publicUrls.has(url) || itemUrls.has(url)) && url.startsWith(cdn)) {
     return 'https://raw.githubusercontent.com/weiwei2222661/-2/' + url.slice(cdn.length)
