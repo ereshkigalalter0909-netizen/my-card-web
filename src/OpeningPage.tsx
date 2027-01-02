@@ -1,18 +1,21 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react'
-import { card, openingData, projectCard } from './card/state'
-import { initial, type DifficultyLevel } from './session'
+import { card } from './card/state'
+import type { Identity } from './identity'
+import { prepareOpening } from './sillytavern/chat'
+import type { DifficultyLevel } from './session'
 import './opening.css'
 
 const openings = card.stories
 export type Start = { start: number; mode: DifficultyLevel }
 const number = (i: number) => String(i + 1).padStart(2, '0')
 
-export function OpeningPage({ name, mode, onEnter, onBack }: { name: string; mode: DifficultyLevel; onEnter: (start: Start) => void; onBack: () => void }) {
+export function OpeningPage({ identity, mode, onEnter, onBack }: { identity: Identity; mode: DifficultyLevel; onEnter: (start: Start) => void; onBack: () => void }) {
   const [index, select] = useState(0)
 
-  const { title, text, raw } = openingData(index, name)
-  const { 世界定位: world, 用户面板: player } = projectCard(raw, initial, 0)
+  const { name, age, gender, race } = identity
+  const { title, text, data } = prepareOpening(index, mode, name, identity)
+  const { 世界定位: world, 用户面板: player } = data.state
   function move(step: number) {
     const next = (index + step + openings.length) % openings.length
     select(next)
@@ -37,11 +40,20 @@ export function OpeningPage({ name, mode, onEnter, onBack }: { name: string; mod
         <h2 id="opening-name">{title}</h2>
 
         <dl>
-          <div><dt>此身</dt><dd>{name} · {player.修为境界}</dd></div>
+          <div><dt>此身</dt><dd>{name} · {gender} · {race} · {age} 岁 · {player.修为境界}</dd></div>
+          <div><dt>生命</dt><dd>{player.生命} / {player.生命上限}</dd></div>
+          <div><dt>法力</dt><dd>{player.灵力} / {player.灵力上限}</dd></div>
+          <div><dt>修炼天资</dt><dd>{player.修炼天资 === '十绝体' ? player.特殊体质 : player.修炼天资 + '等'}</dd></div>
+          <div><dt>天赋神通</dt><dd>{player.天赋神通?.join('、') || '未选择'}</dd></div>
           <div><dt>本命功法</dt><dd>{player.主修功法[0] ?? '无'}</dd></div>
           <div><dt>本命法宝</dt><dd>{player.本命法宝}</dd></div>
         </dl>
         <div className="opening-prose">
+          <details className="card-intro"><summary>查看样貌、属性与开局状态</summary>
+            <p>{identity.appearance}</p>
+            <p>{Object.entries(player.先天属性 ?? {}).map(([k,v]) => k + ' ' + v).join('　')}</p>
+            <p>{player.当前状态.join('、') || '暂无状态记录'}</p>
+          </details>
           <details className="card-intro"><summary>角色卡说明 · {card.name}</summary><p>{card.introduction}</p></details>
           {text.split(/\n+/).map((line, i) => <p key={i}>{line}</p>)}
         </div>

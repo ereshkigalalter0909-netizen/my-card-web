@@ -64,7 +64,7 @@ export default function Entry({ account, admin }: { account: string; admin: bool
     setScreen('opening')
   }
   return <EntryFrame entered={entered}>
-    {entered ? <OpeningPage mode={mode} name={identity.name} onEnter={choice => {
+    {entered ? <OpeningPage mode={mode} identity={identity} onEnter={choice => {
       void protectStorage(true)
       transition(() => setStart(choice))
     }} onBack={() => setScreen('name')} /> : <>

@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 import rawCard from './openings.json?raw'
+import { statNames } from '../creation'
+import { normalizePlayerPatch } from '../playerVariables'
 import { goods } from '../demoContent'
 import { daoStates, isRecord, isStats, type Stats, type RealmLayer } from '../session'
 import type { ZhutianGameState } from '../gameState'
@@ -54,6 +56,9 @@ export function projectCard(raw: Fields, stats: Stats, dao: number): ZhutianGame
     用户面板: {
       姓名: str(p.姓名), 所属势力: str(p.所属势力), 修为境界: str(p.修为境界), 修炼进度: stats.progress,
       生命: stats.health, 灵力: stats.spirit, 证道状态: daoStates[dao], 当前状态: names(p.当前状态),
+      修炼天资: str(p.修炼天资, ''), 天赋神通: names(p.天赋神通),
+      先天属性: Object.fromEntries(statNames.filter(k => Number.isFinite(obj(p.先天属性)[k])).map(k => [k, num(obj(p.先天属性)[k])])),
+      生命上限: num(p.生命上限 ?? 100), 灵力上限: num(p.灵力上限 ?? 100),
       特殊体质: line(p.特殊体质), 血脉: line(p.特殊血脉), 气运: num(shop.气运值),
       主修功法: art.startsWith('无') ? [] : [art], 辅修功法: names(arts.辅修功法), 神通: names(p.神通), 百艺技艺: names(p.技艺),
       本命法宝: str(obj(gear.本命法宝).名称, str(gear.本命法宝)), 装备栏: names(gear.装备栏), 辅助法宝: names(gear.辅助法宝),
@@ -120,6 +125,7 @@ export function cardValues(raw: Fields, before: Stats, patch: Fields = {}, locke
   const { state, stats, ...flat } = patch
   if ((state !== undefined && !isRecord(state)) || (stats !== undefined && !isRecord(stats))) return null
   const edits = deepMerge(obj(state), flat)
+  if (isRecord(edits.用户面板)) edits.用户面板 = normalizePlayerPatch(edits.用户面板)
   // The companion roster belongs to the player, outside model-editable card data.
   delete edits.companions
   delete edits.随行角色

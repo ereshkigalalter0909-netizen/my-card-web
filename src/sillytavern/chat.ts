@@ -1,5 +1,5 @@
 import {seedBuild,applyTraining,settleBottle} from '../training'
-import {speed,validBuild} from '../creation'
+import {presetBuild,speed,validBuild} from '../creation'
 import { seedBag, settle } from '../chronicle'
 import { initChronicle, type Chronicle } from '../worldEvents'
 import { openingRules, validIdentity, type Identity } from '../identity'
@@ -220,16 +220,26 @@ export function openingScene(chat: ChatSession) {
   return { maintext, options: chat.messages.length === 1 ? choices.slice(0, 2) : [] }
 }
 
-export function createCardChat(opening: number, difficulty: DifficultyLevel, name: string, identity?: Identity): ChatSession {
+// Preview and first floor must resolve the same preset without saving a preview.
+export function prepareOpening(opening: number, difficulty: DifficultyLevel, name: string, identity?: Identity) {
   if (identity && (!validIdentity(identity) || identity.name !== name)) throw new Error('主控资料与故事背景不符，请重新选择。')
   const { title, text, raw } = openingData(opening, name)
   seedBag(raw)
+  if (identity && !identity.build) {
+    const shop = raw.MudShooter的小卖部
+    identity = { ...identity, build: presetBuild(isRecord(shop) ? shop.气运值 : undefined) }
+  }
   if(identity?.build){
     if(!validBuild(identity.build,difficulty))throw new Error('创建点数或天赋配置无效，请重新分配。')
     seedBuild(raw,identity.build)
   }
   const data = cardValues(raw, { ...initial, pills: 0, iron: 0, affinity: 0 })
   if (!data) throw new Error('开局变量无效')
+  return { data, title, text, raw, identity }
+}
+
+export function createCardChat(opening: number, difficulty: DifficultyLevel, name: string, profile?: Identity): ChatSession {
+  const { data, title, text, raw, identity } = prepareOpening(opening, difficulty, name, profile)
   const variables = { ...data, opening, difficulty, chronicle: initChronicle(raw, identity?.age) }
   const timestamp = Date.now()
   const parsed: ParsedReply = { title, ...parseOpening(title, text), sum: data.state.剧情标记.当前剧情总结,

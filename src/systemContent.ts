@@ -5,7 +5,6 @@ export function panelRows(state: ZhutianGameState, arts?: string[][], treasure =
   const player = state.用户面板
   const [bondedArt, ...otherMainArts] = player.主修功法
   const quest = state.剧情标记
-  const sect = state.宗门面板
   const bag = player.背包
   const bondedName = treasure && catalogName('法器鉴赏', treasure[1])
   const separateItem = (item: { 名称: string }) => !bondedName || catalogName('法器鉴赏', item.名称) !== bondedName
@@ -28,11 +27,7 @@ export function panelRows(state: ZhutianGameState, arts?: string[][], treasure =
     ],
     state.蛊.map(item => [item.状态, item.名称, item.作用, item.品阶]),
     state.灵兽面板.map(item => [item.类型, item.名称, `${item.介绍} 神通「${item.神通.join('、')}」，当前${item.状态}。`, item.品阶]),
-    [
-      ['山门驻地', sect.山门驻地, `${sect.灵脉品阶}自地脉汇入驻地。护山大阵为「${sect.护山大阵}」。`, sect.是否解锁 ? '宗门已解锁' : '尚未建立宗门'],
-      ...sect.挂职长老.map(name => ['挂职长老', name, '负责查验驻地的通行名册与内外巡防。', '驻地记录']),
-      ...sect.门下弟子.map(name => ['门下弟子', name, '正在此地协助巡防及追查异动。', '在册']),
-    ],
+    [], // 角色面板独立渲染
     [
       ...quest.天命主线.map(item => [`天命主线 · ${item.状态}`, item.标题, `${item.提示} 奖励 ${item.奖励}。惩罚 ${item.惩罚}。`, '主线']),
       ...quest.红尘支线.map(item => [`红尘支线 · ${item.状态}`, item.标题, `${item.提示} 奖励 ${item.奖励}。`, '支线']),

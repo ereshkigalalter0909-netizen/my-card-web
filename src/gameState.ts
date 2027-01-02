@@ -1,3 +1,4 @@
+import type { Stat } from './creation'
 import { daoStates, initial, isRecord } from './session'
 import { goods, openingWorlds, openings } from './demoContent'
 import type { DaoState, RealmLayer, Stats } from './session'
@@ -11,6 +12,7 @@ export interface ZhutianGameState {
   世界定位: { 当前界域: RealmLayer; 当前大域: string; 当前区域: string; 当前场景: string; 场景类型: string; 时间: string; 当前事件: string; 当前劫难: string | null; 区域人物: { 姓名: string; 身份: string; 当前位置: string; 状态: string }[] }
   用户面板: {
     姓名: string; 所属势力: string; 修为境界: string; 修炼进度: number; 生命: number; 灵力: number; 证道状态: DaoState
+    修炼天资?: string; 天赋神通?: string[]; 先天属性?: Partial<Record<Stat, number>>; 生命上限?: number; 灵力上限?: number
     当前状态: string[]; 特殊体质: string; 血脉: string; 气运: number
     主修功法: string[]; 辅修功法: string[]; 神通: string[]; 百艺技艺: string[]; 本命法宝: string; 装备栏: string[]; 辅助法宝: string[]
     背包: { 丹药: Material[]; 材料: Material[]; 未装备法宝: Equipment[]; 红尘杂物: { 名称: string; 数量: number; 描述: string; 品阶?: string }[] }

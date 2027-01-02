@@ -28,6 +28,7 @@ import { characterName, uniqueCharacterNames } from './sillytavern/character-pan
 import { sortedRows, type Sort } from './ledgerSort'
 import { ItemDetail } from './ItemDetail'
 import { PlayerPortrait } from './PlayerPortrait'
+import { PlayerSheet } from './PlayerSheet'
 import { PortraitContext, usePortraitState } from './usePortrait'
 import { SceneBackdrop } from './SceneBackdrop'
 import { ChroniclePanel } from './ChroniclePanel'
@@ -504,11 +505,12 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
         {panels.map(({ key, name, icon: Icon }, index) => <button key={key} id={`tab-${surface}-${key}`} className="ink-tab" {...panelIntent(key)} aria-pressed={panel === index} onClick={() => openSystems(index)}><InkWashTab /><Icon size={15} /><span className="ink-title">{name}</span></button>)}
       </nav>
       <section className="system-content" ref={ledgerContent} aria-label={active.name}>
-        {active.key === 'hongchen' ? <HongchenLedger chat={chat} sort={currentSort}
+        {active.key === 'player' ? <PlayerSheet key={opening} opening={opening} player={player} identity={chat.identity}
+          attr={attr} life={life} /> : active.key === 'hongchen' ? <HongchenLedger chat={chat} sort={currentSort}
           busy={busy} onToggle={toggleCharacter} surface={surface} sortControls={sortControls} onInspect={showDetail} /> : <>
           {panel === 3 ? <CompanionTabs insects={insects} onChange={setInsects} subtitle={active.subtitle}
             beastCount={state.灵兽面板.length} guCount={state.蛊.length} /> :
-            <div className="system-heading"><div><span className="eyebrow">{String(panel + 1).padStart(2, '0')} / 07</span><h3>{active.name}</h3><p>{panel === 5 ? shop.已激活系统 + ' · 天命与纪要' : panel === 4 ? state.宗门面板.宗门名称 + ' · 诸天声望 ' + state.宗门面板.诸天声望 : active.subtitle}</p></div><active.icon size={36} strokeWidth={1} /></div>}
+            <div className="system-heading"><div><span className="eyebrow">{String(panel + 1).padStart(2, '0')} / 07</span><h3>{active.name}</h3><p>{panel === 5 ? shop.已激活系统 + ' · 天命与纪要' : active.subtitle}</p></div><active.icon size={36} strokeWidth={1} /></div>}
           <div className="ledger-tools">
             {sortControls}
             {panel === 1 && <div className="bag-actions">
@@ -604,7 +606,8 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           <p>{location.时间}{season}</p><p>{location.当前界域} · {location.当前大域} · {location.当前区域}</p>
         </section>
         <div className="identity">
-          <PlayerPortrait key={opening} opening={opening} name={player.姓名} />
+          {!(systemsOpen && systemPage === 'ledger' && active.key === 'player') &&
+            <PlayerPortrait key={opening} opening={opening} name={player.姓名} />}
           <div>
             <div className="identity-name">{player.姓名} <span>{difficulty}</span></div>
             <small>{player.所属势力} · {player.修为境界}</small>
@@ -632,7 +635,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           {build.talents.includes('神秘小瓶')&&<p>神秘小瓶 · 灵液 {String((variables.cardData?.用户面板 as Record<string,unknown>)?.灵液滴数??0)} 滴，每 30 日凝一滴。输入「催熟 药材名」提升一株千年药龄。</p>}
         </details>}
         <details className="live-variables">
-          <summary>角色变量 · 生命 {stats.health} ／ 灵力 {stats.spirit}</summary>
+          <summary>角色变量 · 生命 {player.生命}/{attr?.体质 ?? player.生命上限 ?? 100} · 法力 {player.灵力}/{attr?.法力 ?? player.灵力上限 ?? 100}</summary>
           <pre>{JSON.stringify(variables.cardData ?? state, null, 2)}</pre>
         </details>
         {location.当前劫难 && <p className="calamity"><ImperialSealBadge text="凶劫" /><Flame size={15} /> 当前劫难 · {location.当前劫难}</p>}

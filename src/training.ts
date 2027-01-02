@@ -1,5 +1,5 @@
 import { fields, count, stageDetails, stages, YEAR, type Fields } from './calendar.ts'
-import { speed, powerInfo, physiques, type Build } from './creation.ts'
+import { openingAmount, speed, powerInfo, physiques, type Build } from './creation.ts'
 import { ageOf, perishable } from './formulas.ts'
 import { herbsIn } from './alchemy'
 
@@ -34,8 +34,8 @@ function syncTraits(raw:Fields,b:Build){
 export function seedBuild(raw:Fields,b:Build){
   fields(raw.MudShooter的小卖部).气运值=b.stats.气运
   const p=fields(raw.用户面板), t=syncTraits(raw,b)
-  p.生命=t.体质
-  p.灵力=t.法力
+  p.生命=openingAmount(count(p.生命),t.体质)
+  p.灵力=openingAmount(count(p.灵力),t.法力)
   if(b.talents.includes('神秘小瓶')){
     p.持有物品={...fields(p.持有物品),神秘小瓶:{类型:'法宝',数量:1,作用:powerInfo('神秘小瓶')!.text+'每过30日凝聚一滴。'}}
     p.灵液滴数=1

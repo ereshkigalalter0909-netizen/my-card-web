@@ -118,6 +118,21 @@ export type Build = {
 export function freshBuild():Build {
   return {stats:{魅力:1,力量:1,智力:20,体质:40,法力:1,感知:1,气运:1},grade:'丁',draws:0,useRoll:false,talents:[]}
 }
+// A complete non-DIY character, affordable even on 全员恶仙 (200 points).
+export function presetBuild(luck: unknown): Build {
+  return {
+    ...freshBuild(), grade: '丙',
+    stats: { 魅力:20, 力量:20, 智力:35, 体质:65, 法力:25, 感知:20,
+      气运: typeof luck === 'number' && luck > 0 ? luck : 50 },
+  }
+}
+
+// The original opening card expresses both resources on a 0–100 scale.
+export function openingAmount(percent: number, cap: number) {
+  if (percent <= 0 || cap <= 0) return 0
+  return Math.min(cap, Math.max(1, Math.round(cap * percent / 100)))
+}
+
 export function spent(b:Build){
   return statNames.reduce((s,k)=>s+b.stats[k]-attributes[k][0],0)+20*b.draws+
     (b.useRoll?0:aptitude[b.grade][0])+b.talents.reduce((s,k)=>s+prices[catalog.get(k)!.tier],0)

@@ -129,7 +129,7 @@ export function IdentityWizard({name, initial, mode, setMode, onBack, onDone}: {
       <div ref={allocationHeader} className="allocation-heading">
         <strong>命格配点 · 可选</strong>
         {build && <button className="identity-clear" type="button" onClick={() => setBuild(undefined)}>放弃配点与抽取结果</button>}
-        <small>未调整时沿用开局设定。修改任一项后，以下全部属性与天资生效。</small>
+        <small>未配点时使用丙等预设，不附带天赋神通。配点决定生命和法力上限，入局时按各卷伤势与消耗折算。</small>
       </div>
       <Forge mode={mode} b={allocation} change={setBuild} />
     </div>

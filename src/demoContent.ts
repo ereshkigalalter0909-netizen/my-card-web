@@ -1,11 +1,11 @@
-import { BookOpen, Box, Map as MapIcon, Dog, Landmark, ScanEye, Users } from 'lucide-react'
+import { BookOpen, Box, Map as MapIcon, Dog, ContactRound, ScanEye, Users } from 'lucide-react'
 
 export const panels = [
   { key: 'daofa', name: '功法', icon: BookOpen, subtitle: '本命功法、辅修与神通' },
   { key: 'xumi', name: '储物栏', icon: Box, subtitle: '丹药、材料、法宝与红尘信物' },
   { key: 'atlas', name: '地图', icon: MapIcon, subtitle: '凡界与灵界舆图' },
   { key: 'lingshou', name: '灵兽', icon: Dog, subtitle: '契约灵兽、仙僵与傀儡' },
-  { key: 'zongmen', name: '宗门', icon: Landmark, subtitle: '天剑门外门 · 诸天声望 18' },
+  { key: 'player', name: '角色面板', icon: ContactRound, subtitle: '修为、天资与身心状态' },
   { key: 'tianji', name: '天机', icon: ScanEye, subtitle: '黑伤魂系统 · 天命与纪要' },
   { key: 'hongchen', name: '红尘', icon: Users, subtitle: '相识的主要女角色与羁绊' },
 ] as const

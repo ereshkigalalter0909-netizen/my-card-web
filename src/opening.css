@@ -33,7 +33,8 @@
 .origins h2 { font:400 min(5vw,9vh)/1.15 'Zhi Mang Xing',var(--serif); color:#fff0cb; margin:1.2vh 0 }
 .origins dl { margin:0 0 2.5vh; display:flex; gap:.4em 1.6em; flex-wrap:wrap; font-size:.9em }
 .origins dl div { display:flex; align-items:baseline; gap:.55em }
-.origins dd { margin:0 }
+.origins dt { flex:none }
+.origins dd { margin:0; min-width:0 }
 .opening-prose { max-width:48em; color:#fff3dd; line-height:2; letter-spacing:.035em; white-space:pre-wrap }
 .opening-prose::before,.origins footer::before {
   content:''; display:block; height:1px; background:linear-gradient(90deg,#c5a56496,transparent); margin-bottom:1em;
