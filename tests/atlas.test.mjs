@@ -290,6 +290,15 @@ test('灵界寻人按馋影或姜雪柔都能找到饕雪，两个地点各保�
   for(const site of ['万壑饕渊','归寂饕冢']) assert.equal(sites.filter(name=>name===site).length,1)
 })
 
+test('云苕城直接列出蘅族三巨头，未遇见时也能在灵界寻人中定位',()=>{
+  const current={...state,在场人物:[],世界定位:{...state.世界定位,当前界域:'灵界'}}
+  const index=indexAtlas(current,{},true)
+  const people=atlasDetails(spiritLandmarks.get('云苕城'),current,{},index).people
+  const names=['墨幽乾','墨徒驷','墨余晖']
+  assert.deepEqual(people,names)
+  for(const name of names) assert.deepEqual(index.byPerson.get(name).map(link=>link.place.name),['云苕城'])
+})
+
 test('every curated association is unique and only main characters are searchable',()=>{
   const blank={...state,在场人物:[]}
   for(const [spirit,sites,people] of [[false,places,mortalPeople],[true,spiritPlaces,spiritPeople]]){
