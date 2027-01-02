@@ -1,17 +1,27 @@
 import './identity.css'
 import { StoryOutline } from './StoryOutline'
-import { useState } from 'react'
+import { Forge } from './Forge'
+import { budgets, freshBuild, spent, validBuild } from './creation'
+import { difficulties, type DifficultyLevel } from './session'
+import { useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { friends, genders, races, routes, ties, validIdentity, type Identity } from './identity'
 
 const demon = '域外天魔'
 
-export function IdentityWizard({name, initial, onBack, onDone}: {
+export function IdentityWizard({name, initial, mode, setMode, onBack, onDone}: {
   name: string
   initial?: Identity
+  mode: DifficultyLevel
+  setMode: (level: DifficultyLevel) => void
   onBack: () => void
   onDone: (identity: Identity) => void
 }) {
+  const [build, setBuild] = useState(initial?.build)
+  const allocation = build ?? freshBuild()
+  const remaining = budgets[mode] - spent(allocation)
+  const canStart = !build || validBuild(build, mode)
+  const allocationHeader = useRef<HTMLDivElement>(null)
   const [route, setRoute] = useState<Identity['route'] | undefined>(initial?.route)
   // Keep the ordinary race and the breaker's optional choices independent until submission.
   const [draft, setDraft] = useState<Omit<Identity,'route'>>({
@@ -32,7 +42,7 @@ export function IdentityWizard({name, initial, onBack, onDone}: {
       update({race: next})
     }
   }
-  const profile = {...draft, route, race, guise, bonds: breaker ? bonds : [],
+  const profile = {...draft, build, route, race, guise, bonds: breaker ? bonds : [],
     name: draft.name.trim(), appearance: appearance.trim()}
   const missing = [
     !profile.name && '姓名', !gender && '性别', !profile.appearance && '样貌穿着',
@@ -44,11 +54,23 @@ export function IdentityWizard({name, initial, onBack, onDone}: {
     update({bonds: Object.keys(ties).filter(k => keys.includes(k) ? checked : bonds.includes(k))})
   }
 
-  return <form className="entry-form role-creator" aria-label="创建角色" onSubmit={event => {
+  return <form className="entry-form role-creator forge" aria-label="创建角色" onSubmit={event => {
     event.preventDefault()
-    if (validIdentity(profile)) onDone(profile)
+    if (canStart && validIdentity(profile)) onDone(profile)
   }}>
     <div className="creator-scroll">
+      <fieldset>
+        <legend>天道难度</legend>
+        <div className="identity-options genders">
+          {difficulties.map((level, i) => <button type="button" key={level} id={'btn-mode-' + i}
+            aria-pressed={mode === level} onClick={() => setMode(level)}>
+            {level}<small>{budgets[level]} 点</small>
+          </button>)}
+        </div>
+        <small>填写身份后可直接入局，也可
+          <button className="identity-clear" type="button" onClick={() => allocationHeader.current?.scrollIntoView({block:'start'})}>跳到配点</button>
+        </small>
+      </fieldset>
       <label>行旅名号
         <input required id="input-entry-name" maxLength={24} autoComplete="nickname"
           placeholder="输入姓名" value={draft.name} onChange={e => update({name: e.target.value})} />
@@ -104,13 +126,23 @@ export function IdentityWizard({name, initial, onBack, onDone}: {
           </div>)}
         </div>
       </fieldset>}
+      <div ref={allocationHeader} className="allocation-heading">
+        <strong>命格配点 · 可选</strong>
+        {build && <button className="identity-clear" type="button" onClick={() => setBuild(undefined)}>放弃配点与抽取结果</button>}
+        <small>未调整时沿用开局设定。修改任一项后，以下全部属性与天资生效。</small>
+      </div>
+      <Forge mode={mode} b={allocation} change={setBuild} />
     </div>
     <div className="creator-footer">
-      <p role="status">{missing.length ? '待填写 · ' + missing.join('、') : '已填写完毕 · ' + profile.name}</p>
+      <p role="status">
+        {mode} · <strong>余 {remaining} 点</strong> · {build ? '神通 ' + build.talents.length + '/3' : '沿用开局设定'}
+        <small>{remaining < 0 ? '点数不足，请减少配点或更改难度' : !canStart ? '请选择十绝体体质' :
+          missing.length ? '待填写 · ' + missing.join('、') : '进入游戏后自动存档'}</small>
+      </p>
       <div className="entry-actions">
         <button className="entry-back" type="button" data-sound="back" onClick={onBack}>
           <ArrowLeft size={16}/> 返回</button>
-        <button id="btn-enter-game" className="entry-submit" disabled={!validIdentity(profile)} type="submit">
+        <button id="btn-enter-game" className="entry-submit" disabled={!canStart || !validIdentity(profile)} type="submit">
           选择开局 <ArrowRight size={17} /></button>
       </div>
     </div>

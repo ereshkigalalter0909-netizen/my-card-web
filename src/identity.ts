@@ -29,7 +29,7 @@ export const ties: Record<string,string> = {
   司命玄: '你与他是同生共死的兄弟。',
   邵神韵: '你与她同为世间最后一脉真龙血裔。',
 }
-import { validBuild, type Build } from './creation.ts'
+import { physiques, powerInfo, validBuild, type Build } from './creation.ts'
 export type Identity = {
   name: string
   gender: string
@@ -60,13 +60,29 @@ export function outline(e: LorebookEntry) {
   if (/^{{user}}[-－—]?老剧情大纲$/i.test(title) || (Number(e.uid) === 128 && /^{{user}}$/i.test(title))) return routes[0]
 }
 
-export function booksForIdentity(books: Lorebook[], builtIn: string, p?: Identity, onlyOutline = false): Lorebook[] {
-  if (!p) return books
-  const content = [
-    '【主控 · ' + p.name + '】' + [p.gender,p.race,p.age + '岁',p.route].join('，'),
+// Freeze narrative effects with the character. Live values come from the current floor.
+export function openingRules(p: Identity) {
+  const b = p.build
+  return [
     p.race === '域外天魔' && '相貌与能力均与' + p.guise + '无异。',
     '样貌穿着：' + p.appearance,
     ...p.bonds.map(key => key + '：' + ties[key].replaceAll('你们','二人').replaceAll('你', () => p.name)),
+    '族相特性：' + races[p.guise],
+    '初始衣着与关系可随剧情发展，当前状态以本档最新记录为准。',
+    b && '魅力决定相貌评价和言辞可信度，力量影响角力，智力固定影响辨伪，体质和法力为生命与灵力上限，感知影响洞察。气运越高越易逢凶化吉，越低越多险阻，仅特殊事件可修改MudShooter的小卖部.气运值（0至100）。',
+    b && '修炼天资：' + b.grade + '。按实际天资评价主角，不附加默认修炼加成。',
+    b?.grade === '十绝体' && b.body && b.body + ' · ' + physiques[b.body],
+    ...(b?.talents ?? []).map(k => k + ' · ' + powerInfo(k)!.text),
+    b && '按情境体现上述天赋，数值以本轮结算为准，勿重复叠加。',
+  ].filter(Boolean).join('\n')
+}
+
+export function booksForIdentity(books: Lorebook[], builtIn: string, p?: Identity, onlyOutline = false, rules?: string): Lorebook[] {
+  if (!p) return books
+  const content = [
+    '【本档开局设定 · 优先遵循】',
+    '【主控 · ' + p.name + '】' + [p.gender,p.race,p.age + '岁',p.route].join('，'),
+    rules || openingRules(p),
   ].filter(Boolean).join('\n')
   const personal: Lorebook = {
     id: identityBookId, name: '本档 · 主控与故事背景', updatedAt: 0, recursiveScanning: false,

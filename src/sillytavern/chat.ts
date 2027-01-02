@@ -2,7 +2,7 @@ import {seedBuild,applyTraining,settleBottle} from '../training'
 import {speed,validBuild} from '../creation'
 import { seedBag, settle } from '../chronicle'
 import { initChronicle, type Chronicle } from '../worldEvents'
-import { validIdentity, type Identity } from '../identity'
+import { openingRules, validIdentity, type Identity } from '../identity'
 import { actions, openings, openingWorlds, scenarioActions } from '../demoContent'
 import { isGameState, projectState, type ZhutianGameState } from '../gameState'
 import { ancestorTurns, daoStates, difficulties, initial, isRecord, isStats, type DifficultyLevel, type Save, type Stats } from '../session'
@@ -42,6 +42,7 @@ export type ChatMessage = {
 }
 export type ChatSession = {
   identity?: Identity
+  openingRules?: string
   pinnedCharacters?: string[]
   codexRevision?: number
   codex?: CodexEntry[]
@@ -233,7 +234,7 @@ export function createCardChat(opening: number, difficulty: DifficultyLevel, nam
   const timestamp = Date.now()
   const parsed: ParsedReply = { title, ...parseOpening(title, text), sum: data.state.剧情标记.当前剧情总结,
     action: null, dice: 0, before: { ...data.stats } }
-  return trackCodex({ identity, id: newChatId(), name: title, createdAt: timestamp, updatedAt: timestamp, variables,
+  return trackCodex({ identity, openingRules: identity && openingRules(identity), id: newChatId(), name: title, createdAt: timestamp, updatedAt: timestamp, variables,
     messages: [{ id: -1, role: 'assistant', content: text, timestamp, parsed, variablesAfter: structuredClone(variables) }] })
 }
 

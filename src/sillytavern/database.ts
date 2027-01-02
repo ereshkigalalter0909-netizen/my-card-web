@@ -1,5 +1,5 @@
 import { validChronicle } from '../worldEvents'
-import { validIdentity } from '../identity'
+import { openingRules, validIdentity } from '../identity'
 import Dexie, { type Table } from 'dexie'
 import { validRecipe } from '../alchemy'
 import { ensureCodex, validCodex } from '../codex'
@@ -76,7 +76,7 @@ export async function saveChat(chat: ChatSession, source?: ChatSession) {
 export type ChatSummary = Pick<ChatSession, 'id' | 'name' | 'updatedAt'> & {
   floors: number
   player: string
-  difficulty: ChatSession['variables']['difficulty']
+  difficulty: ChatSession['variables']['difficulty'] | undefined
   branch: boolean
   action: string
   preview: string
@@ -87,22 +87,62 @@ function excerpt(text: string, limit: number) {
   return chars.length > limit ? chars.slice(0, limit).join('') + '…' : chars.join('')
 }
 
-export async function listChats() {
+// Persistence is origin-wide and optional. Denial must never block IndexedDB writes.
+export async function protectStorage(request = false) {
+  try {
+    const storage = navigator.storage
+    if (await storage?.persisted?.()) return true
+    return request && !!(await storage?.persist?.())
+  } catch { return false }
+}
+
+function summarize({ id, name, messages, updatedAt, variables, branchOf }: ChatSession): ChatSummary {
+  // A partial legacy entry must not interrupt the cursor for all other saves.
+  const rows = Array.isArray(messages) ? messages : []
+  const latest = rows.at(-1)?.parsed
+  const asText = (s: unknown) => typeof s === 'string' ? s.trim() : ''
+  return {
+    id, name: asText(name) || '未命名存档', updatedAt: Number.isSafeInteger(updatedAt) ? updatedAt : 0,
+    floors: rows.length, player: asText(variables?.state?.用户面板?.姓名) || '未知',
+    action: latest?.action != null ? excerpt(asText(latest.title), 36) : '',
+    preview: excerpt(asText(latest?.sum) || asText(latest?.maintext), 90),
+    difficulty: difficulties.find(level => level === variables?.difficulty), branch: !!branchOf,
+  }
+}
+
+export async function listChats(database = db) {
   const summaries: ChatSummary[] = []
-  await db.chats.orderBy('updatedAt').reverse().each(({ id, name, messages, updatedAt, variables, branchOf }) => {
-    const latest = messages.at(-1)?.parsed
-    summaries.push({ id, name, updatedAt, floors: messages.length, player: variables.state.用户面板.姓名,
-      action: latest && latest.action != null ? excerpt(latest.title, 36) : '',
-      preview: excerpt(latest?.sum?.trim() || latest?.maintext || '', 90),
-      difficulty: variables.difficulty, branch: !!branchOf })
+  await database.chats.each(row => { summaries.push(summarize(row)) })
+  return summaries.sort((a, b) => b.updatedAt - a.updatedAt)
+}
+
+export async function listSlots(database = db) {
+  return (await database.chats.bulkGet(slotIds)).map(row => row && summarize(row))
+}
+
+function retainedCopy(row: ChatSession, label: string) {
+  return { ...row, id: newChatId(), name: label + ' · ' + row.name }
+}
+
+// Read and write in one transaction. An unloaded list is never proof of an empty slot.
+export async function writeSlot(chat: ChatSession, id: string, confirmed?: ChatSummary, database = db) {
+  if (!slotIds.includes(id)) throw new Error('存档槽无效')
+  return database.transaction('rw', database.chats, async () => {
+    const old = await database.chats.get(id)
+    if (old) {
+      const current = summarize(old)
+      if (confirmed?.id !== id || confirmed.updatedAt !== current.updatedAt) return current
+      await database.chats.add(retainedCopy(old, '存档 ' + (slotIds.indexOf(id) + 1) + ' 覆盖前'))
+    }
+    const updatedAt = Math.max(Date.now(), (confirmed?.updatedAt ?? 0) + 1)
+    await database.chats.put({ ...chat, id, updatedAt })
   })
-  return summaries
 }
 
 export async function deleteChat({ id, updatedAt }: ChatSummary) {
   await db.transaction('rw', db.chats, db.settings, async () => {
     const saved = await db.chats.get(id)
-    if (saved?.updatedAt !== updatedAt) throw new Error('存档已变更')
+    if (!saved || summarize(saved).updatedAt !== updatedAt) throw new Error('存档已变更')
     await db.chats.delete(id)
     if ((await db.settings.get('activeChatId'))?.value === id) await db.settings.delete('activeChatId')
   })
@@ -113,8 +153,10 @@ export async function deleteChat({ id, updatedAt }: ChatSummary) {
 export async function loadChat(id: string) {
   const chat = await db.transaction('rw', db.chats, db.settings, async () => {
     const row = await db.chats.get(id)
-    if (!row) throw new Error('会话不存在')
-    const saved = ensureCodex(row)
+    if (!row?.variables?.state?.用户面板 || !row.messages?.length) throw new Error('会话不存在或缺少必要数据')
+    const ready = ensureCodex(row)
+    const saved = ready.identity && !ready.openingRules
+      ? { ...ready, openingRules: openingRules(ready.identity) } : ready
     if (saved!==row) await db.chats.put(saved)
     if (slotIds.includes(id)) {
       saved.id = newChatId()
@@ -171,6 +213,7 @@ function validChat(row: unknown) {
   if (row.pinnedCharacters !== undefined && (!Array.isArray(row.pinnedCharacters) ||
       !row.pinnedCharacters.every(name => typeof name === 'string' && !!name.trim()) ||
       new Set(row.pinnedCharacters).size !== row.pinnedCharacters.length)) return false
+  if (row.openingRules !== undefined && (!row.identity || typeof row.openingRules !== 'string' || !row.openingRules.trim())) return false
   if (row.identity !== undefined && !validIdentity(row.identity)) return false
   if (row.pendingAlchemy !== undefined && !validRecipe(row.pendingAlchemy)) return false
   if (row.memoryEnabled !== undefined && typeof row.memoryEnabled !== 'boolean') return false
@@ -213,15 +256,31 @@ export function parseBackup(input: unknown): FullBackup {
 export async function importAllData(input: unknown, database = db) {
   const backup = parseBackup(input)
   await database.transaction('rw', database.tables, async () => {
-    for (const table of database.tables) await table.clear()
-    // bulkAdd rejects duplicate keys, rolling the entire replacement back.
+    if (new Set(backup.chats.map(row => row.id)).size !== backup.chats.length) throw new Error('备份包含重复存档')
+    await database.presets.clear()
+    await database.lorebooks.clear()
+    await database.settings.clear()
     await database.lorebooks.bulkAdd(backup.lorebooks)
     await database.presets.bulkAdd(backup.presets)
     await database.settings.bulkAdd(backup.settings)
-    await database.chats.bulkAdd(backup.chats)
+    // Restore settings and the selected progress without deleting unrelated saves.
+    for (const incoming of backup.chats) {
+      const existing = await database.chats.get(incoming.id)
+      if (existing) {
+        if (JSON.stringify(existing) === JSON.stringify(incoming)) continue
+        await database.chats.add(retainedCopy(existing, '恢复前'))
+      }
+      await database.chats.put(incoming)
+    }
   })
 }
 
-export async function exportBackupJSON(database = db) {
-  return JSON.stringify(await exportAllData(database))
+export async function exportBackupJSON(database = db, current?: ChatSession) {
+  const backup = await exportAllData(database)
+  // Export even if the browser has no space left for another write.
+  if (current) {
+    backup.chats = [...backup.chats.filter(row => row.id !== current.id), ensureCodex(current)]
+    backup.settings = [...backup.settings.filter(row => row.key !== 'activeChatId'), { key: 'activeChatId', value: current.id }]
+  }
+  return JSON.stringify(backup)
 }

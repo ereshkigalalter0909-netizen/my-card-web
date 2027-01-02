@@ -282,22 +282,38 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
 
   useEffect(() => {
     let current = true
-    db.presets.get(presetId).then(async row => {
+    const opening = openingChat.current
+    db.presets.get(presetId).then(row => {
+      if (current && row?.config) setPresets(row.config)
+    }).catch(() => { if (current) setToast('暂时无法读取预设。') })
+
+    // Persist the first floor as soon as the game mounts, independent of the world request.
+    async function enter() {
       if (!current) return
-      if (row?.config) setPresets(row.config)
-      if (!openingChat.current) return
-      let initialChat = openingChat.current
       try {
-        initialChat = await initializeScene(initialChat, await loadPromptLibrary())
+        if (!opening) return
+        await saveChat(opening)
       } catch {
-        if (current) setToast('开局环境判定失败，暂用默认背景。')
+        if (current) setToast('未能自动存档，请检查本地空间或存储权限，并导出备份。')
+        return
+      } finally {
+        if (current) setWriting(false)
       }
       if (!current) return
-      setChat(initialChat)
-      await saveChat(initialChat)
       openingChat.current = null
-    }).catch(() => setToast('无法写入开篇存档，请检查浏览器存储权限。'))
-      .finally(() => { if (current) setWriting(false) })
+      try {
+        const scene = await initializeScene(opening, await loadPromptLibrary())
+        if (!current || scene === opening) return
+        // A late scene result must never recreate a deleted save or roll back a new floor.
+        const updated = await db.chats.where('id').equals(opening.id)
+          .filter(row => row.updatedAt === opening.updatedAt && row.messages.length === 1)
+          .modify({ variables: scene.variables, messages: scene.messages })
+        if (current && updated) setChat(previous => previous === opening ? scene : previous)
+      } catch {
+        // The saved opening already has a fallback background.
+      }
+    }
+    void Promise.resolve().then(enter)
     return () => { current = false }
   }, [])
 
@@ -310,7 +326,9 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
     } catch (error) {
       console.error(error)
       setOverlay('archive')
-      setToast('存档操作失败，未写入变更。请检查备份或浏览器存储空间。')
+      setToast(error instanceof Error && error.name === 'QuotaExceededError'
+        ? '浏览器存储空间不足，原存档已保留。请导出备份并腾出空间。'
+        : '存档操作失败，未写入变更。请检查备份或浏览器存储权限和空间。')
     } finally {
       setWriting(false)
     }

@@ -154,7 +154,9 @@ export function assemblePrompt(options: AssembleOptions) {
     const { entry, score } = match
     if (!entry.content?.trim()) continue
     if (match.bookId === identityBookId) {
-      messages.push({ role: 'system', content: entry.content })
+      const message: PromptMessage = { role: 'system', content: entry.content }
+      messages.push(message)
+      meter?.opening(message)
       continue
     }
     const position = entry.position ?? 0

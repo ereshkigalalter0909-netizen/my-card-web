@@ -87,7 +87,7 @@ export function SavePicker({ onBack, onNew, onResume }: Props) {
             <time>{new Date(item.updatedAt).toLocaleString('zh-CN', { hour12: false })}</time>
           </span>
           <strong>{item.name}</strong>
-          <span>{item.player} · {item.difficulty} · 第 {item.floors} 层</span>
+          <span>{item.player} · {item.difficulty ?? '未知难度'} · 第 {item.floors} 层</span>
           {item.action && <span className="save-action">上次行动 · {item.action}</span>}
           <span className="save-preview">{item.preview || '暂无剧情摘要'}</span>
           <ChevronRight size={18} aria-hidden="true" />

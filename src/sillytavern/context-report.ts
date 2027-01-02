@@ -49,6 +49,11 @@ export function contextMeter(options: ContextOptions) {
   const labels = new Map<PromptMessage, Loaded[]>()
   const rules = new Set<PromptMessage>()
   const deferred = [...options.deferred]
+  function opening(message: PromptMessage) {
+    rules.add(message)
+    labels.set(message,[{category:'世界规则',name:'本档开局设定',reason:'每轮首条系统消息',tokens:contextCost(message)}])
+  }
+
   function world(message: PromptMessage, match: MatchedEntry) {
     const {entry, matchedKeywords, depth} = match
     const id = Number(entry.uid)
@@ -126,5 +131,5 @@ export function contextMeter(options: ContextOptions) {
     }
     return {contextReport:report,auxiliary}
   }
-  return { world, preset, finish }
+  return { opening, world, preset, finish }
 }

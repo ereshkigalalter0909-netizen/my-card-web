@@ -1,6 +1,6 @@
 // On the local Vite site run: await (await import('/tests/floors.browser.ts')).testFloors()
 import { appendAssistantReply, branchChat, createChat, migrateSlot, truncateChatAt, updateLive } from '../src/sillytavern/chat'
-import { exportBackupJSON, importAllData, SillyTavernWebDB, presetRow } from '../src/sillytavern/database'
+import { listChats, listSlots, slotIds, writeSlot, exportBackupJSON, importAllData, SillyTavernWebDB, presetRow } from '../src/sillytavern/database'
 import { defaultPresets } from '../src/session'
 
 function check(condition: boolean, name: string) {
@@ -68,6 +68,28 @@ export async function testFloors() {
       check(rejected, 'invalid backup should fail')
       await compare()
     }
+    const snapshot = JSON.parse(await exportBackupJSON(db, cut))
+    check(snapshot.chats.find((row: typeof live) => row.id === live.id).messages.length === 3, 'export includes current floor')
+    await compare()
+    const id = slotIds[0]
+    await writeSlot(live, id, undefined, db)
+    const pending = await writeSlot(copy, id, undefined, db)
+    check(pending?.floors === live.messages.length, 'unseen slot requires confirmation')
+    await writeSlot(copy, id, pending, db)
+    const changed = await writeSlot(live, id, pending, db)
+    check(changed?.floors === copy.messages.length, 'stale confirmation cannot overwrite another tab')
+    const preserved = (await listChats(db)).find(row => row.name.includes('覆盖前'))
+    check(preserved?.floors === live.messages.length, 'previous checkpoint retained')
+    await db.chats.put({ ...live, name: '更新进度' })
+    await importAllData(json, db)
+    db.close()
+    await db.open()
+    const restored = await listChats(db)
+    check(restored.some(row => row.name === '恢复前 · 更新进度'), 'restore protects conflicting progress')
+    check(restored.some(row => row.id === preserved?.id), 'restore keeps unrelated saves')
+    check((await listSlots(db))[0]?.floors === copy.messages.length, 'slot survives restore and reopen')
+    await db.chats.put({ id: 'old', name: '旧档', messages: [] } as typeof live)
+    check((await listChats(db)).length === restored.length + 1, 'legacy entry does not hide valid sessions')
     return 'passed'
   } finally {
     await db.delete()

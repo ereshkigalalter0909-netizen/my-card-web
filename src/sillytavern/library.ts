@@ -5,7 +5,7 @@ import { scenePatch, validScene } from '../environment'
 import { runScripts, type ScriptJob } from './tavern'
 import { deepMerge } from './stream-parser'
 import { waveOptions } from './wave-tools'
-import { booksForIdentity, identityBookId, outline } from '../identity'
+import { booksForIdentity, openingRules, identityBookId, outline } from '../identity'
 import { card, cardBookId, wavePresetId, wavePresetName } from '../card/state'
 import type { DifficultyLevel } from '../session'
 import { adjudicate, forDifficulty, renderRule } from '../dice'
@@ -195,12 +195,17 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
       '正文后依次输出以下标签。' + (summary ? '\n' + summary : '本轮不要输出总结。') +
       '\n<vars>仅含变化字段的 JSON 对象，沿用当前变量的中文字段与嵌套结构，无变化填 {}</vars>')
   const ids = enabled ? library.activeLorebookIds : []
+  const rules = chat.identity && [
+    '开局：' + chat.messages[0].parsed.title + ' · 难度：' + difficulty,
+    chat.openingRules || openingRules(chat.identity),
+    creationGuide(chat.identity.build, chat.variables.cardData, input),
+  ].filter(Boolean).join('\n')
   const lorebooks = booksForIdentity(library.books.map(book => storyBook(book, difficulty, live ? undefined : roll?.fields, chat.messages[0])),
-    cardBookId, chat.identity && clock ? { ...chat.identity, age: vitality(clock, state.用户面板.修为境界).age } : chat.identity, !ids.includes(cardBookId))
+    cardBookId, chat.identity && clock ? { ...chat.identity, age: vitality(clock, state.用户面板.修为境界).age } : chat.identity, !ids.includes(cardBookId), rules)
   const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
     dicePrompt: roll?.prompt, diceReceipt: roll?.receipt,
-    pinnedContext: [pinnedContext(chat),creationGuide(chat.identity?.build, chat.variables.cardData,input)].filter(Boolean).join('\n'), inventoryMessage,
+    pinnedContext: pinnedContext(chat), inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
     variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用、整数数量与年份（正整数年），同名不同年份用「药名（100年）」等分开记载。\n' +
       '在场人物以姓名为键。普通NPC另在本人条目记录性别（男或女）与身份（具体职业，如商铺伙计、酒楼掌柜），未知留空，不改姓名键。初遇或有变化时，按本轮实际剧情补记境界、年龄（已知实岁整数）、服装、想法、当前状态与对玩家态度。想法仅记录本人当下所想。未知项留空，不把外表年龄当实岁。离场移除，不为推演补写离场人物。年表参考已计入过去岁月，勿重复累加。\n' +
