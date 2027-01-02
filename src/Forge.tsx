@@ -31,7 +31,7 @@ export function Forge({mode,setMode,b,change,editing,back,next,overview}:Props){
             </div>
           })}
         </fieldset>
-        <fieldset><legend>修炼天资 · 修炼速度 ×{Number(speed(b).toFixed(3))}</legend>
+        <fieldset><legend>修炼天资 · 修炼速度 ×{speed(b)}</legend>
           <div className="identity-options grade-line">{grades.map(k=><button key={k} aria-pressed={!b.useRoll&&b.grade===k} disabled={free<aptitude[k][0]&&k!=='丁'} onClick={()=>change({...b,grade:k,useRoll:false})}>{k}<small>{aptitude[k][0]} 点</small></button>)}</div>
           <small>每次抽取替换上次结果，退还自选费用，抽取消耗不退。{grades.map(k=>k+aptitude[k][1]+'%').join(' · ')}</small>
           <div className="identity-options"><button disabled={free<20} onClick={()=>change(draw(b,Math.random()))}>抽取天资 · 20 点</button>

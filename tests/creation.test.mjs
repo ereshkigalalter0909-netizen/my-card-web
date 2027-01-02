@@ -35,8 +35,15 @@ test('draws cost 20, selected body is free, weights apply on base',()=>{
   assert.equal(spent(b),40)
   assert.equal(spent({...b,useRoll:false}),640)
   b.talents=['天赋卓绝']
-  assert.equal(speed(b),4.05)
-  assert.equal(speed({...b,grade:'丁'}),1.35)
+  assert.equal(speed(b),2.7)
+  assert.equal(speed({...b,grade:'甲'}),2.3625)
+  assert.equal(speed({...b,grade:'丁'}),0.675)
+})
+test('cultivation rates match for chosen and rolled aptitudes',()=>{
+  for(const [grade,rate,roll] of [['丁',0.5,0],['丙',1,0.5],['乙',1.4,0.8],['甲',1.75,0.94],['十绝体',2,0.99]]){
+    assert.equal(speed({...freshBuild(),grade}),rate)
+    assert.equal(speed(draw(freshBuild(),roll)),rate)
+  }
 })
 test('alchemy uses rank, age and additive chance modifiers',()=>{
   assert.equal(formulas.length,71)

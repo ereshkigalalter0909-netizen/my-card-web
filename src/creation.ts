@@ -10,7 +10,7 @@ export const attributes = {
 export type Stat = keyof typeof attributes
 export const statNames = Object.keys(attributes) as Stat[]
 export const aptitude = {
-  丁:[0,50,1], 丙:[30,30,1.25], 乙:[100,14,1.6], 甲:[300,5,2], 十绝体:[600,1,3],
+  丁:[0,50,0.5], 丙:[30,30,1], 乙:[100,14,1.4], 甲:[300,5,1.75], 十绝体:[600,1,2],
 } as const
 export type Grade = keyof typeof aptitude
 export const grades = Object.keys(aptitude) as Grade[]
@@ -137,7 +137,8 @@ export function draw(b:Build,random:number):Build {
 }
 export function speed(b:Build){
   const has=(k:string)=>b.talents.includes(k)
-  return aptitude[b.grade][2]*(100+(has('天赋卓绝')?35:0)+(has('道法通玄')?50:0)+(has('至尊仙胎')?20:0)+(has('吐纳有方')?10:0))/100
+  const weight=100+(has('天赋卓绝')?35:0)+(has('道法通玄')?50:0)+(has('至尊仙胎')?20:0)+(has('吐纳有方')?10:0)
+  return Number((aptitude[b.grade][2]*weight/100).toFixed(4))
 }
 export function craftChance(base:number,b?:Build,kind:'炼丹'|'炼器'='炼丹'){
   const has=(k:string)=>b?.talents.includes(k)

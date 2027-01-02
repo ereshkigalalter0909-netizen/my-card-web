@@ -61,18 +61,22 @@ export function trainingPlan(b:Build,raw:Fields,input:string){
   const duration=()=>stages[index][2]*YEAR/4
   const days=practiceDays(input,duration())
   if(!days)return
-  const initial=count(p.修炼进度)+count(p.进度余量)/1e6
-  let work=days*speed(b)+initial*duration()/100
+  const previous=count(p.修炼进度)
+  // One unit is 1/10000 of a base training day. Keep old saves' millionths-of-a-point scale.
+  const perPoint=()=>duration()*100
+  const fraction=Number(p.进度余量)/1e6
+  const remainder=fraction>0 && fraction<1 ? Math.round(fraction*perPoint()) : 0
+  let work=days*Math.round(speed(b)*10000)+previous*perPoint()+remainder
   let steps=0
-  while(duration()>0 && work>=duration()*(1-1e-8)){
-    work=Math.max(0,work-duration())
+  while(perPoint()>0 && work>=perPoint()*100){
+    work-=perPoint()*100
     steps++
     if(++part===4){part=0;index++}
   }
-  const exact=duration()?Math.max(0,work*100/duration()):0
-  const units=Math.min(99999999,Math.round(exact*1e6))
+  const progress=perPoint()?Math.floor(work/perPoint()):0
+  const carry=perPoint()?(work%perPoint())*1e6/perPoint():0
   const realm=steps?stages[index][0]+(duration()?'境'+['初期','中期','后期','圆满'][part]:''):p.修为境界
-  return {days,realm,progress:Math.floor(units/1e6),carry:units%1e6,gain:Number((steps*100+units/1e6-initial).toFixed(6))}
+  return {days,realm,progress,carry,gain:steps*100+progress-previous}
 }
 function growthPlan(raw:Fields,input:string){
   const name=input.trim().match(/^催熟\s*[：:]?\s*(.+?)[。！!]?$/)?.[1]
