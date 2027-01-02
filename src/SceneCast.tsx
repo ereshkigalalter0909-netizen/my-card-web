@@ -4,7 +4,7 @@ import { characterName } from './sillytavern/character-panels'
 import type { ZhutianGameState } from './gameState'
 import { CloudThunderFrame } from './ImperialMotifs'
 import { readPortrait, useLinkedPortrait, usePortrait, usePortraitAffinities } from './usePortrait'
-import { isLinkedPortrait, portraitOptions, scenePortraitName } from './linkedPortraits'
+import { isLinkedPortrait, linkedPortraits, portraitOptions, scenePortraitName } from './linkedPortraits'
 import { PortraitImage, PortraitSwitch } from './PortraitImage'
 import { npcPortrait } from './npcPortraits'
 import { preloadPortraits } from './portraitCache'
@@ -27,7 +27,9 @@ function CastImage({ name, src, thumbnail = false }: { name: string; src?: strin
   const initial = name.trim()[0]
   const fallback = thumbnail ? initial : <span className="ink-title">{initial}</span>
   if (!src) return fallback
-  const face = isLinkedPortrait(src) ? 'linked-face' : undefined
+  // Anchor off-centre artwork by source so player replacements keep their own framing.
+  const face = src === linkedPortraits.get('杨婵') ? 'linked-face face-right'
+    : isLinkedPortrait(src) ? 'linked-face' : undefined
   return <PortraitImage className={thumbnail ? face : undefined} src={src} alt={thumbnail ? '' : name + '的立绘'}
     lazy={thumbnail} fallback={fallback} />
 }
