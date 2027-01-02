@@ -2,7 +2,7 @@ import { freshBuild, type Grade } from '../src/creation'
 import { creationGuide, trainingPlan } from '../src/training'
 
 export function testTraining(){
-  const rates:Record<Grade,number>={丁:0.5,丙:1,乙:1.4,甲:1.75,十绝体:2}
+  const rates:Record<Grade,number>={丁:0.5,丙:1,乙:1.4,甲:1.8,十绝体:2}
   for(const grade of Object.keys(rates) as Grade[]){
     const build={...freshBuild(),grade}
     const panel={修为境界:'炼体境初期',修炼进度:0,进度余量:0}
@@ -20,5 +20,5 @@ export function testTraining(){
   }
   const raw={用户面板:{修为境界:'炼体境初期',修炼进度:99,进度余量:990000}}
   const guide=creationGuide({...freshBuild(),grade:'甲',talents:['天赋卓绝']},raw,'修炼一天')
-  if(!guide.includes('修炼速度×2.3625。')||!guide.includes('进度增加1个百分点，结算后为炼体境中期 0%'))throw Error('突破时预告增量与倍率')
+  if(!guide.includes('修炼速度×2.4。')||!guide.includes('进度增加1个百分点，结算后为炼体境中期 0%'))throw Error('突破时预告增量与倍率')
 }

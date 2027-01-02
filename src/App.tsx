@@ -607,7 +607,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           <span className="item-grade">{treasure?.[3]}</span>
         </button>
         {build&&attr&&<details className="live-variables">
-          <summary>{build.grade==='十绝体'?build.body:build.grade+'等天资'} · 修炼速度 ×{speed(build)}</summary>
+          <summary>{build.grade==='十绝体'?build.body:build.grade+'等天资'} · 修炼速度 ×{speed(build).toFixed(1)}</summary>
           <p>{Object.entries(attr).map(([name,n])=>name+' '+n).join(' · ')}</p>
           <p>天赋神通 · {build.talents.join('、')||'无'}　创建花费 {spent(build)} 点</p>
           <p>输入「闭关三年」等行动可指定时长。仅输入「修炼」时，按当前小境界基础耗时的 5% 向上取整。</p>

@@ -138,7 +138,9 @@ export function draw(b:Build,random:number):Build {
 export function speed(b:Build){
   const has=(k:string)=>b.talents.includes(k)
   const weight=100+(has('天赋卓绝')?35:0)+(has('道法通玄')?50:0)+(has('至尊仙胎')?20:0)+(has('吐纳有方')?10:0)
-  return Number((aptitude[b.grade][2]*weight/100).toFixed(4))
+  // Round once after all bonuses. Integer hundredths keep half-way values exact.
+  const baseHundredths=Math.round(aptitude[b.grade][2]*100)
+  return Math.round(baseHundredths*weight/1000)/10
 }
 export function craftChance(base:number,b?:Build,kind:'炼丹'|'炼器'='炼丹'){
   const has=(k:string)=>b?.talents.includes(k)

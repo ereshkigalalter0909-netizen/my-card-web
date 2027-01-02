@@ -36,11 +36,13 @@ test('draws cost 20, selected body is free, weights apply on base',()=>{
   assert.equal(spent({...b,useRoll:false}),640)
   b.talents=['天赋卓绝']
   assert.equal(speed(b),2.7)
-  assert.equal(speed({...b,grade:'甲'}),2.3625)
-  assert.equal(speed({...b,grade:'丁'}),0.675)
+  assert.equal(speed({...b,grade:'甲'}),2.4)
+  assert.equal(speed({...b,grade:'甲',talents:['道法通玄']}),2.6)
+  assert.equal(speed({...b,grade:'丁',talents:['吐纳有方']}),0.6)
+  assert.equal(speed({...b,grade:'丁'}),0.7)
 })
 test('cultivation rates match for chosen and rolled aptitudes',()=>{
-  for(const [grade,rate,roll] of [['丁',0.5,0],['丙',1,0.5],['乙',1.4,0.8],['甲',1.75,0.94],['十绝体',2,0.99]]){
+  for(const [grade,rate,roll] of [['丁',0.5,0],['丙',1,0.5],['乙',1.4,0.8],['甲',1.8,0.94],['十绝体',2,0.99]]){
     assert.equal(speed({...freshBuild(),grade}),rate)
     assert.equal(speed(draw(freshBuild(),roll)),rate)
   }

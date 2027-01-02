@@ -91,7 +91,7 @@ export function creationGuide(b:Build|undefined,raw:Fields|undefined,input:strin
   const plan=trainingPlan(b,raw,input), t=traits(b,raw)
   const notes=[
     '【主控命格】'+JSON.stringify(t)+'。魅力决定相貌评价和言辞可信度，力量影响角力，智力固定影响辨伪，体质和法力为生命与灵力上限，感知影响洞察。气运越高越易逢凶化吉，越低越多险阻，仅特殊事件可修改MudShooter的小卖部.气运值（0至100）。',
-    b.grade+'等天资，按实际天资评价主角，不附加任何默认修炼加成。修炼速度×'+speed(b)+'。'+(b.grade==='十绝体'&&b.body?b.body+' · '+physiques[b.body]:''),
+    b.grade+'等天资，按实际天资评价主角，不附加任何默认修炼加成。修炼速度×'+speed(b).toFixed(1)+'。'+(b.grade==='十绝体'&&b.body?b.body+' · '+physiques[b.body]:''),
     ...b.talents.map(k=>k+' · '+powerInfo(k)!.text),
     plan?'本轮实际修炼'+plan.days+'天，进度增加'+plan.gain+'个百分点，结算后为'+plan.realm+' '+plan.progress+'%。按此描写，网页已算时间和进度。':'本轮常规修炼增量为0，特殊机缘、恢复修为等按剧情另记。',
     '生命、灵力按减伤和节省前的实际数值更新，网页自动扣减消耗并处理属性加成，不重复加算。'
