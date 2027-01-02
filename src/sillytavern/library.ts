@@ -6,6 +6,7 @@ import { scenePatch, validScene } from '../environment'
 import { runScripts, type ScriptJob } from './tavern'
 import { deepMerge } from './stream-parser'
 import { waveOptions } from './wave-tools'
+import { customStyleText, setCustomStyleText } from './wave-style'
 import { booksForIdentity, openingRules, identityBookId, outline } from '../identity'
 import { card, cardBookId, wavePresetId, wavePresetName } from '../card/state'
 import type { DifficultyLevel } from '../session'
@@ -33,7 +34,7 @@ export interface PromptLibrary {
 }
 
 const bundle = cardBookId + '/' + wavePresetId
-const previousWaves = ['wave-1214-clarte', 'wave-1209-resurrection']
+const previousWaves = ['wave-1228-sexuelle', 'wave-1214-clarte', 'wave-1209-resurrection']
 
 // Keep the previous preset selectable. Carry over player preferences, never old prompt bodies.
 export function upgradeWave(current: ChatPreset, previous: ChatPreset): ChatPreset {
@@ -47,9 +48,10 @@ export function upgradeWave(current: ChatPreset, previous: ChatPreset): ChatPres
   const from1209 = previous.id === 'wave-1209-resurrection'
   const defaultRestate = from1209 && old.get('wave-restate-on') === true &&
     old.get('wave-restate-off') === false && old.get('wave-restate-expand') === false
-  const defaultStyle = old.get('wave-style-adaptive') === true &&
+  const legacy = from1209 || previous.id === 'wave-1214-clarte'
+  const defaultStyle = legacy && old.get('wave-style-adaptive') === true &&
     ![...old].some(([key,on]) => on && String(key).startsWith('wave-style-') && key !== 'wave-style-adaptive')
-  const defaultIntimacy = old.get('wave-intimacy-gentle') === false && old.get('wave-intimacy-conquest') === false
+  const defaultIntimacy = legacy && old.get('wave-intimacy-gentle') === false && old.get('wave-intimacy-conquest') === false
   for (const row of resolveOrder(settings)) {
     const key = String(row.identifier)
     if (from1209 && (key === 'wave-timebar' || key === 'wave-extra-weather')) continue
@@ -59,7 +61,8 @@ export function upgradeWave(current: ChatPreset, previous: ChatPreset): ChatPres
     const enabled = old.get(key)
     if (typeof enabled === 'boolean') row.enabled = enabled
   }
-  return { ...current, settings, updatedAt: previous.updatedAt || Date.now() }
+  const custom = customStyleText(previous.settings)
+  return { ...current, settings: custom ? setCustomStyleText(settings, custom) : settings, updatedAt: previous.updatedAt || Date.now() }
 }
 
 let original: Lorebook | undefined
@@ -90,7 +93,8 @@ export async function loadPromptLibrary(): Promise<PromptLibrary> {
       else presets.push({ ...item, settings: item.settings })
     }
     if (upgrading && presets[0] === preset) {
-      const previous = presets.find(p => p.id === upgrading) ?? presets.find(p => p.id === 'wave-1209-resurrection')
+      const previous = presets.find(p => p.id === upgrading) ??
+        (upgrading === 'wave-1214-clarte' && presets.find(p => p.id === 'wave-1209-resurrection'))
       if (previous) presets[0] = upgradeWave(preset,previous)
     }
     const savedActive = (await db.settings.get('activePresetId'))?.value

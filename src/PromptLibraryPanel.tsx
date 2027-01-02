@@ -8,6 +8,7 @@ import type { ChatPreset } from './sillytavern/importer'
 import type { Presets } from './session'
 import { resolveOrder } from './sillytavern/prompt-assembler'
 import { waveOptions, waveRequest } from './sillytavern/wave-tools'
+import { chooseWaveOption, waveNarrative } from './sillytavern/wave-narrative'
 import { customStyleId, customStyleText, selectWaveStyle, setCustomStyleText, waveStyles } from './sillytavern/wave-style'
 import { Feather } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -69,6 +70,11 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
     }
     const next = structuredClone(settings)
     const rows = resolveOrder(next)
+    if (!offset && flags.has(String(rows[index].identifier))) {
+      chooseWaveOption(rows, String(rows[index].identifier), !isEnabled(rows[index]))
+      update({ ...preset, settings: next })
+      return
+    }
     if (!offset) rows[index].enabled = !isEnabled(rows[index])
     else rows.splice(index + offset, 0, ...rows.splice(index, 1))
     const groups = Array.isArray(next.prompt_order) ? next.prompt_order.filter(isRecord).filter(g => Array.isArray(g.order)) : []
@@ -79,8 +85,14 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
   }
 
   const prompts = Array.isArray(settings.prompts) ? settings.prompts.filter(isRecord) : []
-  const prompt = (row: Record<string, unknown>) => prompts.find(p => p.identifier === row.identifier)
-  const isEnabled = (row: Record<string, unknown>) => (row.enabled ?? prompt(row)?.enabled) !== false
+  const definitions = new Map(prompts.map(p => [p.identifier, p]))
+  const { flags, groups, blocked, stream, switches, prose } = waveNarrative(order, definitions)
+  const isEnabled = (row: Record<string, unknown>) => (flags.get(String(row.identifier)) ?? row.enabled ?? definitions.get(row.identifier)?.enabled) !== false
+  const changeOption = (id: string) => changeOrder(order.findIndex(row => row.identifier === id), 0)
+  const renderSwitch = ([id, name, hint]: string[]) => <label key={id} className="wave-switch">
+    <input type="checkbox" aria-label={name} checked={flags.get(id)} onChange={() => changeOption(id)} />
+    <span>{name}<small>{hint}</small></span>
+  </label>
   return <>
     {styles.length > 0 && <section className="writing-style">
       <label htmlFor="writing-style"><Feather size={17} aria-hidden="true" />文风</label>
@@ -93,6 +105,27 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
         placeholder="例如，用第三人称写，少用旁白，多用神态和动作表现人物的心思。"
         value={customText} onChange={e => update({ ...preset, settings: setCustomStyleText(settings, e.target.value) })} />}
       <small>{customText !== undefined && '请用纯文字描述笔调，双花括号会转为全角。'}保存后从下一轮生效，已生成的正文保持不变。</small>
+    </section>}
+    {!!(groups.length || switches.length) && <section className="wave-narrative">
+      <h3>叙事变化</h3>
+      {switches.map(renderSwitch)}
+      <div className="wave-choices">
+        {groups.map(({ key, label, value, locked, options }) => <label key={key}>
+          {label}
+          <select aria-label={label} value={value} disabled={locked} onChange={e => changeOption(e.target.value)}>
+            {!value && <option value="" disabled>未启用</option>}
+            {options.map(({ id, name }) => <option key={id} value={id} disabled={blocked.has(id)}>{name}</option>)}
+          </select>
+        </label>)}
+      </div>
+      <small>局势只影响叙事，存档难度和骰子判定保持不变。</small>
+      {stream && <small role="status">意识流固定为第一人称和黑箱，暂时停用「全是对话」。换回其他文风可恢复原设置。</small>}
+      {flags.get('wave-person-omniscient') && flags.get('wave-mind-blackbox') &&
+        <small role="status">上帝视角优先于黑箱，叙述者仍可揭示人物心理。</small>}
+      {prose.length > 0 && <details>
+        <summary>人物与措辞</summary>
+        <div className="wave-choices">{prose.map(renderSwitch)}</div>
+      </details>}
     </section>}
     <div className="sampling-fields">
       {params.map(([key, label, value, min, max, step, alias]) =>
@@ -121,9 +154,10 @@ function PresetEditor({ preset, update }: { preset: ChatPreset; update: (preset:
     <summary>提示词顺序 <small>（{order.length} 项）</small></summary>
     <ol className="prompt-order">{order.map((row, i) => {
       const id = String(row.identifier)
-      const title = String(prompt(row)?.name || labels[id] || id)
+      const title = String(definitions.get(id)?.name || labels[id] || id)
       return <li key={id + i}>
-        <label><input type="checkbox" checked={isEnabled(row)} onChange={() => changeOrder(i, 0)} /> {title}</label>
+        <label><input type="checkbox" disabled={blocked.has(id) || groups.some(g => g.value === id)}
+          checked={isEnabled(row)} onChange={() => changeOrder(i, 0)} /> {title}</label>
         <button type="button" aria-label={'上移' + title} disabled={!i} onClick={() => changeOrder(i, -1)}>↑</button>
         <button type="button" aria-label={'下移' + title} disabled={i === order.length - 1} onClick={() => changeOrder(i, 1)}>↓</button>
       </li>

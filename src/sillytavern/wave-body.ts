@@ -11,3 +11,10 @@ export function waveBody(text: string, streaming = false) {
     .trim()
   return { clock, weather, story }
 }
+
+// A stream may end halfway through a character's thoughts.
+export function wavePassages(story: string) {
+  return story.split(/<wave_mind>([\s\S]*?)(?:<\/wave_mind>|$)/i)
+    .map((text, index) => ({ mind: index % 2 === 1, text: text.trim() }))
+    .filter(part => part.text)
+}

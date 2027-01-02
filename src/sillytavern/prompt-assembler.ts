@@ -1,4 +1,5 @@
 import { identityBookId } from '../identity'
+import { waveNarrative } from './wave-narrative'
 import { isRecord } from '../session'
 import type { ChatPreset, Lorebook, Role } from './importer'
 import { scanLorebooks, type ScanOptions } from './lorebook-engine'
@@ -144,6 +145,7 @@ export function assemblePrompt(options: AssembleOptions) {
   let { historyTokens } = context
   const order = resolveOrder(settings, options.characterId)
   const prompts = new Map(rows(settings.prompts).map(p => [p.identifier, p]))
+  const { flags } = waveNarrative(order, prompts)
   const messages: PromptMessage[] = []
   const meter = options.monitor && contextMeter(options.monitor)
   const atDepth: { message: PromptMessage; depth: number; order: number }[] = []
@@ -189,7 +191,7 @@ export function assemblePrompt(options: AssembleOptions) {
     const id = item.identifier
     if (typeof id !== 'string' || inserted.has(id)) continue
     const prompt = prompts.get(id)
-    if ((item.enabled ?? prompt?.enabled) === false) continue
+    if ((flags.get(id) ?? item.enabled ?? prompt?.enabled) === false) continue
     inserted.add(id)
     if (id === 'chatHistory') {
       historyIndex = messages.length

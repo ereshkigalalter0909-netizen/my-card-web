@@ -25,7 +25,7 @@ export function testWave() {
   check(preset.name === wavePresetName && !('extensions' in preset.settings), 'clean built-in preset')
   check(resolveOrder(preset.settings).filter(r => r.enabled).length === 93, 'wave order')
   check(after.systemPrompt.includes('<character_motivation>'), 'motivation rule')
-  check(after.systemPrompt.includes('当前文风：日系轻小说'), '1228 style applied')
+  check(after.systemPrompt.includes('当前文风：日系轻小说'), 'NewYear style applied')
   const old = {...preset,id:'wave-1209-resurrection',settings:{...preset.settings,temperature:.65,function_calling:false,wave_output:true,
     prompt_order:[{identifier:'wave-restate-on',enabled:false},{identifier:'wave-restate-off',enabled:true},
       {identifier:'wave-restate-expand',enabled:false},{identifier:'wave-timebar',enabled:true}]}}
@@ -46,7 +46,7 @@ export function testWave() {
   })
   const defaults = migrate1214(false)
   check(!enabled(defaults,'wave-style-adaptive') && enabled(defaults,'wave-style-light-novel') &&
-    enabled(defaults,'wave-intimacy-gentle'), '1214 default groups adopt 1228 defaults')
+    enabled(defaults,'wave-intimacy-gentle'), '1214 default groups adopt new defaults')
   const custom = migrate1214(true)
   check(enabled(custom,'wave-style-xianxia') && !enabled(custom,'wave-style-light-novel') &&
     enabled(custom,'wave-intimacy-conquest') && !enabled(custom,'wave-intimacy-gentle'), 'preserve custom groups without overlapping defaults')

@@ -138,7 +138,7 @@ select, .parameters input { background: #251e20; color: var(--paper); border: 1p
 .parameters .primary { justify-self: end; }
 .api-connection, .api-connection label { display: grid; gap: 6px; min-width: 0; }
 .api-connection input { min-width: 0; width: 100%; }
-.story-turn .reply-body, .reader .stream { white-space: pre-wrap; }
+.story-turn .reply-body, .reader .stream, .wave-mind p { white-space: pre-wrap; }
 .decision .model-options { max-height: 20dvh; overflow-y: auto; }
 .model-options strong { overflow-wrap: anywhere; }
 .prompt-library { min-width: 0; overflow-wrap: anywhere; }

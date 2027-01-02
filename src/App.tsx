@@ -4,7 +4,7 @@ import { initializeScene, loadPromptLibrary } from './sillytavern/library'
 import { panelIntent } from './artwork'
 import { MemoryPanel } from './MemoryPanel'
 import { useSillytavern } from './hooks/useSillytavern'
-import { waveBody } from './sillytavern/wave-body'
+import { waveBody, wavePassages } from './sillytavern/wave-body'
 import { cardCatalog } from './card/state'
 import { SoundToggle } from './SoundToggle'
 import { FullscreenToggle } from './FullscreenToggle'
@@ -103,6 +103,14 @@ function Thought({ text }: { text?: string }) {
 function StoryBody({ text, receiving }: { text: string; receiving?: boolean }) {
   const streaming = receiving !== undefined
   const { clock, weather, story } = waveBody(text, streaming)
+  const passages = wavePassages(story).map(({ mind, text }, i) => {
+    if (mind) return <details key={i} className="reasoning wave-mind">
+      <summary>人物心声<ChevronDown size={14} /></summary>
+      <p>{text.split(/\*\*([^*\n]+)\*\*/).map((part, n) => n % 2 ? <strong key={n}>{part}</strong> : part)}</p>
+    </details>
+    const prose = text.split(/^\*([^*\r\n]+)\*$/m).map((part, n) => n % 2 ? <em key={n}>{part}</em> : part)
+    return streaming ? prose : <p key={i} className="reply-body">{prose}</p>
+  })
   return <>
     {(clock || weather) && <details className="reasoning wave-forecast">
       <summary>天时与天气<ChevronDown size={14} /></summary>
@@ -110,8 +118,8 @@ function StoryBody({ text, receiving }: { text: string; receiving?: boolean }) {
       {weather && <p>{weather}</p>}
     </details>}
     {streaming ? <div className="stream" aria-label="叙事正在生成">
-      {story || <AwaitingStory receiving={receiving || !!text} />}<span />
-    </div> : <p className="reply-body">{story}</p>}
+      {passages.length ? passages : <AwaitingStory receiving={receiving || !!text} />}<span />
+    </div> : passages}
   </>
 }
 

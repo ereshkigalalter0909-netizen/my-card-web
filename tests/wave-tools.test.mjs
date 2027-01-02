@@ -6,7 +6,9 @@ import settings from '../src/card/preset.json' with { type:'json' }
 const server = await createServer({configFile:false,server:{middlewareMode:true,hmr:false,watch:null},appType:'custom'})
 after(()=>server.close())
 const { createApiRouter } = await server.ssrLoadModule('/src/sillytavern/api-router.ts')
-const { assemblePrompt } = await server.ssrLoadModule('/src/sillytavern/prompt-assembler.ts')
+const { assemblePrompt, resolveOrder } = await server.ssrLoadModule('/src/sillytavern/prompt-assembler.ts')
+const { chooseWaveOption, waveNarrative } = await server.ssrLoadModule('/src/sillytavern/wave-narrative.ts')
+const { waveBody, wavePassages } = await server.ssrLoadModule('/src/sillytavern/wave-body.ts')
 const { waveRequest, waveOptions } = await server.ssrLoadModule('/src/sillytavern/wave-tools.ts')
 const { waveStyles, selectWaveStyle, customStyleId, customStyleText, setCustomStyleText } = await server.ssrLoadModule('/src/sillytavern/wave-style.ts')
 const { importPreset, exportPreset } = await server.ssrLoadModule('/src/sillytavern/importer.ts')
@@ -47,6 +49,57 @@ test('Custom prose survives a preset round trip, stays literal and is omitted wh
   assert.equal(customStyleText(other),literal)
   assert.doesNotMatch(stylePrompt(other),/以细雨收尾/)
   assert.equal(customStyleText(settings), '')
+})
+test('NewYear narrative choices reach the actual Wave payload and survive export', () => {
+  const updated = structuredClone(settings)
+  const order = resolveOrder(updated)
+  for (const option of ['fortune-favored','pace-fast','ending-earned-question','plot-revolution',
+    'person-character-third','mind-folded','dialogue-less','speech-on','restate-off','length-dynamic-less']) {
+    chooseWaveOption(order, 'wave-' + option, true)
+  }
+  chooseWaveOption(order, 'wave-paragraph-length', false)
+  const imported = importPreset(exportPreset({ name:'新年', settings:updated })).settings
+  const body = stylePrompt(imported)
+  for (const phrase of ['当前局势：护送火种','当前推进速度：疾步向前','当前收尾：有事才问','<plot_revolution>',
+    '非User角色的第三人称视角','<wave_mind>', '当前对话档位：对话·少','当前台词权限：抢话','当前承接方式：不转述','当前篇幅：动态字数·少']) {
+    assert.ok(body.includes(phrase),phrase)
+  }
+  assert.doesNotMatch(body,/当前局势：街巷见证|当前推进速度：随步而行|每段约100字|当前心声模式：黑箱|本轮正文目标：1200/)
+  assert.doesNotMatch(stylePrompt(settings),/<plot_revolution>/)
+  assert.equal(waveNarrative(order, new Map(updated.prompts.map(p=>[p.identifier,p]))).groups.length,9)
+})
+test('consciousness overrides incompatible options only while active', () => {
+  const edited = structuredClone(settings)
+  for(const option of ['person-second','dialogue-only','mind-inline']) chooseWaveOption(resolveOrder(edited),'wave-'+option,true)
+  const stream = selectWaveStyle(edited,'wave-style-stream-of-consciousness')
+  const body = stylePrompt(stream)
+  assert.match(body,/以“我”称呼User/)
+  assert.match(body,/当前心声模式：黑箱/)
+  assert.match(body,/当前对话档位：对话·正常/)
+  assert.doesNotMatch(body,/当前对话档位：全是对话/)
+  const restored = stylePrompt(selectWaveStyle(stream,'wave-style-xianxia'))
+  assert.match(restored,/以“你”称呼User/)
+  assert.match(restored,/当前心声模式：内心话/)
+  assert.match(restored,/当前对话档位：全是对话/)
+})
+test('1228 to NewYear retains custom prose even while inactive, without copying old rules',async()=>{
+  const { upgradeWave } = await server.ssrLoadModule('/src/sillytavern/library.ts')
+  assert.equal(settings.name,'我即浪潮-0101-NewYear')
+  const old = setCustomStyleText(selectWaveStyle(settings,'wave-style-adaptive'),'灯下听雨。')
+  old.prompts.find(p=>p.identifier==='wave-style-sensual').content='old rule'
+  chooseWaveOption(resolveOrder(old),'wave-intimacy-gentle',false)
+  const next = upgradeWave({settings}, {id:'wave-1228-sexuelle',settings:old}).settings
+  assert.deepEqual(enabledStyles(next),['wave-style-adaptive'])
+  assert.equal(customStyleText(next),'灯下听雨。')
+  assert.equal(resolveOrder(next).find(r=>r.identifier==='wave-intimacy-gentle').enabled,false)
+  assert.notEqual(next.prompts.find(p=>p.identifier==='wave-style-sensual').content,'old rule')
+})
+test('folded thoughts stay beside the speaker during streaming and in saved text',()=>{
+  const raw='她回头。\n<wave_mind>\n**清雪** 是谁？\n</wave_mind>\n风停了。'
+  assert.deepEqual(wavePassages(waveBody(raw).story),[
+    {mind:false,text:'她回头。'},{mind:true,text:'**清雪** 是谁？'},{mind:false,text:'风停了。'},
+  ])
+  assert.equal(wavePassages(waveBody(raw.split('mind>')[0]+'mind>未完</wav',true).story).at(-1).text,'未完')
 })
 test('built-in Wave preset assembles with the card and migrates personalized settings',async()=>{
   const { testWave } = await server.ssrLoadModule('/tests/wave.browser.ts')

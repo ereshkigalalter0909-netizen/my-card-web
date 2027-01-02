@@ -76,6 +76,25 @@
   font-size: 16px;
 }
 .writing-style :is(textarea, select):focus-visible { outline: 1px solid #d0a762; }
+.wave-narrative {
+  margin-top: 10px;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  color: #efd099;
+  background: linear-gradient(140deg, #49302240, #15151f66);
+  border: 1px solid var(--gold-line);
+}
+.wave-narrative h3 { margin: 0; font: 600 17px var(--serif); }
+.wave-narrative small { display: block; line-height: 1.55; color: #cfbda7; font-size: 12px; }
+.wave-narrative summary { border-top: 1px solid var(--gold-line); padding-top: 10px; cursor: pointer; font: 600 15px var(--serif); }
+.wave-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 10px 12px; margin-top: 4px; }
+.wave-choices label { font-size: 14px; }
+.wave-choices select { margin-top: 5px; min-height: 38px; }
+.wave-choices select:disabled { opacity: .7; }
+.wave-switch { display: flex; align-items: start; gap: 8px; cursor: pointer; color: #f2dfc0; }
+.wave-switch input { flex: none; margin: 3px 0 0; width: 16px; height: 16px; }
+.wave-narrative details .wave-choices { margin-top: 14px; }
 .prompt-sequence summary { cursor: pointer; padding-block: 12px; color: #efd099; }
 .wave-settings { display:grid;gap:6px;padding:12px 14px;border:1px solid #ba94534d;background:#17131870 }
 .wave-settings h3 { margin:0;color:#efd099 }
