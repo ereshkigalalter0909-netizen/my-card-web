@@ -35,7 +35,7 @@ async function resolvePortrait(url: string, origin: string, priority: RequestPri
   } catch {
     // Storage can be disabled, full or unavailable in private browsing.
   }
-  for (const source of new Set([url, origin])) {
+  for (const source of [url, origin]) {
     const blob = await download(source, priority).catch(() => undefined)
     if (!blob) continue
     if (cache) {
@@ -67,8 +67,9 @@ export function preloadPortraits(urls: (string | undefined)[]) {
     for (const url of queue) {
       queue.delete(url)
       if (!url || warmed.has(url)) continue
-      // The older 月姬 host only supports native image loading, without CORS.
-      if (url === linkedPortraits.get('月姬')) {
+      // Site portraits need the current session and must stay out of the public cache.
+      // The older 月姬 host also requires native image loading (no CORS).
+      if (url.startsWith('/portraits/') || url === linkedPortraits.get('月姬')) {
         const image = new Image()
         image.referrerPolicy = 'no-referrer'
         image.fetchPriority = 'low'

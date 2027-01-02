@@ -38,7 +38,7 @@ test('hosted originals cover all four realms, scene-only roles and beasts', () =
 
 test('赵灵泽图鉴与火凰圣女在场立绘只使用新版原图', () => {
   const url = '/portraits/zhao-lingze-36ddd8c0.png'
-  assert.equal(portraitOrigin(url), url)
+  assert.equal(portraitOrigin(url), undefined) // native image with the site session
   assert.equal(linkedPortraits.get('赵灵泽'), url)
   for (const name of ['赵灵泽','火凰圣女']) {
     assert.deepEqual(portraitOptions(scenePortraitName(name)), [url])
@@ -392,6 +392,18 @@ test('bad CDN files use the original, and a failed refresh preserves the last va
   globalThis.Image = class { async decode() {} }
   globalThis.caches.open = async () => { throw Error('disabled') }
   assert.equal((await loadPortrait(urls[2])).size, 128)
+})
+
+test('赵灵泽通过原生图片预载，保留站内登录状态且不写公共缓存', async t => {
+  const { stored } = mockBrowser(t)
+  const loaded = []
+  globalThis.Image = class { async decode() { loaded.push(this.src) } }
+  const url = linkedPortraits.get('赵灵泽')
+  const stop = preloadPortraits([url])
+  await setImmediate()
+  stop()
+  assert.deepEqual(loaded, [url])
+  assert.equal(stored.size, 0)
 })
 
 test('preload deduplicates, runs two low priority requests and drops queued work on close', async t => {

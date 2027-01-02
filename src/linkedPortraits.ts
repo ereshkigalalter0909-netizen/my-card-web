@@ -343,7 +343,6 @@ export function isLinkedPortrait(url: string) {
   return publicUrls.has(url) || npcUrls.has(url)
 }
 export function portraitOrigin(url: string) {
-  if (publicUrls.has(url) && url.startsWith('/portraits/')) return url
   if (npcUrls.has(url)) return 'https://raw.githubusercontent.com/weiwei2222661/-1/main/npc/' + url.slice(npcCdn.length)
   if ((publicUrls.has(url) || itemUrls.has(url)) && url.startsWith(cdn)) {
     return 'https://raw.githubusercontent.com/weiwei2222661/-2/' + url.slice(cdn.length)
