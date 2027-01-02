@@ -174,13 +174,13 @@ function record(c:Chronicle,e:Campaign,target:string){
   }
 }
 
-export function settle(prev:Fields,raw:Fields,saved:Chronicle|undefined,age:number|undefined,text:string,warnings:string[],locked?:Fields) {
+export function settle(prev:Fields,raw:Fields,saved:Chronicle|undefined,age:number|undefined,text:string,warnings:string[],locked?:Fields,trainingSpeed=1) {
   const c=saved?structuredClone(saved):initChronicle(prev,age)
   const r=fields(raw.天道结算)
   delete raw.天道结算
   c.receipts=[]
   const old=c.current
-  advanceClock(c,raw,r,text)
+  advanceClock(c,raw,r,text,trainingSpeed)
   advanceEvents(c)
   seedBag(raw)
   const success=travel(c,prev,raw,text,warnings)!==false

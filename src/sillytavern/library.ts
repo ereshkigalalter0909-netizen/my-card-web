@@ -13,6 +13,7 @@ import { db, presetId, presetRow } from './database'
 import type { ChatPreset, Lorebook } from './importer'
 import { assemblePrompt, matchPromptEntries, resolveOrder, type AssembleOptions, type PromptMessage } from './prompt-assembler'
 import type { Presets } from '../session'
+import { currentCultivation } from './cultivation'
 import { publishedWorld } from './published'
 import { memoryPrompt, summaryForNext } from './memory'
 import { characterPrompt } from './character-memory'
@@ -65,7 +66,7 @@ let defaultPreset: ChatPreset | undefined
 export async function activeBook(): Promise<Lorebook> {
   const release = await publishedWorld()
   const base = { id: cardBookId, name: card.bookName, updatedAt: 0 }
-  if (release) return { ...base, name: card.bookName + ' · V' + release.version, entries: release.entries }
+  if (release) return { ...base, name: card.bookName + ' · V' + release.version, entries: currentCultivation(release.entries) }
   original ??= { ...base, entries: JSON.parse((await import('../card/world.json?raw')).default) }
   return original
 }
@@ -138,7 +139,7 @@ export function storyBook(book: Lorebook, difficulty: DifficultyLevel, fields: R
   // 以开局快照为准，兼容仍写着人仙境的剧情条目，保留老存档原设定。
   const villageSeal = opening?.parsed.title === '失忆村医' && opening.variablesAfter.state.在场人物.some(
     p => p.姓名 === '古月阴荒' && p.威胁等级?.includes('被绝对封印的大罗金仙后期'))
-  const entries = forDifficulty(book.entries, difficulty).map(entry => {
+  const entries = forDifficulty(currentCultivation(book.entries), difficulty).map(entry => {
     if (villageSeal && entry.comment === '古月阴荒剧情' && entry.content?.includes('被腐朽天道种下封印的人仙境九品蛊尊')) {
       return { ...entry, content: entry.content.replace('被腐朽天道种下封印的人仙境九品蛊尊', '被腐朽天道种下封印的大罗金仙后期九品蛊尊')
         .replace('她顺势冲破人仙桎梏', '她顺势冲破大罗金仙桎梏') }
@@ -174,6 +175,7 @@ function pinnedContext(chat: ChatSession) {
     JSON.stringify(records)
 }
 
+import { creationGuide } from '../training'
 function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, enabled = library.worldBook, split = false, inventoryMessage?: string, reroll = false, live = false) {
   const history: PromptMessage[] = []
   for (const [index, { parsed }] of chat.messages.entries()) {
@@ -198,9 +200,9 @@ function optionsFor(chat: ChatSession, input: string, library: PromptLibrary, en
   const options: AssembleOptions = {
     preset, budgetBookId: cardBookId,
     dicePrompt: roll?.prompt, diceReceipt: roll?.receipt,
-    pinnedContext: pinnedContext(chat), inventoryMessage,
+    pinnedContext: [pinnedContext(chat),creationGuide(chat.identity?.build, chat.variables.cardData,input)].filter(Boolean).join('\n'), inventoryMessage,
     memory: budget => memoryPrompt(chat, input, budget),
-    variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用及整数数量。\n' +
+    variableGuide: chat.variables.cardData ? '若剧情获得炼丹药材，请按名称写入「用户面板.持有物品」，类型为「草药」或「灵药」，同时记录品阶、作用、整数数量与年份（正整数年），同名不同年份用「药名（100年）」等分开记载。\n' +
       '在场人物以姓名为键。普通NPC另在本人条目记录性别（男或女）与身份（具体职业，如商铺伙计、酒楼掌柜），未知留空，不改姓名键。初遇或有变化时，按本轮实际剧情补记境界、年龄（已知实岁整数）、服装、想法、当前状态与对玩家态度。想法仅记录本人当下所想。未知项留空，不把外表年龄当实岁。离场移除，不为推演补写离场人物。年表参考已计入过去岁月，勿重复累加。\n' +
       guide(clock!, chat.variables.cardData, input) : undefined,
     lorebooks, activeLorebookIds: chat.identity ? [...new Set([...ids, identityBookId, cardBookId])] : ids,

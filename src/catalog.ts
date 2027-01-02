@@ -1,4 +1,5 @@
 import type { Variables } from './sillytavern/chat'
+import { formulaText } from './formulas.ts'
 import formulas from './card/recipes.json' with { type:'json' }
 import { pillNotes } from './pill.ts'
 import mortalCollections from './card/mortal-collections.json' with { type:'json' }
@@ -299,7 +300,7 @@ export function introduction(item:Discovery) {
       const formulasForRealm=item.realm==='仙界' ? immortalFormulas : spiritFormulas
       const recipe=formulasForRealm.find(f=>f.名称===item.name)
       if(recipe) lines.push(recipe.分类,recipe.适用境界 ? '适用境界 · '+recipe.适用境界 : '',
-        '功效 · '+recipe.功效,'丹方 · '+recipe.丹方.join('、'))
+        '功效 · '+recipe.功效,'丹方 · '+formulaText(item.name,recipe.丹方))
       const recipes=formulasForRealm.filter(f=>f.丹方.some(m=>materialName(m)===item.name))
       if(recipes.length) lines.push('可入药，炼制'+recipes.map(f=>f.名称).join('、')+'。')
     }
@@ -313,7 +314,7 @@ export function introduction(item:Discovery) {
   if(item.kind==='灵药鉴赏' && formula) {
     const pill=formula.丹药
     const lines=[formula.分类,pill.适用境界 && '适用境界 · '+pill.适用境界,pill.定位 && '定位 · '+pill.定位,
-      '功效 · '+pill.作用,...pillNotes(pill),'丹方 · '+Object.keys(formula.药材).join('、')].filter(Boolean)
+      '功效 · '+pill.作用,...pillNotes(pill),'丹方 · '+formulaText(item.name,Object.keys(formula.药材))].filter(Boolean)
     const lore=lines.join('\n')
     return detail && !lore.includes(detail) ? lore+'\n'+detail : lore
   }

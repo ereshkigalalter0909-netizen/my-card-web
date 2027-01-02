@@ -21,7 +21,7 @@ export function testWave() {
   const chat = createCardChat(0, '困难', '听雪客')
   const before = assembleChatPrompt(chat, '听雨', library)
   const after = assembleChatPrompt(chat, '打开美食家系统，{{user}}、{{char}}、{{用户面板.灵力}}', library)
-  check(book.name === '诸天_重置世界书_3.8' && book.entries.length === 320, '3.8 card')
+  check(book.name === '诸天_重置世界书_3.8' && book.entries.length === 319, '3.8 card')
   check(preset.name === wavePresetName && !('extensions' in preset.settings), 'clean built-in preset')
   check(resolveOrder(preset.settings).filter(r => r.enabled).length === 93, 'wave order')
   check(after.systemPrompt.includes('<character_motivation>'), 'motivation rule')

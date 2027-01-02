@@ -38,6 +38,8 @@ import { CharacterCodex } from './CharacterCodex'
 import { CompanionTabs } from './CompanionTabs'
 import { SceneCast } from './SceneCast'
 import { SystemProfile } from './SystemProfile'
+import { traits } from './training'
+import { speed, spent } from './creation'
 import { AlchemyRoom } from './AlchemyRoom'
 import { batchSummary, planBatch, type Recipe } from './alchemy'
 import './App.css'
@@ -164,6 +166,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
   const catalog = variables.cardData && cardCatalog(variables.cardData)
   const world = openingWorlds[opening]
   const { 世界定位: location, 用户面板: player } = state
+  const build=chat.identity?.build, attr=build&&variables.cardData?traits(build,variables.cardData):undefined
   const treasure = bondedTreasureRow(player.本命法宝, variables.cardData)
   const clock = clockFor(chat)
   const life = clock && vitality(clock, player.修为境界)
@@ -603,6 +606,13 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           <span><small>本命法宝</small><b className="ink-title">{player.本命法宝}</b></span>
           <span className="item-grade">{treasure?.[3]}</span>
         </button>
+        {build&&attr&&<details className="live-variables">
+          <summary>{build.grade==='十绝体'?build.body:build.grade+'等天资'} · 修炼速度 ×{speed(build)}</summary>
+          <p>{Object.entries(attr).map(([name,n])=>name+' '+n).join(' · ')}</p>
+          <p>天赋神通 · {build.talents.join('、')||'无'}　创建花费 {spent(build)} 点</p>
+          <p>输入「闭关三年」等行动可指定时长。仅输入「修炼」时，按当前小境界基础耗时的 5% 向上取整。</p>
+          {build.talents.includes('神秘小瓶')&&<p>神秘小瓶 · 灵液 {String((variables.cardData?.用户面板 as Record<string,unknown>)?.灵液滴数??0)} 滴，每 30 日凝一滴。输入「催熟 药材名」提升一株千年药龄。</p>}
+        </details>}
         <details className="live-variables">
           <summary>角色变量 · 生命 {stats.health} ／ 灵力 {stats.spirit}</summary>
           <pre>{JSON.stringify(variables.cardData ?? state, null, 2)}</pre>
@@ -640,7 +650,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
               const position = index + (second ? 2 : 1)
               return <article key={id} className="story-turn second-turn">
                 <PlayerMessage text={title} />
-                {parsed.alchemy && <div className="batch-record"><Flame size={14} />炼丹 · {batchSummary(parsed.alchemy)}</div>}
+                {parsed.alchemy && <div className="batch-record"><Flame size={14} />炼丹{parsed.alchemySuccess===false?'失败':''} · {batchSummary(parsed.alchemy)}</div>}
                 <div className="turn-meta"><span><BookOpen size={15} /> 第 {position + 1} 层</span>
                   <button id={`btn-turn-${id}-snapshot`} onClick={() => { setPreview(position); setOverlay('archive') }}>查看快照</button>
                 </div>
@@ -703,7 +713,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
           </div>
           <div className="systems-page-scroll" data-panel={systemPage === 'ledger' ? active.key : systemPage}>
             <CloudThunderFrame />
-            {systemPage === 'alchemy' ? <AlchemyRoom raw={chat.variables.cardData} pending={chat.pendingAlchemy} busy={busy} onQueue={queueAlchemy} /> :
+            {systemPage === 'alchemy' ? <AlchemyRoom build={build} raw={chat.variables.cardData} pending={chat.pendingAlchemy} busy={busy} onQueue={queueAlchemy} /> :
               systemPage === 'profile' ? <SystemProfile description={variables.cardData ? state.剧情标记.天命主线[0]?.提示 : undefined} shop={shop} busy={busy} learnedArt={stats.learnedArt} onInspect={showOffer} onRedeem={redeemSystemOffer} /> : systemContent('systems')}
           </div>
         </main>}
@@ -756,7 +766,7 @@ function App({ start, mode, name, identity, resume, onChooseOpening, onReturnMen
         {overlay === 'detail' && <ItemDetail chat={chat} opening={opening} native={!!variables.cardData} row={details} state={state}>
           {detailOffer && <button id="btn-detail-redeem" className="primary" onClick={() => redeem(detailOffer)}>兑换 · {detailOffer.price} 源点</button>}
           {details[1] === '镇煞铜铃' && <button id="btn-equip-bell" className="primary" disabled={busy} onClick={() => { setStats(old => ({ ...old, bellEquipped: !old.bellEquipped })); setOverlay(detailSource); setToast(stats.bellEquipped ? '已卸下镇煞铜铃。' : '已装备镇煞铜铃。') }}>{stats.bellEquipped ? '卸下铜铃' : '装备铜铃'}</button>}
-          {!detailOffer && details[1] === '回灵丹' && <button id="btn-use-pill" className="primary" disabled={!stats.pills || stats.spirit >= 100 || busy} onClick={() => { setStats(old => ({ ...old, spirit: clamp(old.spirit + 12), pills: old.pills - 1 })); setOverlay(detailSource); setToast('已服用回灵丹 · 灵力恢复') }}>使用回灵丹 · 余 {stats.pills}</button>}
+          {!detailOffer && details[1] === '回灵丹' && <button id="btn-use-pill" className="primary" disabled={!stats.pills || stats.spirit >= (attr?.法力??100) || busy} onClick={() => { setStats(old => ({ ...old, spirit: Math.min(attr?.法力??100,old.spirit+12), pills: old.pills - 1 })); setOverlay(detailSource); setToast('已服用回灵丹 · 灵力恢复') }}>使用回灵丹 · 余 {stats.pills}</button>}
         </ItemDetail>}
         {overlay === 'confirm' && confirm && <><p className="confirm-text">{confirm.text}</p><div className="modal-actions"><button id="btn-cancel-confirmation" data-sound="back" onClick={() => setOverlay(confirm.back)}>返回</button><button id="btn-confirm-action" disabled={busy} className="primary" onClick={confirm.run}>确认</button></div></>}
       </div>}

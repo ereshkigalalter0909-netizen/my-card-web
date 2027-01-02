@@ -19,7 +19,7 @@ export function testAlchemy() {
   }
   for (const recipe of recipes) {
     check(matchRecipe(doses(recipe).reverse()) === recipe, '丹方唯一且药序无关')
-    const bag=Object.fromEntries(doses(recipe).map(name=>[name,{类型:'药草',数量:1}]))
+    const bag=Object.fromEntries(doses(recipe).map(name=>[name,{类型:'药草',数量:1,年份:recipe.年份?.[name]}]))
     const planned=planBatch({用户面板:{持有物品:bag}},recipe)
     check(planned?.after[recipe.丹药.名称]?.数量===1 && doses(recipe).every(name=>planned.after[name]===null),'每味一份可炼'+recipe.丹药.名称)
   }

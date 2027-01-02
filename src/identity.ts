@@ -29,6 +29,7 @@ export const ties: Record<string,string> = {
   司命玄: '你与他是同生共死的兄弟。',
   邵神韵: '你与她同为世间最后一脉真龙血裔。',
 }
+import { validBuild, type Build } from './creation.ts'
 export type Identity = {
   name: string
   gender: string
@@ -38,12 +39,13 @@ export type Identity = {
   guise: string
   route: typeof routes[number]
   bonds: string[]
+  build?: Build
 }
 
 export function validIdentity(value: unknown): value is Identity {
   if (!value || typeof value !== 'object') return false
   const p = value as Identity
-  return typeof p.name === 'string' && !!p.name.trim() && p.name.length <= 24 &&
+  return (p.build===undefined || validBuild(p.build)) && typeof p.name === 'string' && !!p.name.trim() && p.name.length <= 24 &&
     genders.includes(p.gender) && typeof p.appearance === 'string' && !!p.appearance.trim() &&
     Number.isSafeInteger(p.age) && p.age > 0 && routes.includes(p.route) &&
     [p.race,p.guise].every(r => typeof r === 'string' && Object.hasOwn(races,r)) &&

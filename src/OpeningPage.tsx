@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react'
 import { card, openingData, projectCard } from './card/state'
-import { initial, difficulties, type DifficultyLevel } from './session'
+import { initial, type DifficultyLevel } from './session'
 import './opening.css'
 
 const openings = card.stories
 export type Start = { start: number; mode: DifficultyLevel }
 const number = (i: number) => String(i + 1).padStart(2, '0')
 
-export function OpeningPage({ name, onEnter, onBack }: { name: string; onEnter: (start: Start) => void; onBack: () => void }) {
+export function OpeningPage({ name, mode, onEnter, onBack }: { name: string; mode: DifficultyLevel; onEnter: (start: Start) => void; onBack: () => void }) {
   const [index, select] = useState(0)
-  const [mode, setMode] = useState<DifficultyLevel>('困难')
+
   const { title, text, raw } = openingData(index, name)
   const { 世界定位: world, 用户面板: player } = projectCard(raw, initial, 0)
   function move(step: number) {
@@ -47,8 +47,7 @@ export function OpeningPage({ name, onEnter, onBack }: { name: string; onEnter: 
         </div>
       </article>
       <footer>
-      <h3>天道难度</h3>
-      <div className="origin-modes">{difficulties.map((level,i) => <button id={'btn-mode-' + i} key={level} aria-pressed={level === mode} onClick={() => setMode(level)}>{level}</button>)}</div>
+      <h3>天道难度 · {mode}</h3>
       <button id="btn-enter-opening" data-sound="enter" onClick={() => { window.scrollTo(0,0); onEnter({ start: index, mode }) }}>以此身入局 <ArrowRight size={20}/></button>
       </footer>
     </section>

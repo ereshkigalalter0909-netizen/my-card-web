@@ -1,3 +1,5 @@
+import {seedBuild,applyTraining,settleBottle} from '../training'
+import {speed,validBuild} from '../creation'
 import { seedBag, settle } from '../chronicle'
 import { initChronicle, type Chronicle } from '../worldEvents'
 import { validIdentity, type Identity } from '../identity'
@@ -24,7 +26,7 @@ export type Variables = {
   companions?: string[]
 }
 
-type Decision = { title: string; action: number | null; dice: number; rollLabel?: string; before: Stats; promptInfo?: string; alchemy?: Recipe }
+type Decision = { title: string; action: number | null; dice: number; rollLabel?: string; before: Stats; promptInfo?: string; alchemy?: Recipe; alchemySuccess?:boolean }
 export type ParsedReply = Decision & Pick<ParsedTags, 'maintext' | 'options' | 'sum'> &
   Partial<Pick<ParsedTags, 'thinking' | 'varsRaw' | 'patch' | 'warnings'>>
 export type ChatMessage = {
@@ -159,11 +161,15 @@ export function appendAssistantReply(chat: ChatSession, id: number, content: str
     changed ??= applyPatch(base, {}, messages, batch.after)
     if (!changed) throw new Error('炼丹结算失败')
     parsed.alchemy = structuredClone(batch.recipe)
+    parsed.alchemySuccess = batch.success
   }
   let variables = changed ?? variablesFor(base, messages)
   if (base.cardData && variables.cardData) {
     const raw = structuredClone(variables.cardData)
-    const chronicle = settle(base.cardData, raw, clockFor(chat), chat.identity?.age, reply.maintext, parsed.warnings!, batch?.after)
+    const build=chat.identity?.build, clock=clockFor(chat)!
+    const planned=build&&applyTraining(base.cardData,raw,build,decision.title,reply.maintext)
+    const chronicle = settle(base.cardData, raw, clock, chat.identity?.age, reply.maintext, parsed.warnings!, batch?.after,planned?Infinity:build?speed(build):1)
+    if(build?.talents.includes('神秘小瓶'))settleBottle(base.cardData,raw,decision.title,chronicle.day-clock.day)
     const values = cardValues(raw, variables.stats, {}, batch?.after)
     if (!values) throw new Error('天道年表结算失败')
     variables = { ...variables, ...values, chronicle }
@@ -217,6 +223,10 @@ export function createCardChat(opening: number, difficulty: DifficultyLevel, nam
   if (identity && (!validIdentity(identity) || identity.name !== name)) throw new Error('主控资料与故事背景不符，请重新选择。')
   const { title, text, raw } = openingData(opening, name)
   seedBag(raw)
+  if(identity?.build){
+    if(!validBuild(identity.build,difficulty))throw new Error('创建点数或天赋配置无效，请重新分配。')
+    seedBuild(raw,identity.build)
+  }
   const data = cardValues(raw, { ...initial, pills: 0, iron: 0, affinity: 0 })
   if (!data) throw new Error('开局变量无效')
   const variables = { ...data, opening, difficulty, chronicle: initChronicle(raw, identity?.age) }

@@ -1,0 +1,15 @@
+.forge { text-align:left; color:#ebce99 }
+.forge strong { color:#ffda91; overflow-wrap:anywhere }
+.forge article { border-bottom:1px solid #cda26844; padding-bottom:12px }
+.forge .creator-scroll:has(article) { grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr)); gap:16px 24px }
+.forge .grade-line { grid-template-columns:repeat(5,minmax(0,1fr)) }
+.forge .stat-line { display:grid; grid-template-columns:38px 185px 1fr 68px; align-items:center; gap:6px; margin:8px 0 }
+.forge input[type=number],.forge input[type=search] { min-width:0; padding:7px; font:16px var(--serif); color:#f6dfbd; background:#130f0e99; border:1px solid #b7945f80 }
+.forge input[type=search] { width:min(47vw,215px) }
+.forge input[type=range] { min-width:0; width:100%; accent-color:#cf994f; padding:0; height:26px; cursor:pointer }
+.forge .identity-options { margin:10px 0 }
+@media(max-width:560px){
+  .forge .stat-line { grid-template-columns:38px 1fr 65px; row-gap:0 }
+  .forge .stat-line small { grid-row:2; grid-column:2/4 }
+  .forge .grade-line button { font-size:13px; padding-inline:0 }
+}

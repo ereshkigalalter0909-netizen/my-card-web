@@ -47,7 +47,7 @@ test('世界书 · 管理员、草稿隔离、发布、并发、立绘和回滚'
   assert.equal((await post('draft', {}, admin, 'https://example.org')).status, 403)
   assert.equal((await json<{ admin: boolean }>(get('/api/auth/session', other))).admin, true)
   const initial = await json<Book & { versions: Version[] }>(get('/api/author', admin))
-  assert.equal(initial.entries.length, 320)
+  assert.equal(initial.entries.length, 319)
   assert.equal(initial.versions[0].version, 0)
   assert.equal((await post('portrait', Buffer.from('<svg/>'))).status, 400)
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
@@ -70,8 +70,8 @@ test('世界书 · 管理员、草稿隔离、发布、并发、立绘和回滚'
   const original = await json<Book["entries"]>(get('/api/author/version/0', admin))
   const restored = await json<Version[]>(post('publish', { revision: release[0].revision, entries: original }))
   assert.deepEqual(restored.map((r: {version:number}) => r.version), [2,1,0])
-  assert.equal((await json<Book>(get('/api/world', player))).entries.length, 320)
-  assert.equal((await json<Book["entries"]>(get('/api/author/version/1', admin))).length, 321)
+  assert.equal((await json<Book>(get('/api/world', player))).entries.length, 319)
+  assert.equal((await json<Book["entries"]>(get('/api/author/version/1', admin))).length, 320)
 
   let versions = restored
   for (let n = 3; n <= 5; n++) {
@@ -87,7 +87,7 @@ test('世界书 · 管理员、草稿隔离、发布、并发、立绘和回滚'
   const rollback = await json<Version[]>(post('publish', { revision: pending[0].revision, entries: oldest }))
   assert.deepEqual(rollback.map(v => v.version), [6,5,4,3,2])
   assert.equal((await get('/api/author/version/1', admin)).status, 404)
-  assert.equal((await json<Book>(get('/api/world', player))).entries.length, 321)
+  assert.equal((await json<Book>(get('/api/world', player))).entries.length, 320)
   const reloaded = await json<{ versions: Version[] }>(get('/api/author', other))
   assert.deepEqual(reloaded.versions, rollback)
 })

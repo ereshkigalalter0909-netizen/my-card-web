@@ -37,7 +37,7 @@ export const lifeLore = '苍玄历·境界寿元与修行年限（年，上限�
   '。真仙系于法则，太乙可遭封印，大罗存于道印，天道系于位面，超脱不受岁月拘束。境界延寿只换总上限，归年延寿丹另添一甲子。'
 export const demonLore = '古魔·蚀魂之族\n古魔生于魔界浊潮，角翼、鳞甲、长尾随血脉各异。男子多雄壮狰狞，女子多艳丽而擅设局，亦有异类。其胸中魔核吞吐魔气，尤好吸食修士魂魄，将残念炼作魂薪，吞得太急也会受怨念反噬。魔器以魔纹和血契驱动，灵力不能直接催动。噬魂幡摄魄，裂界锚稳住通路，战舰以魂炉供能。毁掉魂炉能削弱舰阵，净魂术可救尚未炼化的俘虏。位阶越高，过界越需稳定节点。'
 
-export function stage(value: unknown) {
+export function stageDetails(value: unknown) {
   const gu = '一二三四五六七八九十'.indexOf(String(value).match(/([一二三四五六七八九十])转蛊/)?.[1] ?? '-')
   const equivalent = ['炼体','筑基','金丹','元婴','化神','炼虚','大乘','人仙','太乙金仙','超脱']
   const text = (equivalent[gu] ?? String(value)).split(/[（(]/)[0].replace(/练体|[练炼]气/,'炼体').replace('结丹','金丹').replace(/太乙(?!金仙)/,'太乙金仙').replace(/大罗(?!金仙)/,'大罗金仙')
@@ -46,7 +46,11 @@ export function stage(value: unknown) {
   const [,life,cost] = stages[index]
   const part = /圆满|巅峰|十[一二三]?层|1[0123]层/.test(text) ? 3 : /后期|[七八九789]层/.test(text) ? 2 : /中期|[四五六456]层/.test(text) ? 1 : 0
   const years = stages.slice(0,index).reduce((sum,s)=>sum+s[2],0) + cost*part/4
-  return {life, days:Math.ceil(years*YEAR)}
+  return {index,part,life, days:Math.ceil(years*YEAR)}
+}
+export function stage(value:unknown){
+  const s=stageDetails(value)
+  if(s)return {life:s.life,days:s.days}
 }
 export type Clock = { day:number; birth:number; bonus:number; attained:number; since:number }
 export function startClock(raw: Fields, age?: number): Clock {
@@ -63,7 +67,7 @@ export function vitality(clock:Clock, realm:unknown) {
   return {age,cap,left, label:left===undefined ? '寿限未明' : left===null ? '无自然寿限' : left===0 ? '寿元已尽' : '余寿'+left+'年'}
 }
 
-export function advanceClock(clock: Clock, raw:Fields, report:Fields, story:string) {
+export function advanceClock(clock: Clock, raw:Fields, report:Fields, story:string, trainingSpeed=1) {
   const world = fields(raw.世界定位)
   const proposed = parseDay(world.时间) ?? clock.day
   const elapsed = Math.min(count(report.经过天数),10000000*YEAR)
@@ -71,7 +75,7 @@ export function advanceClock(clock: Clock, raw:Fields, report:Fields, story:stri
   const achieved = stage(fields(raw.用户面板).修为境界)?.days
   if (achieved!==undefined && achieved>clock.attained) {
     if (clock.attained>=0 && !/恢复(?:了|至|到)?(?:昔日|原有|原本)?修为|修为(?:已|尽|重新)?恢复|重回巅峰|解开.{0,6}修为封印/.test(story)) {
-      next = Math.max(next,clock.since+achieved-clock.attained)
+      next = Math.max(next,clock.since+Math.ceil((achieved-clock.attained)/trainingSpeed))
     }
     clock.attained = achieved
     clock.since = next

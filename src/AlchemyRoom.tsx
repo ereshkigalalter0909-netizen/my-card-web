@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { BookOpen, Check, Flame, Leaf, Plus, Search, X } from 'lucide-react'
-import { capacity, doses, herbsIn, matchRecipe, planBatch, recipes, type Recipe } from './alchemy'
+import { capacity, rate, doses, herbsIn, matchRecipe, planBatch, recipes, type Recipe } from './alchemy'
 import { pillNotes } from './pill'
 import { ItemIllustration } from './ItemIllustration'
 import './alchemy.css'
@@ -10,17 +10,18 @@ const groups=[...new Set(recipes.map(groupOf))]
 
 type Props = {
   raw?: Record<string, unknown>
+  build?: import('./creation').Build
   pending?: Recipe
   busy: boolean
   onQueue: (recipe?: Recipe) => void
 }
 
-export function AlchemyRoom({ raw, pending, busy, onQueue }: Props) {
+export function AlchemyRoom({ raw, build, pending, busy, onQueue }: Props) {
   const [query, setQuery] = useState('')
   const [group,setGroup]=useState('')
   const [selected, setSelected] = useState(() => pending ? doses(pending) : [])
   const herbs = herbsIn(raw)
-  const stock = new Map(herbs.map(item => [item.name, item.count]))
+  const enoughFor=(r:Recipe,name:string)=>herbs.some(h=>h.name===name&&h.age>=(r.年份?.[name]??1)&&h.count>=r.药材[name])
   const visible = herbs.filter(h => [h.name, h.kind, h.grade, h.effect].some(text => text.includes(query.trim())))
   const match = matchRecipe(selected)
   const formulas=recipes.filter(r=>!group || groupOf(r)===group)
@@ -34,9 +35,9 @@ export function AlchemyRoom({ raw, pending, busy, onQueue }: Props) {
       <div className="herb-list">
         {visible.map(h => {
           const added = selected.includes(h.name)
-          return <button key={h.name} disabled={busy || added || selected.length >= capacity}
+          return <button key={h.key} disabled={busy || added || selected.length >= capacity}
             onClick={() => setSelected([...selected, h.name])} aria-label={h.name+(added?'已入炉':'加入丹炉')}>
-            <span><small>{h.kind} · {h.grade}</small><strong>{h.name}</strong>{h.effect && <small>{h.effect}</small>}</span>
+            <span><small>{h.kind} · {h.grade} · {h.age}年</small><strong>{h.name}</strong>{h.effect && <small>{h.effect}</small>}</span>
             <span>{added ? '已入炉' : <>×{h.count} <Plus size={16} /></>}</span>
           </button>
         })}
@@ -62,7 +63,7 @@ export function AlchemyRoom({ raw, pending, busy, onQueue }: Props) {
             <span key={i} className="dose" style={style} aria-hidden="true">{'一二三四五六七八九'[i]}</span>
         })}
       </div>
-      <p>{selected.length ? '点击炉中药材即可取回' : '按方集齐药材，每味只需一份'}</p>
+      <p>{selected.length ? '点击炉中药材即可取回' : '每味一份，优先消耗达标的低年份药材'}</p>
     </section>
     <section className="formula-book">
       <h3><BookOpen size={20} />丹方谱
@@ -74,7 +75,7 @@ export function AlchemyRoom({ raw, pending, busy, onQueue }: Props) {
       <div className="formula-list" key={group}>
         {formulas.map(r => {
           const parts = doses(r)
-          const enough = parts.every(name=>stock.has(name))
+          const enough = parts.every(name=>enoughFor(r,name))
           const pill=r.丹药
           return <div className="formula-entry" key={pill.名称}>
             <button disabled={busy || !enough} aria-pressed={match === r} onClick={() => setSelected(parts)}>
@@ -82,9 +83,9 @@ export function AlchemyRoom({ raw, pending, busy, onQueue }: Props) {
                 <ItemIllustration kind="灵药鉴赏" name={pill.名称} fallback={() => '丹'} />
               </span>
               <span className="formula-heading">
-                <span><strong>{pill.名称}</strong><small>{pill.适用境界 ?? pill.定位 ?? pill.品阶}</small></span>
+                <span><strong>{pill.名称}</strong><small>成丹 {rate(r,build)}% · {pill.适用境界 ?? pill.定位 ?? pill.品阶}</small></span>
                 <b>{match === r ? <><Check size={15} />已配</> : enough ? '按方配药' : '缺药'}</b></span>
-              <span className="formula-parts">{parts.map(name => <small key={name} data-lack={!stock.has(name)}>{name}</small>)}</span>
+              <span className="formula-parts">{parts.map(name => <small key={name} data-lack={!enoughFor(r,name)}>{name}{r.年份?.[name]?` ≥${r.年份[name]}年`:""}</small>)}</span>
             </button>
             <details><summary>{pill.禁忌?'功效与禁忌':pill.限制?'功效与限制':'查看功效'}</summary>
               <p>{pill.作用}</p>
@@ -95,15 +96,15 @@ export function AlchemyRoom({ raw, pending, busy, onQueue }: Props) {
         {!recipes.length && <p>尚未收录丹方。</p>}
       </div>
       <div className="batch-result" aria-live="polite">
-        <small>本炉预计所得</small>
+        <small>{match?'成丹率 '+rate(match,build)+'%':'本炉预计所得'}</small>
         <strong>{match ? match.丹药.名称 : selected.length < 2 ? '待配药' : '未匹配丹方'}</strong>
-        <p>{match ? ready ? match.丹药.作用 : '请核对库存和同名物品。' : selected.length < 2 ? '选取药材，或点击备齐的丹方一键配药。' : '请按丹方核对药材名称。'}</p>
+        <p>{match ? ready ? match.丹药.作用 : '请核对药龄、库存和同名物品。' : selected.length < 2 ? '选取药材，或点击备齐的丹方一键配药。' : '请按丹方核对药材名称。'}</p>
         {match?.丹药.禁忌 && <p className="formula-warning">禁忌 · {match.丹药.禁忌}</p>}
       </div>
       <button id="btn-queue-alchemy" data-sound="confirm" disabled={busy || !ready} onClick={() => onQueue(match)}>
         <Flame size={19} />{pending ? '更新下轮丹方' : '下轮炼制'}
       </button>
-      <p className="batch-note">随下一次行动发送，回复成功后结算。</p>
+      <p className="batch-note">回复成功后结算，炼制失败也会耗材。</p>
       {pending && <button className="discard-batch" disabled={busy} onClick={() => onQueue()}>撤下已备丹方</button>}
     </section>
   </div>

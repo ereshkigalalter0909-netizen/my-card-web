@@ -154,7 +154,7 @@ export function cardValues(raw: Fields, before: Stats, patch: Fields = {}, locke
     } else numbers[key] = num(obj(bag[name]).数量)
   }
   const next = { ...before, health: p.生命, spirit: p.灵力, progress: p.修炼进度, points: shop.系统点数, ...numbers }
-  if (!isStats(next)) return null
+  if (!isStats(next) || (!obj(raw.用户面板).先天属性 && (next.health>100 || next.spirit>100))) return null
   Object.assign(p, { 生命: next.health, 灵力: next.spirit, 修炼进度: next.progress })
   shop.系统点数 = next.points
   const dao = Math.max(0, daoStates.findIndex(v => v === p.证道))

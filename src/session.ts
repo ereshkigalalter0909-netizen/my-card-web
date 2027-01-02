@@ -30,7 +30,8 @@ export function isStats(value: unknown): value is Stats {
     const current = value[key]
     if (typeof sample === 'boolean') return typeof current === 'boolean'
     if (key === 'affinity') return isNumber(current, -100, 120)
-    if (['health', 'spirit', 'progress'].includes(key)) return isNumber(current, 0, 100)
+    if (key==='progress') return isNumber(current, 0, 100)
+    if (key==='health'||key==='spirit') return isNumber(current, 0, 10000)
     return isNumber(current, 0, Number.MAX_SAFE_INTEGER)
   })
 }
